@@ -305,8 +305,8 @@ document.addEventListener('click', async e => {
 });
 // calendar swipe
 let sx0 = null;
-document.addEventListener('pointerdown', e => { sx0 = e.target.closest('#mgrid') ? e.clientX : null; });
-document.addEventListener('pointerup', e => { if (sx0 == null) return; const dx = e.clientX - sx0; sx0 = null; if (Math.abs(dx) > 50) { const b = document.createElement('button'); b.dataset.mon = dx < 0 ? '1' : '-1'; b.hidden = true; app().appendChild(b); b.click(); b.remove(); } });
+document.addEventListener('pointerdown', e => { sx0 = e.target.closest('#mgrid') ? ptXY(e)[0] : null; });
+document.addEventListener('pointerup', e => { if (sx0 == null) return; const dx = ptXY(e)[0] - sx0; sx0 = null; if (Math.abs(dx) > 50) { const b = document.createElement('button'); b.dataset.mon = dx < 0 ? '1' : '-1'; b.hidden = true; app().appendChild(b); b.click(); b.remove(); } });
 window.addEventListener('online', render); window.addEventListener('offline', render);
 
 /* ---------- boot ---------- */

@@ -99,19 +99,19 @@ document.addEventListener('click', async e => {
 }, true);
 document.addEventListener('input', e => { if (!st.frame || !e.target.matches || !e.target.matches('[data-frz]')) return; st.frame.z = Math.min(3, Math.max(1, +e.target.value || 1)); frLive(); });
 let frDrag = null;
-document.addEventListener('pointerdown', e => { const b = st.frame && e.target.closest && e.target.closest('#frbox'); if (!b) return; e.preventDefault(); const r = b.getBoundingClientRect(); frDrag = {x0: e.clientX, y0: e.clientY, px: st.frame.x, py: st.frame.y, w: r.width, h: r.height}; b.setPointerCapture && b.setPointerCapture(e.pointerId); b.classList.add('drag'); });
+document.addEventListener('pointerdown', e => { const b = st.frame && e.target.closest && e.target.closest('#frbox'); if (!b) return; e.preventDefault(); const q = ptXY(e); frDrag = {x0: q[0], y0: q[1], px: st.frame.x, py: st.frame.y, w: b.offsetWidth, h: b.offsetHeight}; b.setPointerCapture && b.setPointerCapture(e.pointerId); b.classList.add('drag'); });
 // the photo follows the finger: shift in % of the part of the (zoomed) photo that does not fit in the frame
 document.addEventListener('pointermove', e => { if (!frDrag || !st.frame) return; const f = st.frame, im = document.querySelector('#frbox img');
   const nw = (im && im.naturalWidth) || frDrag.w, nh = (im && im.naturalHeight) || frDrag.h, c = Math.max(frDrag.w / nw, frDrag.h / nh);
   const ox = Math.max(nw * c * f.z - frDrag.w, frDrag.w * 0.15), oy = Math.max(nh * c * f.z - frDrag.h, frDrag.h * 0.15);
-  f.x = Math.min(100, Math.max(0, frDrag.px - (e.clientX - frDrag.x0) / ox * 100)); f.y = Math.min(100, Math.max(0, frDrag.py - (e.clientY - frDrag.y0) / oy * 100)); frLive(); });
+  const q = ptXY(e); f.x = Math.min(100, Math.max(0, frDrag.px - (q[0] - frDrag.x0) / ox * 100)); f.y = Math.min(100, Math.max(0, frDrag.py - (q[1] - frDrag.y0) / oy * 100)); frLive(); });
 const frEnd = () => { if (!frDrag) return; frDrag = null; const b = document.getElementById('frbox'); if (b) b.classList.remove('drag'); };
 document.addEventListener('pointerup', frEnd); document.addEventListener('pointercancel', frEnd);
 document.head.insertAdjacentHTML('beforeend', '<style>.sphero{overflow:hidden}.sphimg{position:absolute;inset:0;padding:0;border:0;background:none;cursor:zoom-in;overflow:hidden;border-radius:inherit}.sphimg img{width:100%;height:100%;object-fit:cover;display:block}'
   + '.sphero .phn,.sphero .grpb{z-index:1;pointer-events:none}.frbtn{position:absolute;right:10px;bottom:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);box-shadow:var(--shadow-card);cursor:pointer}'
   + '.bl-av.photo,.ph{overflow:hidden}.frzoom{cursor:zoom-in}'
   + '#frl .frview{position:fixed;z-index:65}.frscrim{position:fixed;inset:0;z-index:68;background:var(--scrim)}.frsh{position:fixed!important;left:0;right:0;bottom:0;z-index:69;display:flex;flex-direction:column;gap:12px;max-height:94vh;overflow:auto}'
-  + '@media (min-width:1000px){.frsh{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:480px;border-radius:24px}}'
+  + '@media (min-width:700px) and (min-height: 500px){.frsh{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:480px;border-radius:24px}}'
   + '.frbox{position:relative;align-self:center;width:min(100%,320px);aspect-ratio:1;border-radius:18px;overflow:hidden;background:var(--soft);touch-action:none;cursor:grab;user-select:none}.frbox.wide{width:100%;aspect-ratio:16/10}.frbox.drag{cursor:grabbing}.frbox img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}'
   + '.frhint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1.2 var(--font-text);pointer-events:none;white-space:nowrap}.frbox.drag .frhint{opacity:0}'
   + '.frz{display:flex;align-items:center;gap:10px;color:var(--muted)}.frz input{flex:1;accent-color:var(--accent)}.frz b{min-width:38px;text-align:right;font:700 13px/1 var(--font-text);color:var(--ink)}'
