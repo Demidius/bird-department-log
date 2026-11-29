@@ -86,7 +86,7 @@ with sync_playwright() as pw:
     a1 = p.evaluate("__mock.db.collection[20].id"); click(p, f'.scroll [data-ani="{a1}"]')
     click(p, "[data-add=an]"); click(p, "[data-kind=expo]")
     print("who preselected:", p.locator('[data-mvby][aria-pressed=true]').count())
-    click(p, "[data-mvopen]"); click(p, "[data-mvto]", 1); click(p, '[data-fv=why][data-i="0"]')
+    click(p, "[data-mvopen]"); p.locator(".pkt [data-mvto]", has_text="Ptaszarnia").first.click(); p.wait_for_timeout(180); click(p, '[data-fv=why][data-i="0"]')
     click(p, '[data-mvproc=wing]'); click(p, f'[data-mvw="{a1}"][data-v="2"]'); click(p, '[data-mvproc=weigh]'); p.fill(f'[data-in="mv.w.{a1}"]', '1,25')
     click(p, '[data-mvproc=mark]'); click(p, f'[data-mk="{a1}"][data-v="0"]'); p.fill(f'[data-in="mv.mkv.{a1}"]', 'PL-TEST 01')
     shot(p, "n09_transfer"); click(p, "[data-save]", t=600)
