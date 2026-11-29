@@ -1,5 +1,5 @@
 # pc.js: computer layout (≥1000px) — menu, list, card; one header line; calendar month + day; cards with photo on the right;
-# forms centred; phone width unchanged; species four in a row with search + «New species» in one row.
+# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers; phone width unchanged; species four in a row with search + «New species» in one row.
 # ux2.js 5: enclosure card residents first, temperature folded; 7: enclosures folded; 8: add / take out animals. Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -13,8 +13,10 @@ with sync_playwright() as pw:
     print("record opened right:", p.locator('.pc-det .cardscr').count(), "| row marked:", p.locator('.pc-list .pcsel').count())
     hs = p.evaluate("[...document.querySelectorAll('.pc-list>.hd,.pc-det .topbar')].map(e => Math.round(e.getBoundingClientRect().height))")
     print("one header height:", hs)
+    cw = p.evaluate("['.pc-list', '.pc-det'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().width))"); print("list ~ card width:", abs(cw[0] - cw[1]) <= 2, cw[0] > 420)
     shot(p, "pc1_journal")
     click(p, '.pc-rail [data-scr=cal]')
+    print("calendar: bigger numbers and counters:", p.evaluate("parseFloat(getComputedStyle(document.querySelector('.pcd .n')).fontSize) >= 15"))
     print("calendar month cells:", p.locator('.pcgrid .pcd').count() >= 28, "| day panel:", p.locator('.pcdayh').count())
     p.locator('.pcd:not(.out)').nth(4).click(); p.wait_for_timeout(200); print("day click stays on calendar:", p.evaluate("st.scr"))
     shot(p, "pc2_calendar")
@@ -36,6 +38,31 @@ with sync_playwright() as pw:
     click(p, '.pc-rail [data-scr=species]')
     print("species 4 in a row:", p.evaluate("getComputedStyle(document.querySelector('.pc-spw .stack:has(> [data-sp])')).gridTemplateColumns.split(' ').length"), "| tool row:", p.locator('.pctool .bl-search').count(), p.locator('.pctool .newani').count())
     shot(p, "pc3_species")
+    # choosing a row keeps the list scroll; the card starts from the top
+    p = page(b, 1360, 700)
+    p.evaluate("(() => { const a = __mock.db.collection[3], me = __mock.users[0].id; for (let i = 0; i < 40; i++) __mock.db.records.push({id: crypto.randomUUID(), type: 'obs', bird: a.name, species_id: a.species_id, f: {}, note: 'n' + i, event_at: new Date(Date.now() - i * 36e5).toISOString(), created_by: me, created_at: new Date().toISOString()}); return LOAD.records().then(render); })()")
+    p.wait_for_timeout(300)
+    for scr, sel in [('logs', '.pc-list [data-rec]'), ('animals', '.pc-list [data-ani]')]:
+        click(p, f'.pc-rail [data-scr={scr}]', t=250)
+        p.evaluate("document.querySelector('.pc-list .scroll').scrollTop = 600; 0"); p.wait_for_timeout(100)
+        p.locator(sel).nth(12).click(); p.wait_for_timeout(300)
+        t1 = p.evaluate("document.querySelector('.pc-list .scroll').scrollTop")
+        p.evaluate("document.querySelector('.pc-det .scroll').scrollTop = 300; 0")
+        p.locator(sel).nth(13).click(); p.wait_for_timeout(300)
+        print(scr, "list kept:", t1, p.evaluate("document.querySelector('.pc-list .scroll').scrollTop"), "| card top:", p.evaluate("document.querySelector('.pc-det .scroll').scrollTop"))
+    click(p, '.pc-rail [data-scr=logs]', t=250); print("other tab starts at top:", p.evaluate("document.querySelector('.pc-list .scroll').scrollTop"))
+    # «Now»: task buttons in the row on the right on a wide list
+    w = page(b, 1911, 900); click(w, '.pc-rail [data-scr=now]', t=300)
+    print("task buttons in the row:", w.evaluate("[...document.querySelectorAll('.pc-list .bl-task .acts')].every(a => a.getBoundingClientRect().top - a.parentNode.querySelector('.tt').getBoundingClientRect().top < 30)"), "| give not stretched:", w.evaluate("document.querySelector('.pc-list [data-dose]').getBoundingClientRect().width < 200"))
+    shot(w, "pc4_now")
+    # computer style: the question box is a small window, buttons and «Add record» at their own width, lists: search + «New» in one row
+    w.evaluate("go({scr: 'rcard', rec: D.rec[0].id}); st.cf = 'del'; render(); 0"); w.wait_for_timeout(200)
+    print("question box small:", w.evaluate("document.querySelector('.cfbox').getBoundingClientRect().width <= 460"), "| its buttons compact:", w.evaluate("[...document.querySelectorAll('.cfbox .bl-btn')].every(b => b.getBoundingClientRect().width < 200)"))
+    w.evaluate("st.cf = null; render(); 0"); print("edit/delete compact:", w.evaluate("document.querySelector('[data-editrec]').getBoundingClientRect().width < 250"))
+    w.evaluate("go({scr: 'card', ani: D.an[5].id}); 0"); w.wait_for_timeout(200); print("add record under the photo:", w.evaluate("!!document.querySelector('.pchero .pcright .sphero + .addrec')"))
+    print("facts level with «Add record», tiles one height:", w.evaluate("(() => { const f = document.querySelector('.pchero .bl-facts').getBoundingClientRect(), a = document.querySelector('.pchero .addrec').getBoundingClientRect(), h = new Set([...document.querySelectorAll('.pchero .bl-facts > div')].map(e => Math.round(e.getBoundingClientRect().height))); return Math.abs(f.bottom - a.bottom) < 2 && h.size === 1; })()"))
+    w.evaluate("go({scr: 'animals'}); 0"); w.wait_for_timeout(200); print("animals: search + new in one row:", w.locator('.pc-list .pctool .bl-search').count(), w.locator('.pc-list .pctool .newani').count())
+    w.evaluate("go({scr: 'more'}); st.msheet = 'pass'; render(); 0"); w.wait_for_timeout(200); print("window main button compact:", w.evaluate("document.querySelector('.bl-sheet .bl-btn.solid.wide').getBoundingClientRect().width < 320"))
     print("ERRORS:", [e for e in errors if 'fetching the script' not in e])
     m = page(b); print("phone: no rail:", m.locator('.pc-rail').count() == 0, "| bottom nav:", m.locator('.bl-nav').count())
     b.close()
