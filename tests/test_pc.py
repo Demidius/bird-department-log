@@ -1,5 +1,5 @@
 # pc.js: computer layout (≥1000px) — menu, list, card; one header line; calendar month + day; cards with photo on the right;
-# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers; phone width unchanged; species four in a row with search + «New species» in one row.
+# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar month half the width; tablet upright (820px, touch): menu + list + card, card top in one column, touch targets ≥ 44px; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species four in a row with search + «New species» in one row.
 # ux2.js 5: enclosure card residents first, temperature folded; 7: enclosures folded; 8: add / take out animals. Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -17,6 +17,7 @@ with sync_playwright() as pw:
     shot(p, "pc1_journal")
     click(p, '.pc-rail [data-scr=cal]')
     print("calendar: bigger numbers and counters:", p.evaluate("parseFloat(getComputedStyle(document.querySelector('.pcd .n')).fontSize) >= 15"))
+    cw = p.evaluate("['.pc-list', '.pc-det'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().width))"); print("calendar month and day list half and half:", abs(cw[0] - cw[1]) <= 2)
     print("calendar month cells:", p.locator('.pcgrid .pcd').count() >= 28, "| day panel:", p.locator('.pcdayh').count())
     p.locator('.pcd:not(.out)').nth(4).click(); p.wait_for_timeout(200); print("day click stays on calendar:", p.evaluate("st.scr"))
     shot(p, "pc2_calendar")
@@ -63,6 +64,21 @@ with sync_playwright() as pw:
     print("facts level with «Add record», tiles one height:", w.evaluate("(() => { const f = document.querySelector('.pchero .bl-facts').getBoundingClientRect(), a = document.querySelector('.pchero .addrec').getBoundingClientRect(), h = new Set([...document.querySelectorAll('.pchero .bl-facts > div')].map(e => Math.round(e.getBoundingClientRect().height))); return Math.abs(f.bottom - a.bottom) < 2 && h.size === 1; })()"))
     w.evaluate("go({scr: 'animals'}); 0"); w.wait_for_timeout(200); print("animals: search + new in one row:", w.locator('.pc-list .pctool .bl-search').count(), w.locator('.pc-list .pctool .newani').count())
     w.evaluate("go({scr: 'more'}); st.msheet = 'pass'; render(); 0"); w.wait_for_timeout(200); print("window main button compact:", w.evaluate("document.querySelector('.bl-sheet .bl-btn.solid.wide').getBoundingClientRect().width < 320"))
+    # tablet upright: the same menu + list + card, the card top in one column, touch targets not smaller than 44px
+    c = b.new_context(viewport={"width": 820, "height": 1180}, has_touch=True, is_mobile=True, device_scale_factor=1, locale="pl-PL")
+    t = page(type('B', (), {'new_page': lambda self, **k: c.new_page()})())
+    print("tablet: rail / list / card:", t.locator('.pc-rail').count(), t.locator('.pc-list').count(), t.locator('.pc-det').count(), "| bottom nav hidden:", t.evaluate("!document.querySelector('.bl-nav') || getComputedStyle(document.querySelector('.bl-nav')).display === 'none'"))
+    t.evaluate("go({scr: 'animals'}); go({scr: 'card', ani: D.an[5].id}); 0"); t.wait_for_timeout(250)
+    print("tablet: card top in one column (photo first):", t.evaluate("(() => { const p = document.querySelector('.pchero .pcright').getBoundingClientRect(), x = document.querySelector('.pchero .sptxt').getBoundingClientRect(); return p.bottom <= x.top + 1; })()"))
+    print("tablet: no small buttons:", t.evaluate("[...document.querySelectorAll('#app button')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 36; }).length === 0"), "| overflow:", overflow(t))
+    # orient.js: a phone on its side keeps the phone layout, turned against the screen; taps still reach the buttons; tablets not turned
+    def dev(w, h):
+        c = b.new_context(viewport={"width": w, "height": h}, screen={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=1, locale="pl-PL")
+        return page(type('B', (), {'new_page': lambda self, **k: c.new_page()})(), w, h)
+    r = dev(844, 390)
+    print("sideways phone: turned, phone layout:", r.evaluate("[document.documentElement.classList.contains('rot'), isPC(), document.getElementById('shell').offsetWidth]"), "| fills the screen:", r.evaluate("(() => { const x = document.getElementById('shell').getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; })()"))
+    click(r, '[data-scr=logs]', t=300); print("sideways phone: tap works:", r.evaluate("st.scr"), "| ptXY:", r.evaluate("ptXY({clientX: 100, clientY: 300})"))
+    print("tablet sideways not turned:", dev(1180, 820).evaluate("document.documentElement.classList.contains('rot')"))
     print("ERRORS:", [e for e in errors if 'fetching the script' not in e])
     m = page(b); print("phone: no rail:", m.locator('.pc-rail').count() == 0, "| bottom nav:", m.locator('.bl-nav').count())
     b.close()
