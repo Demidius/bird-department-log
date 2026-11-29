@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     a1 = p.evaluate("__mock.db.collection[20].id")
     p.evaluate("st.scr = 'more'; render()"); click(p, "[data-scr=animals]"); click(p, f'.scroll [data-ani="{a1}"]'); click(p, "[data-add=an]"); click(p, "[data-kind=expo]")
     print("date button:", p.locator('[data-atpick]').inner_text(), "| no date input:", p.locator('[data-in=at]').count() == 0, "| save in bottom bar:", p.locator('.shfoot .shsave').count())
-    click(p, "[data-mvopen]"); click(p, "[data-mvto]", 1)
+    click(p, "[data-mvopen]"); p.locator(".pkt [data-mvto]", has_text="Ptaszarnia").first.click(); p.wait_for_timeout(180)
     p.evaluate("(() => { const i = document.querySelector('[data-atin]'); i.value = '2026-01-01T09:00'; i.dispatchEvent(new Event('change', {bubbles: true})); })()"); p.wait_for_timeout(150)
     print("chosen date on button:", p.locator('[data-atpick]').inner_text(), "| reset ×:", p.locator('[data-atclr]').count())
     n0 = p.evaluate("__mock.db.records.filter(r => r.type === 'expo').length")
