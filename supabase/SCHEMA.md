@@ -24,11 +24,12 @@ drugs      (id, name unique lower(btrim), substance, form 0–7 (OPT.dform), con
 photos     (id, owner_type record|bird|species|encl|drug, owner_id, path '<uid>/<uuid>.jpg', width, height, created_by, created_at)
 account_passwords (user_id → profiles on delete cascade, password, updated_at) — копия пароля, заданного через admin-users (просьба владельца);
            читает только admin (RLS app.is_admin()), пишет только Edge Function; старые пароли неизвестны
+app_settings (key PK a-z0-9_, value jsonb ≤ 4000 байт, updated_by, updated_at — ставит триггер app.settings_stamp) — настройки сайта для всех; ключ look = цвета {sp, recIcon, recNum, expIcon, expNum}: имя готового цвета или #rrggbb; читают все с доступом (can_read), пишет только admin
 change_log (id bigint, at, actor → profiles, kind user|ai|dev, entity, entity_id, action insert|update|delete|note, label, fields[], extra, summary ≤1000, ver)
 ```
 Связи по **имени** (не по id): `collection.encl` → `enclosures.name`, `records.bird` → `collection.name`, `records.f.from/to` и `records.f.place` → `enclosures.name` (переименование места обновляет их триггером).
 Переименование поддерживают триггеры `*_sync`. Поэтому имена мест и животных уникальны по всей базе.
-Realtime (`supabase_realtime`): species, collection, enclosures, records, photos, profiles, change_log, comments, drugs — приложение слушает их и перечитывает изменённое.
+Realtime (`supabase_realtime`): species, collection, enclosures, records, photos, profiles, change_log, comments, drugs, app_settings — приложение слушает их и перечитывает изменённое.
 Старые таблицы `birds`, `bird_events`, `department_members` (и политики bucket `bird-photos`) не используются.
 
 ## Триггеры (схема `app`)
