@@ -28,6 +28,7 @@
   function mayUpdate(table, row) {
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'app_settings') return isAdmin();
+    if (table === 'photos') return canWrite(); // only pos (column grant in the database)
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs') return canWrite();
     return false;
   }
