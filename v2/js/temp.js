@@ -94,7 +94,7 @@ document.addEventListener('click', e => {
 function tempHover(e) {
   const svg = e.target.closest && e.target.closest('svg[data-tplc]'); if (!svg) return;
   const p = plById(svg.dataset.tplc), pts = p ? tempPts(p) : []; if (!pts.length) return;
-  const g = tempGeom(pts), box = svg.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * TW;
+  const g = tempGeom(pts), x = ptFrac(svg, e)[0] * TW;
   const r = pts.reduce((a, b) => Math.abs(g.X(b.at) - x) < Math.abs(g.X(a.at) - x) ? b : a);
   const cx = g.X(r.at), ln = svg.querySelector('.tx'), tip = svg.parentNode.querySelector('.ttip');
   ln.setAttribute('x1', cx); ln.setAttribute('x2', cx); ln.setAttribute('visibility', 'visible');
@@ -102,7 +102,7 @@ function tempHover(e) {
   tip.hidden = false; tip.textContent = '';
   const v = document.createElement('b'); v.textContent = tFmt(r.f.t); const d = document.createElement('span'); d.textContent = `${relDay(r.at)} ${fTime(r.at)}`;
   tip.append(v, d);
-  const px = cx / TW * box.width; tip.style.left = Math.min(Math.max(px, 50), box.width - 50) + 'px';
+  const bw = svg.clientWidth || svg.getBoundingClientRect().width, px = cx / TW * bw; tip.style.left = Math.min(Math.max(px, 50), bw - 50) + 'px';
 }
 document.addEventListener('pointermove', tempHover);
 document.addEventListener('pointerdown', tempHover);
