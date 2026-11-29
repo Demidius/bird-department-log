@@ -21,7 +21,8 @@ records    (id, type expo|obs|tstart|tdose|tend|lay|incub|hatch|fledge|birth|inj
 comments   (id, record_id → records on delete cascade, parent_id → comments (ответ), body 1–2000, created_by, created_at) — RLS как у records: читают все, пишут can_write, удаляет автор или admin
 drugs      (id, name unique lower(btrim), substance, form 0–7 (OPT.dform), conc, routes jsonb [индексы OPT.routes], maker,
            dose, use, contra, storage, note, locked [], created_by, created_at, updated_at) — каталог лекарств; связь с записями по имени (records.f.drug)
-photos     (id, owner_type record|bird|species|encl|drug, owner_id, path '<uid>/<uuid>.jpg', width, height, created_by, created_at)
+photos     (id, owner_type record|bird|species|encl|drug, owner_id, path '<uid>/<uuid>.jpg', width, height, pos jsonb {x,y,z} — кадр, created_by, created_at)
+           менять можно только pos (grant update (pos), политика photos_update_pos: can_write)
 account_passwords (user_id → profiles on delete cascade, password, updated_at) — копия пароля, заданного через admin-users (просьба владельца);
            читает только admin (RLS app.is_admin()), пишет только Edge Function; старые пароли неизвестны
 app_settings (key PK a-z0-9_, value jsonb ≤ 4000 байт, updated_by, updated_at — ставит триггер app.settings_stamp) — настройки сайта для всех; ключ look = цвета {sp, recIcon, recNum, expIcon, expNum}: имя готового цвета или #rrggbb; читают все с доступом (can_read), пишет только admin
