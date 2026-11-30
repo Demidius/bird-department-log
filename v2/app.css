@@ -533,3 +533,5 @@ input.inp:disabled,textarea:disabled{opacity:.6}
 .feed-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
 #feed-count{max-width:140px}
 [data-feed-toggle]+.bl-field{margin-top:10px}
+
+.department-badge{display:inline-block;margin-inline-start:.4em;padding:.2em .55em;border-radius:6px;background:var(--soft);color:var(--ink-2);font:600 11px/1.35 var(--font-text);vertical-align:middle;white-space:nowrap}

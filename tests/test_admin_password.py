@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     p.evaluate("() => { sb.functions.invoke = window.mockAdminInvoke; }")
     p.locator('[data-usave]').click()
     p.locator('#toast').get_by_text('Hasło zmienione. Login: sample-staff').wait_for()
-    assert not p.locator('[data-uin=pass]').count()
+    p.locator('[data-uin=pass]').wait_for(state='detached')
     p.locator('.creds').get_by_text(new_password).wait_for()
     p.locator('.credsh [data-ccclose]').first.click()
 

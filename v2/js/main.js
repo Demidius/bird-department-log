@@ -1,6 +1,7 @@
 // main.js — v2: state, render, navigation (phone Back moves through screens), events, sign-in, theme, language
 const st = {scr: 'now', recFeeding: false, nowStatus: null, nowStatusTab: 'animals', flt: 'all', q: '', lq: '', wq: '', lim: 150, multi: new Set(), folded: new Set(), acc: new Set(), ph: -1, gal: 0, phf: 'all',
   add: null, ed: null, tmenu: null, tend: 0, tendv: {}, wmenu: null, feedMenu: null, msheet: '', splitGroup: null, uform: null, cf: '', gate: 'loading', calMode: 'month'};
+const initialScreen = structuredClone(st);
 const app = () => $('#app');
 const urlTried = new Set();
 
@@ -226,7 +227,7 @@ document.addEventListener('click', async e => {
   if (d.dose) { const r = D.rec.find(x => x.id === d.dose); return quick('tdose', r, clean({drug: r.f.drug, dose: r.f.dose, route: r.f.route, rx: r.id})); }
   if (d.undorec) { try { await dropRecord(d.undorec); toast(L('Cofnięto', 'Отменено', 'Undone')); } catch (x) { toast(errText(x)); } return render(); }
   if (d.score) { const r = D.rec.find(x => x.id === d.score); return quick('score', r, {v: +d.n, of: r.id}); }
-  if (d.deptdone) { const r = D.rec.find(x => x.id === d.deptdone); return quick('dept', {bird: '—'}, clean({kind: r.f.kind, rep: 1}), r.note); }
+  if (d.deptdone) { const r = D.rec.find(x => x.id === d.deptdone); return quick('dept', r, clean({kind: r.f.kind, rep: 1}), r.note); }
   if (d.tmenu) { st.tmenu = d.tmenu; st.tend = 0; st.tendv = {}; return render(); }
   if (d.tend) { st.tend = 1; return render(); }
   if (d.tendr) { st.tendv.why = +d.tendr; return render(); }
@@ -296,7 +297,7 @@ document.addEventListener('click', async e => {
   if (d.csv) return csvExport();
   if (d.pwsave) { const a = $('#pw1').value, c = $('#pw2').value; if (a.length < 8) { st.mv2.err = L('Hasło: min. 8 znaków', 'Пароль: не меньше 8 символов', 'Password: at least 8 characters'); return render(); } if (a !== c) { st.mv2.err = L('Hasła się różnią', 'Пароли не совпадают', 'Passwords differ'); return render(); }
     const {error} = await sb.auth.updateUser({password: a}); if (error) { st.mv2.err = errText(error); return render(); } st.msheet = ''; toast(L('Hasło zmienione', 'Пароль изменён', 'Password changed')); return render(); }
-  if (d.uform) { const p = D.prof.get(d.uform); st.uform = p ? {id: p.id, name: p.display_name || '', role: p.role, active: p.active !== false, pass: ''} : {id: 'new', role: 'staff', name: '', login: '', pass: ''}; return render(); }
+  if (d.uform) { const p = D.prof.get(d.uform); st.uform = p ? {id: p.id, departments: [...(p.departments || [])], name: p.display_name || '', role: p.role, active: p.active !== false, pass: ''} : {id: 'new', departments: visibleDepartments().length === 1 ? visibleDepartments() : [], role: 'staff', name: '', login: '', pass: ''}; return render(); }
   if (d.urole && st.uform) { st.uform.role = d.urole; return render(); }
   if (d.uactive && st.uform) { st.uform.active = !st.uform.active; return render(); }
   if (d.usave) return saveUser();
@@ -325,10 +326,21 @@ async function boot() {
   myProfile = prof;
   try { await loadAll(); } catch (x) { toast(L('Nie udało się wczytać danych', 'Не удалось загрузить данные', 'Could not load data')); }
   st.gate = 'app';
+  if (sessionStorage.getItem('departments-return') === me) {
+    sessionStorage.removeItem('departments-return'); st.scr = 'more';
+  }
   if (!booted) { booted = true; history.replaceState({v2: 1, root: 1}, ''); history.pushState({v2: 1, nav: navOf()}, ''); subscribe(); }
   render();
 }
 sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true}});
-sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') { st.gate = 'login'; render(); } });
+sb.auth.onAuthStateChange(ev => {
+  if (ev !== 'SIGNED_OUT') return;
+  me = null; myProfile = null; mutedDepartments = []; departmentSignature = '';
+  for (const key of Object.keys(st)) delete st[key];
+  Object.assign(st, structuredClone(initialScreen), {gate: 'login'});
+  Object.assign(D, {an: [], pl: [], rec: [], ph: [], dr: [], log: [], com: new Map(), sp: new Map(), prof: new Map()});
+  urls.clear(); urlTried.clear(); PWK.clear(); pwAt = 0;
+  render();
+});
 render();
 boot();

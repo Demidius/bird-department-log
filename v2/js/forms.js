@@ -105,8 +105,8 @@ function stepWhat() {
   return targetChip() + groups.map(g => { const G = GROUPS.find(x => x.id === g); return `<div class="g-${g}"><div class="bl-grouphead">${ic(G.ic, 18)}${G.n()}</div><div class="tgrid">${WHAT[g].filter(ok).map(k => `<button class="tbtn" data-kind="${k}"><span class="bl-badge sm">${ic(kIcon(k), 18)}</span><span>${kName(k)}</span></button>`).join('')}</div></div>`; }).join('');
 }
 function medList() {
-  const m = new Map();
-  for (const r of D.rec) if ((r.k === 'tstart' || r.k === 'tdose') && r.f.drug) { const k = key(r.f.drug), o = m.get(k) || {name: r.f.drug, n: 0}; o.n++; if (r.f.dose) o.dose = r.f.dose; if (r.f.route) o.route = r.f.route; m.set(k, o); }
+  const m = new Map(), scopes = treatmentDepartments();
+  for (const r of D.rec) if ((!scopes.size || scopes.has(r.department)) && (r.k === 'tstart' || r.k === 'tdose') && r.f.drug) { const k = key(r.f.drug), o = m.get(k) || {name: r.f.drug, n: 0}; o.n++; if (r.f.dose) o.dose = r.f.dose; if (r.f.route) o.route = r.f.route; m.set(k, o); }
   return [...m.values()].sort((a, b) => b.n - a.n);
 }
 function medForm() {
@@ -201,7 +201,7 @@ function addSheet() {
     const k = f.kind, displayKind = f.feedOnly ? 'feed' : k;
     g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? L('Wolny wpis', 'Свободная запись', 'Free note') : kName(displayKind)}`;
     back = f.edit || k === 'arrive' || k === 'dept' || f.from === 'direct' ? '' : 'what';
-    body = k === 'expo' ? moveForm() : k === 'leave' ? leaveForm() : k === 'arrive' && !f.edit ? arriveForm() : ['tstart', 'tdose'].includes(k) ? medForm() : k === 'dept' ? freeForm() : genericForm();
+    body = (k === 'dept' && !f.edit ? departmentPicker(f) : '') + (k === 'expo' ? moveForm() : k === 'leave' ? leaveForm() : k === 'arrive' && !f.edit ? arriveForm() : ['tstart', 'tdose'].includes(k) ? medForm() : k === 'dept' ? freeForm() : genericForm());
   }
   return `<div class="scrim" data-close="add"></div><div class="bl-sheet ${g} full"><div class="grip"></div><div class="head">${back ? `<button class="bl-x" data-step="${back}" aria-label="${L('Wstecz', 'Назад', 'Back')}">${ic('back', 18)}</button>` : ''}<h3>${title}</h3><button class="bl-x" data-close="add" aria-label="×">${ic('x', 18)}</button></div><div class="shbody">${body}</div></div>`;
 }
@@ -331,7 +331,7 @@ async function undo(u) {
 
 /* ---------- quick actions from "Now" ---------- */
 async function quick(kind, src, f, note) {
-  try { const r = await addRecord(kind, src.bird, src.sp || null, f, note || ''); toast(L('Zapisano', 'Записано', 'Saved'), {recs: [r.id]}); }
+  try { const r = await addRecord(kind, src.bird, src.sp || null, f, note || '', undefined, undefined, src.department); toast(L('Zapisano', 'Записано', 'Saved'), {recs: [r.id]}); }
   catch (e) { toast(errText(e)); }
   render();
 }
@@ -375,8 +375,9 @@ function openEd(k, isNew) {
 function animalEdit() {
   const e = st.ed, v = e.v, sp = spBy(v.species_id), q = key(e.spq);
   const sps = [...D.sp.values()].filter(s => !q || key([s.name_pl, s.name_ru, s.name_en, s.latin].join(' ')).includes(q)).sort((a, b) => spName(a).localeCompare(spName(b))).slice(0, 8);
-  const par = D.an.filter(x => x.species_id === v.species_id && x.id !== e.id && !x.grp);
-  const places = D.pl.filter(p => p.active !== false).sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true}));
+  const currentDepartment = anById(e.id)?.department;
+  const par = D.an.filter(x => x.department === currentDepartment && x.species_id === v.species_id && x.id !== e.id && !x.grp);
+  const places = D.pl.filter(p => p.department === currentDepartment && p.active !== false).sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true}));
   return `<div class="formbody">
   ${efld(L('Gatunek', 'Вид', 'Species'), 'species_id', `<div class="combo"><input data-ein="spq" value="${esc(e.spOpen ? e.spq || '' : sp ? spName(sp) : '')}" placeholder="${L('Nazwa lub łacina', 'Название или латынь', 'Name or Latin')}" ${ro('species_id') ? 'disabled' : ''} autocomplete="off"><button class="cbtn" data-espopen="1" ${ro('species_id') ? 'disabled' : ''}>${ic('chev', 18)}</button>${e.spOpen ? `<div class="clist">${sps.map(s => `<button data-espsel="${s.id}"><span><b>${esc(spName(s))}</b><small><i>${esc(s.latin || '')}</i></small></span></button>`).join('')}</div>` : ''}</div>`)}
   ${efld(L('Typ karty', 'Тип карточки', 'Card type'), 'grp', `<div class="bl-seg two"><button data-eset="isg" data-b="0" aria-pressed="${!v.isg}" ${ro('grp') ? 'disabled' : ''}>${L('Osobnik', 'Особь', 'Individual')}</button><button data-eset="isg" data-b="1" aria-pressed="${!!v.isg}" ${ro('grp') ? 'disabled' : ''}>${L('Grupa', 'Группа', 'Group')}</button></div>`)}
@@ -392,7 +393,7 @@ function animalEdit() {
 }
 function placeEdit() {
   const e = st.ed, v = e.v, KN = OPT_PL();
-  const parents = D.pl.filter(p => p.id !== e.id && !plDesc(e.id || '-').some(d => d.id === p.id)).sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true}));
+  const parents = D.pl.filter(p => p.id !== e.id && (!e.id || p.department === plById(e.id)?.department) && (!e.department || p.department === e.department) && !plDesc(e.id || '-').some(d => d.id === p.id)).sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true}));
   return `<div class="formbody">${ein(L('Nazwa', 'Название', 'Name'), 'name', L('np. Woliera 7', 'напр. Woliera 7', 'e.g. Aviary 7'))}
   <div class="names3">${['pl', 'ru', 'en'].map(l => `<label><em>${l.toUpperCase()}</em><input class="inp" data-ein="names.${l}" value="${esc(v.names[l] || '')}" placeholder="${L('tłumaczenie', 'перевод', 'translation')}" ${ro('names') ? 'disabled' : ''}></label>`).join('')}</div>
   ${efld(L('Rodzaj', 'Тип', 'Kind'), 'kind', `<div class="bl-chips">${PLKINDS.map(k => `<button class="bl-chip phrase" data-eset="kind" data-s="${k}" aria-pressed="${v.kind === k}" ${ro('kind') ? 'disabled' : ''}>${KN[k]}</button>`).join('')}</div>`)}
@@ -423,7 +424,7 @@ function speciesEdit() {
 function edSheet() {
   const e = st.ed; if (!e) return '';
   const T = {an: [L('Edycja karty zwierzęcia', 'Правка карточки животного', 'Edit animal card')], pl: [e.isNew ? L('Nowe miejsce', 'Новое место', 'New place') : L('Edycja miejsca', 'Правка места', 'Edit place')], sp: [e.isNew ? L('Nowy gatunek', 'Новый вид', 'New species') : L('Edycja gatunku', 'Правка вида', 'Edit species')]};
-  return `<div class="scrim" data-close="ed"></div><div class="bl-sheet full"><div class="grip"></div><div class="head"><h3>${ic('pen', 20)}${T[e.k][0]}</h3><button class="bl-x" data-close="ed">${ic('x', 18)}</button></div><div class="shbody">${e.k === 'an' ? animalEdit() : e.k === 'pl' ? placeEdit() : speciesEdit()}
+  return `<div class="scrim" data-close="ed"></div><div class="bl-sheet full"><div class="grip"></div><div class="head"><h3>${ic('pen', 20)}${T[e.k][0]}</h3><button class="bl-x" data-close="ed">${ic('x', 18)}</button></div><div class="shbody">${e.isNew && e.k === 'pl' && !e.v.parent_id ? departmentPicker(e) : ''}${e.k === 'an' ? animalEdit() : e.k === 'pl' ? placeEdit() : speciesEdit()}
   <p class="err" role="alert">${esc(e.err || '')}</p><button class="bl-btn solid save wide" data-edsave="1" style="background:var(--fab);color:var(--on-fab)" ${e.busy ? 'disabled' : ''}>${e.busy ? L('Zapisywanie…', 'Сохранение…', 'Saving…') : e.isNew ? L('Utwórz', 'Создать', 'Create') : L('Zapisz', 'Сохранить', 'Save')}</button></div></div>`;
 }
 function setTr(k, val) {
@@ -503,6 +504,7 @@ function userSheet() {
   <label class="bl-field"><span>${L('Imię', 'Имя', 'Name')}</span><input class="inp" data-uin="name" value="${esc(u.name ?? '')}" placeholder="${L('jak widać w dzienniku', 'как будет видно в журнале', 'as shown in the journal')}"></label>
   ${p ? `<div class="bl-field"><span>${L('Login', 'Логин', 'Login')}</span><div class="auto">${esc(p.login)}</div></div>` : `<label class="bl-field"><span>${L('Login', 'Логин', 'Login')}</span><input class="inp" data-uin="login" value="${esc(u.login ?? '')}" autocapitalize="none" placeholder="${L('małe litery, bez spacji', 'латиницей, без пробелов', 'lowercase, no spaces')}"></label>`}
   <label class="bl-field"><span>${p ? L('Nowe hasło (opcjonalnie)', 'Новый пароль (необязательно)', 'New password (optional)') : L('Hasło', 'Пароль', 'Password')}</span><input class="inp" type="password" data-uin="pass" value="${esc(u.pass ?? '')}" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="${L('min. 8 znaków', 'не меньше 8 символов', 'at least 8 characters')}"></label>
+  ${fld(L('Dostęp do działów', 'Доступ к отделам', 'Department access'), '<div class="bl-chips">' + departmentButtons('user-department', JOURNAL_DEPARTMENTS, u.departments || [], u.busy) + '</div>')}
   ${fld(L('Rola', 'Роль', 'Role'), `<div class="bl-seg three">${R.map(([k, l]) => `<button data-urole="${k}" aria-pressed="${u.role === k}">${l}</button>`).join('')}</div>`)}
   ${p ? `<button class="tgl2 ${u.active ? 'on' : ''}" data-uactive="1"><span class="box">${u.active ? ic('check', 14, 3) : ''}</span><span><b>${L('Konto aktywne', 'Аккаунт активен', 'Account active')}</b><small>${L('wyłącz, aby zablokować wejście', 'выключи, чтобы закрыть вход', 'turn off to block sign-in')}</small></span></button>` : ''}
   <p class="err" role="alert">${esc(u.err || '')}</p><button class="bl-btn solid save wide" style="background:var(--fab);color:var(--on-fab)" data-usave="1" ${u.busy ? 'disabled' : ''}>${p ? L('Zapisz', 'Сохранить', 'Save') : L('Utwórz konto', 'Создать аккаунт', 'Create account')}</button></div>`;
@@ -522,13 +524,14 @@ async function saveUser() {
   try {
     if (p) {
       const body = {action: 'update', id: p.id};
+      if (JSON.stringify(u.departments) !== JSON.stringify(p.departments)) body.departments = u.departments;
       if (name !== p.display_name) body.display_name = name;
       if (u.role !== p.role) body.role = u.role;
       if (!!u.active !== (p.active !== false)) body.active = !!u.active;
       if (pass) body.password = pass;
       const result = await callAdmin(body);
       if (pass && result.password_changed !== true) throw {appCode: 'password_unconfirmed'};
-    } else await callAdmin({action: 'create', login, password: pass, display_name: name, role: u.role});
+    } else await callAdmin({action: 'create', login, password: pass, display_name: name, role: u.role, departments: u.departments || []});
     u.pass = '';
     if (st.uform === u) st.uform = null;
     toast(p && pass ? L(`Hasło zmienione. Login: ${p.login}`, `Пароль изменён. Логин: ${p.login}`, `Password changed. Login: ${p.login}`) : L('Zapisano', 'Сохранено', 'Saved'));

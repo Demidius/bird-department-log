@@ -8,6 +8,7 @@ BirdLog.icons.sync = '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8
 const SYNC = {sig: null, busy: 0, stale: false, ch: null, live: false, wasLive: false, rt: 0};
 
 async function syncSig() {
+  await checkDepartmentAccess();
   const [a, c] = await Promise.all([
     sb.from('change_log').select('id').order('id', {ascending: false}).limit(1),
     sb.from('comments').select('id', {count: 'exact'}).order('created_at', {ascending: false}).limit(1)
@@ -49,7 +50,9 @@ subscribe = function () {
   const old = SYNC.ch; let pend = new Set(), t = 0, ch;
   try {
     ch = SYNC.ch = sb.channel('v2-' + Date.now()).on('postgres_changes', {event: '*', schema: 'public'}, p => {
-      if (ch !== SYNC.ch || !LOAD[p.table]) return; pend.add(p.table); clearTimeout(t);
+      if (ch !== SYNC.ch) return;
+      if (p.table === 'profiles' || p.table === 'department_preferences') { syncAll(true); return; }
+      if (!LOAD[p.table]) return; pend.add(p.table); clearTimeout(t);
       t = setTimeout(async () => {
         const l = [...pend]; pend = new Set();
         try { const s = await syncSig().catch(() => null); await Promise.all(l.map(x => LOAD[x]())); if (s) SYNC.sig = s; }

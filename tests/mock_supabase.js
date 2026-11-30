@@ -4,7 +4,7 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: []};
+  const db = {profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'diomid13a@gmail.com', password: 'secret123', confirmed: true, banned: false}];
@@ -22,6 +22,13 @@
 
   function visible(table, row) {
     if (!uidNow()) return false;
+    if (table === 'department_preferences') return row.user_id === uidNow();
+    const user = db.profiles.find(p => p.id === uidNow()), grants = user?.departments ?? ['ptaszarnia'];
+    const muted = db.department_preferences.find(p => p.user_id === uidNow())?.muted || [];
+    if (['collection','enclosures','records','drugs','change_log'].includes(table)) {
+      const scope = row.department || 'ptaszarnia';
+      return canRead() && grants.includes(scope) && (grants.length === 1 || !muted.includes(scope));
+    }
     if (table === 'profiles') return canRead() || row.id === uidNow();
     return canRead();
   }
@@ -41,6 +48,7 @@
   class Q {
     constructor(table) { this.t = table; this.op = 'select'; this.f = []; this.one = false; this.maybe = false; this.rng = null; this.ord = null; }
     select(c, o) { if (o && o.count) this.cnt = 1; return this; }
+    upsert(o) { this.op = 'upsert'; this.p = o; return this; }
     insert(o) { this.op = 'insert'; this.p = o; return this; }
     update(o) { this.op = 'update'; this.p = o; return this; }
     delete() { this.op = 'delete'; return this; }
@@ -65,7 +73,13 @@
         if (this.ord) { const [c, asc] = this.ord; rows.sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1)); }
         const total = rows.length;
         if (this.rng) rows = rows.slice(this.rng[0], this.rng[1] + 1);
+        if (['records','collection','enclosures','drugs','change_log'].includes(this.t)) rows = rows.map(r => ({department:'ptaszarnia', ...r}));
         const res = this.out(rows); if (this.cnt) res.count = total; return res;
+      }
+      if (this.op === 'upsert' && this.t === 'department_preferences' && this.p.user_id === uidNow()) {
+        const row = T.find(x => x.user_id === uidNow());
+        if (row) Object.assign(row,this.p); else T.push(clone(this.p));
+        return this.out([this.p]);
       }
       if (this.op === 'insert') {
         const row = Object.assign({id: id(), created_at: now(), updated_at: now()}, clone(this.p));
@@ -143,7 +157,7 @@
       if (name === 'claim_first_admin') {
         if (!uidNow() || db.profiles.some(p => p.role === 'admin')) return {data: false, error: null};
         const u = users.find(u => u.id === uidNow());
-        db.profiles.push({id: u.id, login: u.email, display_name: (args && args.p_name) || u.email.split('@')[0], role: 'admin', active: true, created_at: now()});
+        db.profiles.push({id: u.id, login: u.email, display_name: (args && args.p_name) || u.email.split('@')[0], role: 'admin', departments: ['ptaszarnia'], active: true, created_at: now()});
         return {data: true, error: null};
       }
       return {data: null, error: err('PGRST202', 'no function')};
@@ -182,7 +196,7 @@
           if (db.profiles.some(p => p.login === body.login)) return fail(409, 'login_taken');
           const u = {id: id(), email: body.login + '@' + DOMAIN, password: body.password, confirmed: true, banned: false};
           users.push(u);
-          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, role: body.role, active: true, created_at: now()});
+          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, role: body.role, departments: body.departments || [], active: true, created_at: now()});
           db.account_passwords.push({user_id: u.id, password: body.password, updated_at: now()});
           return {data: {ok: true, id: u.id, password_saved: true}, error: null};
         }
@@ -190,6 +204,7 @@
           const p = db.profiles.find(p => p.id === body.id);
           if (!p) return fail(404, 'not_found');
           if (body.id === uidNow() && ((body.role && body.role !== 'admin') || body.active === false)) return fail(400, 'self_lock');
+          if (body.departments !== undefined) p.departments = clone(body.departments);
           if (body.login !== undefined) {
             const login = String(body.login).trim().toLowerCase(), u = users.find(u => u.id === p.id);
             if (!/^[a-z0-9._-]{2,32}$/.test(login)) return fail(400, 'bad_login');

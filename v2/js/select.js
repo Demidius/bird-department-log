@@ -54,6 +54,7 @@ const pkDesc = p => plDesc(p.id).length;
 const pkRoots = () => plKids(null).sort((a, b) => pkDesc(b) - pkDesc(a) || (a.kind === 'building' ? -1 : 0) - (b.kind === 'building' ? -1 : 0) || plName(a).localeCompare(plName(b), undefined, {numeric: true}));
 const pkPath = p => { const out = []; let x = plById(p.parent_id), i = 0; while (x && i++ < 50) { out.unshift(plName(x)); x = plById(x.parent_id); } return out.join(' › '); };
 function pkRow(p, d, from, mv, path) {
+  if (tgt().some(a => a.department && a.department !== p.department)) return '';
   const kids = plKids(p.id), open = (mv.pko || []).includes(p.id), cur = from.some(n => key(n) === key(p.name)), sel = mv.to && key(mv.to) === key(p.name);
   const tg = kids.length && d >= 0 ? `<button type="button" class="tgl" data-pkfold="${p.id}" aria-expanded="${open}">${ic('chev', 18)}</button>` : d >= 0 ? '<span class="tgl"></span>' : '';
   const row = `<div class="trow pkrow ${cur ? 'cur' : ''} ${sel ? 'sel' : ''}" style="--d:${Math.max(d, 0)}">${tg}<button type="button" class="bl-who" ${cur ? 'disabled' : `data-mvto="${esc(p.name)}"`}><span class="bl-av">${ic(p.kind === 'building' ? 'building' : 'home', 18)}</span><span><b>${esc(plName(p))}${cur ? ` <em class="pkcur">${L('aktualne miejsce', 'текущее место', 'current place')}</em>` : ''}</b>${path ? `<small class="pkpath">${esc(path)}</small>` : ''}<small class="pkinfo">${esc(pkInfo(p))}</small></span></button></div>`;

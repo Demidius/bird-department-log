@@ -13,8 +13,8 @@ OPT.dform = () => LA(['Tabletki', 'Kapsułki', 'Zawiesina / syrop', 'Roztwór do
 const DRUG_TX = () => [['dose', L('Dawkowanie', 'Дозировка', 'Dosage'), L('np. 0,2 mg/kg 1× dziennie', 'напр. 0,2 мг/кг 1× в день', 'e.g. 0.2 mg/kg once a day')],
   ['use', L('Wskazania i sposób użycia', 'Показания и применение', 'Indications and use'), ''], ['contra', L('Przeciwwskazania i uwagi', 'Противопоказания и осторожности', 'Contraindications and cautions'), ''],
   ['storage', L('Przechowywanie', 'Хранение', 'Storage'), L('np. 2–8 °C, po otwarciu 28 dni', 'напр. 2–8 °C, после вскрытия 28 дней', 'e.g. 2–8 °C, 28 days after opening')], ['note', L('Notatki', 'Заметки', 'Notes'), '']];
-const drBy = id => D.dr.find(d => d.id === id), drByName = n => D.dr.find(d => key(d.name) === key(n || ''));
-const drUses = d => D.rec.filter(r => (r.k === 'tstart' || r.k === 'tdose') && key(r.f.drug || '') === key(d.name)).sort((a, b) => b.at - a.at);
+const drBy = id => D.dr.find(d => d.id === id), drByName = (n, department) => D.dr.find(d => (!department || d.department === department) && key(d.name) === key(n || ''));
+const drUses = d => D.rec.filter(r => r.department === d.department && (r.k === 'tstart' || r.k === 'tdose') && key(r.f.drug || '') === key(d.name)).sort((a, b) => b.at - a.at);
 const drPhoto = d => avPhoto('drug', d.id);
 const drAv = (d, cls = '') => { const u = drPhoto(d); return u ? `<span class="bl-av ${cls} photo"><img src="${esc(u)}" alt=""></span>` : `<span class="bl-av ${cls}">${ic('pill', cls ? 30 : 20)}</span>`; };
 const drSub = d => [d.substance, d.form != null ? OPT.dform()[d.form] : '', d.conc].filter(Boolean).join(' · ');
@@ -38,7 +38,7 @@ function drugCard() {
   const u = drUses(d), routes = (Array.isArray(d.routes) ? d.routes : []).map(i => OPT.routes()[i]).filter(Boolean).join(', ');
   const facts = [[L('Postać', 'Форма', 'Form'), d.form != null ? OPT.dform()[d.form] : '—'], [L('Stężenie', 'Концентрация', 'Strength'), d.conc || '—'], [L('Podanie', 'Способ подачи', 'Route'), routes || '—'], [L('Producent', 'Производитель', 'Maker'), d.maker || '—']];
   return `<div class="cardscr">${topbar(L('Leki', 'Лекарства', 'Drugs'), canWrite() ? `<button class="bl-x" data-dedit="1" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}<div class="scroll">
-  <div class="ahero">${drAv(d, 'big')}<div><h1>${esc(d.name)}</h1><p class="sfx">${esc(d.substance || L('substancja czynna — nie podano', 'действующее вещество не указано', 'active substance not given'))}</p></div></div>
+  <div class="ahero">${drAv(d, 'big')}<div><h1>${esc(d.name)} ${deptBadge(d.department)}</h1><p class="sfx">${esc(d.substance || L('substancja czynna — nie podano', 'действующее вещество не указано', 'active substance not given'))}</p></div></div>
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${DRUG_TX().map(([k, l]) => `<div class="sec"><span>${l}</span><span></span></div>${d[k] ? `<div class="note dtext">${esc(d[k])}</div>` : canWrite() ? `<button class="notebox" data-dedit="1">${ic('pen', 16)}<span>${L('Dodaj', 'Добавить', 'Add')}: ${l.toLowerCase()}</span></button>` : '<p class="empty">—</p>'}`).join('')}
   ${photoBlock('dr', d.id, 'drug')}
@@ -54,6 +54,7 @@ function drugForm() {
   const chips = (k, list, multi) => `<div class="bl-chips">${list.map((t, i) => `<button class="bl-chip phrase" data-dchip="${k}" data-i="${i}" data-m="${multi ? 1 : ''}" aria-pressed="${multi ? (f[k] || []).includes(i) : f[k] === i}" ${drRo(f, k) ? 'disabled' : ''}>${esc(t)}</button>`).join('')}</div>`;
   const inp = (k, ph) => `<input class="inp" data-din="${k}" value="${esc(f[k] || '')}" placeholder="${esc(ph || '')}" autocomplete="off" ${drRo(f, k) ? 'disabled' : ''}>`;
   return `<div class="scrim" data-dclose="1"></div><div class="bl-sheet g-health full"><div class="grip"></div><div class="head"><h3>${ic('pill', 20)}${f.id ? L('Edycja leku', 'Правка средства', 'Edit drug') : L('Nowy lek', 'Новое средство', 'New drug')}</h3><button class="bl-x" data-dclose="1" aria-label="×">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody">
+    ${f.id ? '' : departmentPicker(f)}
     ${dfld(f, L('Nazwa', 'Название', 'Name'), 'name', inp('name', L('nazwa handlowa', 'торговое название', 'trade name')))}
     ${dfld(f, L('Substancja czynna', 'Действующее вещество', 'Active substance'), 'substance', inp('substance'))}
     ${dfld(f, L('Postać', 'Форма', 'Form'), 'form', chips('form', OPT.dform()))}
@@ -81,13 +82,13 @@ async function deleteDrug() {
 async function saveDrug() {
   const f = st.dform, name = String(f.name || '').trim();
   if (!name) { f.err = L('Podaj nazwę', 'Укажи название', 'Enter the name'); return render(); }
-  if (D.dr.some(d => d.id !== f.id && key(d.name) === key(name))) { f.err = L('Taki lek już jest', 'Такое средство уже есть', 'This drug already exists'); return render(); }
+  if (D.dr.some(d => d.id !== f.id && d.department === (f.department || visibleDepartments()[0]) && key(d.name) === key(name))) { f.err = L('Taki lek już jest', 'Такое средство уже есть', 'This drug already exists'); return render(); }
   const row = {}; for (const k of DRUG_COLS) row[k] = k === 'form' ? (f.form ?? null) : k === 'routes' ? (f.routes || []) : String(f[k] || '').trim();
   row.name = name;
   if (f.id && isAdmin()) row.locked = f.locked || []; else if (f.id) for (const k of DRUG_COLS) if (drLocked(f, k)) delete row[k];
   try {
     const saved = f.id ? must(await sb.from('drugs').update(row).eq('id', f.id).select().single())
-                       : must(await sb.from('drugs').insert(Object.assign(row, {created_by: me})).select().single());
+                       : must(await sb.from('drugs').insert(Object.assign(row, {created_by: me, department: writeDepartment(null, f)})).select().single());
     const i = D.dr.findIndex(d => d.id === saved.id); if (i >= 0) D.dr[i] = saved; else D.dr.push(saved);
     D.dr.sort((a, b) => a.name.localeCompare(b.name)); st.dform = null; toast(L('Zapisano', 'Сохранено', 'Saved'));
     if (!f.id) return go({scr: 'dcard', drug: saved.id});
@@ -102,7 +103,7 @@ addEventListener('DOMContentLoaded', () => { // screen and NAVK come from main.j
     if (st.scr === 'dcard') return drugCard() + drugForm();
     let h = _screenD();
     if (st.scr === 'more' && drugsOn) { const row = `<button class="mrow" data-scr="drugs"><span class="mic2">${ic('pill', 20)}</span><span class="mt"><b>${L('Leki', 'Лекарства', 'Drugs')}</b><small>${L('dawkowanie, podanie, zdjęcia', 'дозировки, способ подачи, фото', 'dosage, route, photos')}</small></span><em>${D.dr.length}</em><span class="chev">${ic('chev', 16, 2.4)}</span></button>`, i = h.indexOf('</div>\n  <div class="msec">'); if (i >= 0) h = h.slice(0, i) + row + h.slice(i); }
-    if (st.scr === 'rcard') { const r = D.rec.find(x => x.id === st.rec), d = r && (r.k === 'tstart' || r.k === 'tdose') && drByName(r.f.drug), i = h.indexOf('<dl class="bl-facts"');
+    if (st.scr === 'rcard') { const r = D.rec.find(x => x.id === st.rec), d = r && (r.k === 'tstart' || r.k === 'tdose') && drByName(r.f.drug, r.department), i = h.indexOf('<dl class="bl-facts"');
       if (d && i >= 0) h = h.slice(0, i) + `<button class="bl-whochip" data-drug="${d.id}" style="margin-top:8px">${drAv(d)}<span><b>${esc(d.name)}</b><small>${L('Karta leku', 'Карточка средства', 'Drug card')}${drSub(d) ? ' · ' + esc(drSub(d)) : ''}</small></span><em>${ic('chev', 18)}</em></button>` + h.slice(i); }
     return h;
   };

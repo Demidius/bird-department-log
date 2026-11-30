@@ -34,6 +34,11 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
 
+    const departments = body.departments;
+    if (departments !== undefined && (!Array.isArray(departments) ||
+        departments.some(d => d !== "ptaszarnia" && d !== "cites") ||
+        new Set(departments).size !== departments.length)) return json({ error: "bad_departments" }, 400);
+
     if (body.action === "create") {
       const login = clean(body.login, 32).toLowerCase();
       if (!/^[a-z0-9._-]{2,32}$/.test(login)) return json({ error: "bad_login" }, 400);
@@ -54,6 +59,7 @@ Deno.serve(async (req: Request) => {
         login,
         display_name: clean(body.display_name, 80) || login,
         role,
+        departments: departments ?? [],
         active: true,
       });
       if (profErr) {
@@ -69,6 +75,7 @@ Deno.serve(async (req: Request) => {
       const { data: target } = await admin.from("profiles").select("id, role, active").eq("id", id).maybeSingle();
       if (!target) return json({ error: "not_found" }, 404);
       const patch: Record<string, unknown> = {};
+      if (departments !== undefined) patch.departments = departments;
       if (body.display_name !== undefined) patch.display_name = clean(body.display_name, 80);
       if (body.role !== undefined) {
         if (!ROLES.includes(String(body.role))) return json({ error: "bad_role" }, 400);

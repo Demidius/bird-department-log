@@ -7,7 +7,7 @@ exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
 with sync_playwright() as pw:
     b = pw.chromium.launch(**CHROME, args=["--no-sandbox"])
     p = page(b)
-    p.evaluate("(() => { const az = {id: crypto.randomUUID(), name: 'Azyl', kind: 'building', active: true, names: [], locked: [], parent_id: null}; D.pl.push(az); __mock.db.enclosures.push(Object.assign({}, az)); for (let i = 1; i <= 14; i++) { const r = {id: crypto.randomUUID(), name: `Woliera ${i} (Azyl)`, kind: 'aviary', active: true, names: [], locked: [], parent_id: az.id}; D.pl.push(r); __mock.db.enclosures.push(Object.assign({}, r)); } render(); })()")
+    p.evaluate("(() => { const az = {id: crypto.randomUUID(), name: 'Azyl', department:'ptaszarnia', kind: 'building', active: true, names: [], locked: [], parent_id: null}; D.pl.push(az); __mock.db.enclosures.push(Object.assign({}, az)); for (let i = 1; i <= 14; i++) { const r = {id: crypto.randomUUID(), name: `Woliera ${i} (Azyl)`, department:'ptaszarnia', kind: 'aviary', active: true, names: [], locked: [], parent_id: az.id}; D.pl.push(r); __mock.db.enclosures.push(Object.assign({}, r)); } render(); })()")
     print("places:", p.evaluate("D.pl.length"))
     a = p.evaluate("D.an.find(x => !x.grp).id")
     p.evaluate(f"go({{scr: 'card', ani: '{a}'}})"); p.wait_for_timeout(200); click(p, '.topbar [data-edform=an]', t=300)

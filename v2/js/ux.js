@@ -65,7 +65,7 @@ speciesCard = function () {
 /* 4) drug field: full list on tap, filter while typing */
 const _medListU = medList;
 medList = function () {
-  const l = _medListU(), cat = Array.isArray(D.dr) ? D.dr : [];
+  const l = _medListU(), scopes = treatmentDepartments(), cat = (D.dr || []).filter(d => !scopes.size || scopes.has(d.department));
   for (const d of cat) {
     const rt = Array.isArray(d.routes) && d.routes.length === 1 ? MED_ROUTES[d.routes[0]]?.[0] : '';
     const m = l.find(x => key(x.name) === key(d.name));

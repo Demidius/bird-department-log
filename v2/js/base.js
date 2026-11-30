@@ -51,7 +51,7 @@ async function fetchAll(table, order) {
 }
 // new record kinds are stored as 'obs' with f.k = kind until the database knows them (old site shows them as observations)
 const NATIVE = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
-const fromRec = d => ({id: d.id, k: d.type === 'obs' && d.f && d.f.k ? d.f.k : d.type, type: d.type, sp: d.species_id || '', bird: String(d.bird || ''),
+const fromRec = d => ({id: d.id, department: d.department, k: d.type === 'obs' && d.f && d.f.k ? d.f.k : d.type, type: d.type, sp: d.species_id || '', bird: String(d.bird || ''),
   at: new Date(d.event_at).getTime(), f: d.f && typeof d.f === 'object' ? d.f : {}, note: d.note || '', by: d.created_by || null, created: new Date(d.created_at).getTime()});
 const LOAD = {
   species: async () => { D.sp = new Map((await fetchAll('species', 'created_at')).map(r => [r.id, r])); },
@@ -82,14 +82,16 @@ function subscribe() {
 const errText = e => {
   const c = e && (e.code || '');
   if (c === '42501' || /row-level security|permission/i.test((e && e.message) || '')) return L('Brak uprawnień', 'Нет прав', 'No permission');
+  if (c === 'department_required' || c === '23514' && /department|Linked card/.test(e.message || '')) return L('Wybierz zgodny dział', 'Выбери отдел, которому принадлежит карточка', 'Choose the matching department');
   if (c === '23505') return L('Taka nazwa już istnieje', 'Такое имя уже есть', 'This name already exists');
   if (!navigator.onLine || (e && /fetch|network/i.test(e.message || ''))) return L('Brak sieci — spróbuj ponownie', 'Нет сети — попробуй ещё раз', 'No network — try again');
   return L('Nie udało się zapisać', 'Не удалось сохранить', 'Could not save');
 };
 // one record; kind may be new (stored as obs + f.k)
-async function addRecord(kind, bird, sp, f, note, at, id = uuid()) {
+async function addRecord(kind, bird, sp, f, note, at, id = uuid(), department) {
   const native = NATIVE.includes(kind);
-  const row = {id, type: native ? kind : 'obs', species_id: sp || null, bird: bird || '—', event_at: new Date(at || Date.now()).toISOString(),
+  const target = f?.place ? plByName(f.place) : anByName(bird);
+  const row = {id, department: writeDepartment(department || target?.department, st.add), type: native ? kind : 'obs', species_id: sp || null, bird: bird || '—', event_at: new Date(at || Date.now()).toISOString(),
     f: native ? (f || {}) : Object.assign({k: kind}, f || {}), note: note || '', created_by: me};
   const x = fromRec(must(await sb.from('records').insert(row).select().single()));
   D.rec.push(x); return x;
@@ -101,6 +103,10 @@ async function updateRecord(r, f, note, at) {
 }
 async function dropRecord(id) { must(await sb.from('records').delete().eq('id', id)); D.rec = D.rec.filter(x => x.id !== id); }
 async function putRow(table, list, id, patch, isNew) {
+  if (isNew) {
+    const related = table === 'enclosures' ? plById(patch.parent_id) : plByName(patch.encl) || anById((patch.parents || [])[0]);
+    patch = {...patch, department: writeDepartment(related?.department, st.ed || st.add)};
+  }
   const row = isNew ? must(await sb.from(table).insert(Object.assign({id, created_by: me}, patch)).select().single())
                     : must(await sb.from(table).update(patch).eq('id', id).select().single());
   const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = row; else list.push(row); return row;

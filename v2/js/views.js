@@ -165,7 +165,7 @@ function moreScreen() {
    ${row('data-scr="clog"', 'clock', L('Dziennik zmian', 'Журнал изменений', 'Change log'), L('kto, co i kiedy zmienił', 'кто, что и когда изменил', 'who changed what and when'))}
    ${row('data-msheet="csv"', 'list', L('Eksport CSV', 'Экспорт CSV', 'CSV export'), L('dziennik do Excela', 'журнал для Excel', 'journal for Excel'))}</div>
   <div class="msec">${L('Ustawienia', 'Настройки', 'Settings')}</div><div class="mgrp pad">
-   <div class="mline"><span>${L('Motyw', 'Тема', 'Theme')}</span><div class="bl-seg three">${[['auto', L('Auto', 'Авто', 'Auto')], ['light', L('Jasny', 'Светлая', 'Light')], ['dark', L('Ciemny', 'Тёмная', 'Dark')]].map(([k, l]) => `<button data-thm="${k}" aria-pressed="${th === k}">${l}</button>`).join('')}</div></div>
+   ${departmentSettings()}<div class="mline"><span>${L('Motyw', 'Тема', 'Theme')}</span><div class="bl-seg three">${[['auto', L('Auto', 'Авто', 'Auto')], ['light', L('Jasny', 'Светлая', 'Light')], ['dark', L('Ciemny', 'Тёмная', 'Dark')]].map(([k, l]) => `<button data-thm="${k}" aria-pressed="${th === k}">${l}</button>`).join('')}</div></div>
    <div class="mline"><span>${L('Język', 'Язык', 'Language')}</span><div class="bl-seg three">${[['pl', 'Polski'], ['en', 'English'], ['ru', 'Русский']].map(([k, l]) => `<button data-lang="${k}" lang="${k}" aria-pressed="${lang === k}">${l}</button>`).join('')}</div></div>
    ${row('data-old="1"', 'back', L('Stara wersja strony', 'Старая версия сайта', 'Old version of the site'), L('na czas przejścia', 'на время перехода', 'during the transition'))}</div>
   <div class="msec">${L('Konto', 'Аккаунт', 'Account')}</div><div class="mgrp">
@@ -213,10 +213,10 @@ const IUCNN = () => ({LC: L('Najmniejszej troski', 'Вызывает наиме�
 const phOf = (type, id) => D.ph.filter(p => p.owner_type === type && p.owner_id === id);
 function photosFor(kind, id) {
   const out = [], tag = (src, g, label, d) => ({src, g, label, d});
-  const recPh = names => D.rec.filter(r => names.has(key(r.bird))).flatMap(r => phOf('record', r.id).map(p => Object.assign(tag('rec', kGroup(r.k), kName(r.k), r.at), {p})));
-  if (kind === 'an') { const a = anById(id); if (!a) return []; out.push(...phOf('bird', a.id).map(p => Object.assign(tag('animal', '', L('Karta', 'Карта', 'Card'), new Date(p.created_at).getTime()), {p}))); out.push(...recPh(new Set([key(a.name)]))); const pl = plByName(anEncl(a)); if (pl) out.push(...phOf('encl', pl.id).map(p => Object.assign(tag('place', '', L('Woliera', 'Вольер', 'Enclosure'), new Date(p.created_at).getTime()), {p}))); }
-  if (kind === 'pl') { const p0 = plById(id); if (!p0) return []; out.push(...phOf('encl', id).map(p => Object.assign(tag('place', '', L('Woliera', 'Вольер', 'Enclosure'), new Date(p.created_at).getTime()), {p}))); const an = anOfPlace(p0); out.push(...an.flatMap(a => phOf('bird', a.id).map(p => Object.assign(tag('animal', '', suffix(a) || anTitle(a), new Date(p.created_at).getTime()), {p})))); out.push(...recPh(new Set([key(p0.name), ...an.map(a => key(a.name))]))); }
-  if (kind === 'sp') { const s = spBy(id); if (!s) return []; const w = spInfo(s).photo; if (w && w.src) out.push({src: 'species', g: '', label: 'Commons', d: 0, url: w.thumb || w.src, full: w.src}); out.push(...phOf('species', id).map(p => Object.assign(tag('species', '', L('Gatunek', 'Вид', 'Species'), new Date(p.created_at).getTime()), {p}))); const an = D.an.filter(a => a.species_id === id); out.push(...an.flatMap(a => phOf('bird', a.id).map(p => Object.assign(tag('animal', '', suffix(a) || anTitle(a), new Date(p.created_at).getTime()), {p})))); out.push(...recPh(new Set(an.map(a => key(a.name))))); }
+  const recPh = records => records.flatMap(r => phOf('record', r.id).map(p => Object.assign(tag('rec', kGroup(r.k), kName(r.k), r.at), {p})));
+  if (kind === 'an') { const a = anById(id); if (!a) return []; out.push(...phOf('bird', a.id).map(p => Object.assign(tag('animal', '', L('Karta', 'Карта', 'Card'), new Date(p.created_at).getTime()), {p}))); out.push(...recPh(recsOf(a))); const pl = plByName(anEncl(a)); if (pl) out.push(...phOf('encl', pl.id).map(p => Object.assign(tag('place', '', L('Woliera', 'Вольер', 'Enclosure'), new Date(p.created_at).getTime()), {p}))); }
+  if (kind === 'pl') { const p0 = plById(id); if (!p0) return []; out.push(...phOf('encl', id).map(p => Object.assign(tag('place', '', L('Woliera', 'Вольер', 'Enclosure'), new Date(p.created_at).getTime()), {p}))); const an = anOfPlace(p0); out.push(...an.flatMap(a => phOf('bird', a.id).map(p => Object.assign(tag('animal', '', suffix(a) || anTitle(a), new Date(p.created_at).getTime()), {p})))); out.push(...recPh(recsOfPlace(p0))); }
+  if (kind === 'sp') { const s = spBy(id); if (!s) return []; const w = spInfo(s).photo; if (w && w.src) out.push({src: 'species', g: '', label: 'Commons', d: 0, url: w.thumb || w.src, full: w.src}); out.push(...phOf('species', id).map(p => Object.assign(tag('species', '', L('Gatunek', 'Вид', 'Species'), new Date(p.created_at).getTime()), {p}))); const an = D.an.filter(a => a.species_id === id); out.push(...an.flatMap(a => phOf('bird', a.id).map(p => Object.assign(tag('animal', '', suffix(a) || anTitle(a), new Date(p.created_at).getTime()), {p})))); out.push(...recPh(D.rec.filter(r => !r.f.place && r.sp === id))); }
   return out.sort((a, b) => b.d - a.d);
 }
 const phUrl = (x, full) => x.url ? (full ? x.full : x.url) : x.p ? urls.get(full ? x.p.path : thumbOf(x.p.path)) : '';
@@ -247,10 +247,10 @@ function animalCard() {
   if (a.born) facts.push([L('Urodzony', 'Родился', 'Born'), fDate(new Date(a.born).getTime())]);
   if (a.arrived) facts.push([L('Przybył', 'Поступил', 'Arrived'), fDate(new Date(a.arrived).getTime())]);
   const going = taskCards().filter(x => x.a && x.a.id === a.id), mates = plc ? anOfPlace(plc).filter(x => x.id !== a.id) : [];
-  const recs = recsOf(a.name).slice().sort((x, y) => y.at - x.at);
+  const recs = recsOf(a).slice().sort((x, y) => y.at - x.at);
   const par = (a.parents || []).map(anById).filter(Boolean);
   return `<div class="cardscr">${topbar(L('Zwierzęta', 'Животные', 'Animals'), canWrite() ? `<button class="bl-x" data-edform="an" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
-  <div class="scroll"><div class="ahero"><span class="bl-av big">${esc(anInit(a))}</span><div>${s ? `<button class="splink" data-sp="${s.id}"><h1>${esc(spName(s))}</h1><span class="lat"><i>${esc(s.latin || '')}</i> ${ic('chev', 14, 2.6)}</span></button>` : `<h1>${esc(a.name)}</h1>`}<p class="sfx">${esc(suffix(a) || a.name)}</p></div></div>
+  <div class="scroll"><div class="ahero"><span class="bl-av big">${esc(anInit(a))}</span><div>${s ? `<button class="splink" data-sp="${s.id}"><h1>${esc(spName(s))}</h1><span class="lat"><i>${esc(s.latin || '')}</i> ${ic('chev', 14, 2.6)}</span></button>` : `<h1>${esc(a.name)}</h1>`}<p class="sfx">${esc(suffix(a) || a.name)} ${deptBadge(a.department)}</p></div></div>
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}${par.length ? `<p class="tip" style="margin:8px 2px 0">${L('Rodzice: ', 'Родители: ', 'Parents: ')}${par.map(p => `<button class="lnkb" data-ani="${p.id}">${esc(suffix(p) || p.name)}</button>`).join(', ')}</p>` : ''}
   ${canWrite() ? `<button class="bl-btn addrec" data-add="an">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
@@ -270,7 +270,7 @@ function placeCard() {
   if (p.area) facts.push([L('Powierzchnia', 'Площадь', 'Area'), p.area]); if (p.capacity) facts.push([L('Pojemność', 'Вместимость', 'Capacity'), p.capacity]);
   const recs = recsOfPlace(p).sort((x, y) => y.at - x.at);
   return `<div class="cardscr">${topbar(L('Woliery', 'Вольеры', 'Enclosures'), canWrite() ? `<button class="bl-x" data-edform="pl" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
-  <div class="scroll"><div class="ahero"><span class="bl-av big">${ic(p.kind === 'building' ? 'building' : 'home', 32)}</span><div><h1>${esc(plName(p))}</h1><p class="sfx">${esc(parent ? plName(parent) : KIND[p.kind] || '')}</p></div></div>
+  <div class="scroll"><div class="ahero"><span class="bl-av big">${ic(p.kind === 'building' ? 'building' : 'home', 32)}</span><div><h1>${esc(plName(p))}</h1><p class="sfx">${esc(parent ? plName(parent) : KIND[p.kind] || '')} ${deptBadge(p.department)}</p></div></div>
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${canWrite() ? `<button class="bl-btn addrec" data-add="pl">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
   ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
@@ -316,7 +316,7 @@ function speciesCard() {
 function recCard() {
   const r = D.rec.find(x => x.id === st.rec); if (!r) return `${topbar(L('Dziennik', 'Журнал', 'Journal'))}<div class="scroll"><p class="empty">${L('Wpis usunięty', 'Запись удалена', 'Record deleted')}</p></div>`;
   const feeding = st.recFeeding, kind = feeding ? 'feed' : r.k;
-  const g = kGroup(kind), a = anByName(r.bird), mine = canEditRec(r), com = commentsOn ? (D.com.get(r.id) || []) : [];
+  const g = kGroup(kind), a = r.f.place ? null : anByName(r.bird), mine = canEditRec(r), com = commentsOn ? (D.com.get(r.id) || []) : [];
   const ph = phOf('record', r.id);
   const s = seen()[r.id] || 0, roots = com.filter(c => !c.parent_id), kids = id => com.filter(c => c.parent_id === id);
   const ini = n => String(n || '?').split(/[ .]/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -326,7 +326,7 @@ function recCard() {
   const edit = feeding ? `data-feed-edit="${esc(r.id)}"` : 'data-editrec="1"';
   const editFeeding = L('Edytuj karmienie', 'Редактировать кормление', 'Edit feeding');
   return `<div class="cardscr g-${g}">${topbar(feeding ? L('Teraz', 'Сейчас', 'Now') : L('Dziennik', 'Журнал', 'Journal'), mine ? `<button class="bl-x" ${edit} aria-label="${feeding ? editFeeding : L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
-  <div class="scroll"><div class="rhero">${badge(g, kIcon(kind))}<div><p class="rgrp">${GROUPS.find(x => x.id === g).n()}</p><h1>${esc(feeding ? kName(kind) : recTitle(r))}</h1></div></div>
+  <div class="scroll"><div class="rhero">${badge(g, kIcon(kind))}<div><p class="rgrp">${GROUPS.find(x => x.id === g).n()} ${deptBadge(r.department)}</p><h1>${esc(feeding ? kName(kind) : recTitle(r))}</h1></div></div>
   ${a ? `<button class="bl-whochip" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${a.grp ? '' : sexSym(a.sex) + ' · '}${esc(plName(plByName(anEncl(a))) || anEncl(a))}</small></span><em>${ic('chev', 18)}</em></button>` : `<div class="bl-whochip"><span class="bl-av">${ic(r.f.place ? 'home' : 'building', 20)}</span><span><b>${esc(recWho(r))}</b></span></div>`}
   <dl class="bl-facts" style="margin-top:10px"><div><dt>${L('Kiedy', 'Когда', 'When')}</dt><dd>${relDay(r.at)}${r.f.nt ? '' : ' ' + fTime(r.at)}</dd></div><div><dt>${L('Autor', 'Автор', 'Author')}</dt><dd>${esc(nameOf(r.by))}</dd></div>${details.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${feeding && mine ? `<button type="button" class="bl-btn wide" style="margin-top:10px" ${edit}>${ic('pen', 17)}${editFeeding}</button>` : ''}
@@ -373,7 +373,7 @@ function clogScreen() {
   const ACT = {insert: L('dodał(a)', 'добавил(а)', 'added'), update: L('zmienił(a)', 'изменил(а)', 'changed'), delete: L('usunął(ęła)', 'удалил(а)', 'deleted'), note: ''};
   return `${head(L('Dziennik zmian', 'Журнал изменений', 'Change log'))}<div class="chiprow"><div class="bl-chips nowrap">${[['all', L('Wszystko', 'Все', 'All')], ['user', L('Ludzie', 'Люди', 'People')], ['ai', 'AI'], ['dev', L('Rozwój', 'Разработка', 'Development')]].map(([k, l]) => `<button class="bl-chip" data-cltab="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div></div>
   <div class="scroll"><div class="stack">${list.map(e => { const who = e.kind === 'ai' ? 'AI' : e.kind === 'dev' ? 'v' + (e.ver || '') : nameOf(e.actor); const at = new Date(e.at).getTime();
-    return `<div class="cl"><span class="bl-av sm2 ${e.kind}">${e.kind === 'dev' ? ic('pen', 14) : esc(String(who).slice(0, 2).toUpperCase())}</span><div><p><b>${esc(who)}</b> ${e.kind === 'dev' ? esc(e.summary || '') : `${ACT[e.action] || e.action} ${ENT[e.entity] || e.entity}${e.label ? ': ' + esc(e.label) : ''}${e.fields && e.fields.length && e.action === 'update' ? ` <span class="muted">(${esc(e.fields.join(', '))})</span>` : ''}`}</p><small>${relDay(at)} ${fTime(at)}</small></div></div>`; }).join('') || `<p class="empty">${L('Pusto', 'Пусто', 'Empty')}</p>`}</div></div>`;
+    return `<div class="cl"><span class="bl-av sm2 ${e.kind}">${e.kind === 'dev' ? ic('pen', 14) : esc(String(who).slice(0, 2).toUpperCase())}</span><div><p>${deptBadge(e.department)} <b>${esc(who)}</b> ${e.kind === 'dev' ? esc(e.summary || '') : `${ACT[e.action] || e.action} ${ENT[e.entity] || e.entity}${e.label ? ': ' + esc(e.label) : ''}${e.fields && e.fields.length && e.action === 'update' ? ` <span class="muted">(${esc(e.fields.join(', '))})</span>` : ''}`}</p><small>${relDay(at)} ${fTime(at)}</small></div></div>`; }).join('') || `<p class="empty">${L('Pusto', 'Пусто', 'Empty')}</p>`}</div></div>`;
 }
 function usersScreen() {
   const list = [...D.prof.values()].sort((a, b) => (a.display_name || a.login).localeCompare(b.display_name || b.login));

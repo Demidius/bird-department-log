@@ -15,7 +15,7 @@ function breedFields() {
   const f = F(), l = tgt(); if (!l.length) return '';
   breedPrefill(f);
   const sp = l[0].species_id, at = atMs(), par = f.fv.par, kids = f.fv.kids;
-  const same = D.an.filter(a => a.species_id === sp && !a.grp);
+  const same = D.an.filter(a => a.department === l[0].department && a.species_id === sp && !a.grp);
   const pc = same.filter(a => !kids.includes(a.name) && (par.includes(a.name) || (a.status !== 'out' && a.sex && !isYoung(a, at))));
   const kc = same.filter(a => !par.includes(a.name) && (kids.includes(a.name) || isYoung(a, at) || (a.parents || []).some(id => par.includes((anById(id) || {}).name))));
   const chip = (k, a, on) => `<button class="bl-chip phrase" data-brd="${k}" data-ms="${esc(a.name)}" aria-pressed="${on}">${a.sex ? sexSym(a.sex) + ' ' : ''}${esc(suffix(a) || a.name)}</button>`;

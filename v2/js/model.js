@@ -166,8 +166,8 @@ function recTitle(r) {
     default: return n;
   }
 }
-const recsOf = name => D.rec.filter(r => key(r.bird) === key(name));
-const recsOfPlace = p => { const names = new Set([key(p.name), ...anOfPlace(p).map(a => key(a.name))]); return D.rec.filter(r => names.has(key(r.bird)) || key(r.f.place) === key(p.name)); };
+const recsOf = animal => D.rec.filter(r => r.department === animal.department && !r.f.place && key(r.bird) === key(animal.name));
+const recsOfPlace = p => { const names = new Set(anOfPlace(p).map(a => key(a.name))); return D.rec.filter(r => r.department === p.department && (r.f.place ? key(r.f.place) === key(p.name) : names.has(key(r.bird)))); };
 
 /* ---------- what is going on now ---------- */
 const gone = name => { const a = anByName(name); return !!(a && a.status === 'out'); };
@@ -175,7 +175,7 @@ const until = (r, days) => days ? midnight(r.at) + days * DAY : null;
 function activeTreatments() {
   const out = [];
   for (const r of D.rec.filter(x => x.k === 'tstart' && !gone(x.bird))) {
-    const later = D.rec.filter(x => key(x.bird) === key(r.bird) && x.at > r.at);
+    const later = D.rec.filter(x => x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at);
     if (later.some(x => x.k === 'tend' || (x.k === 'tstart' && (!r.f.drug || key(x.f.drug) === key(r.f.drug)))) ) continue;
     const end = r.f.until ? new Date(r.f.until).getTime() + DAY : until(r, r.f.days);
     if (end && end <= today0()) continue;
@@ -190,10 +190,10 @@ function activeTreatments() {
 function activeWatches() {
   const out = [];
   for (const r of D.rec.filter(x => x.k === 'watch' && !gone(x.bird))) {
-    if (D.rec.some(x => x.k === 'wend' && key(x.bird) === key(r.bird) && x.at > r.at && (!x.f.of || x.f.of === r.id))) continue;
+    if (D.rec.some(x => x.k === 'wend' && x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at && (!x.f.of || x.f.of === r.id))) continue;
     const end = until(r, [3, 7, 14, 0][r.f.until ?? 3] || 0);
     if (end && end <= today0()) continue;
-    const scores = D.rec.filter(x => x.k === 'score' && key(x.bird) === key(r.bird) && x.at >= r.at);
+    const scores = D.rec.filter(x => x.k === 'score' && x.department === r.department && key(x.bird) === key(r.bird) && x.at >= r.at);
     const todays = scores.filter(x => x.at >= today0());
     const fq = r.f.freq ?? 3, per = fq === 0 ? 3 : 1, every = fq === 4 ? 2 : fq === 5 ? 7 : 1;
     const last = scores.length ? scores[scores.length - 1].at : r.at - every * DAY;
@@ -206,7 +206,7 @@ function activeIncub() {
   const out = [];
   for (const r of D.rec.filter(x => x.k === 'incub' && !gone(x.bird))) {
     const s = spBy(r.sp), days = r.f.days || +spInfo(s).incub_days || 0;
-    if (D.rec.some(x => key(x.bird) === key(r.bird) && x.at > r.at && ['hatch', 'tend'].includes(x.k))) continue;
+    if (D.rec.some(x => x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at && ['hatch', 'tend'].includes(x.k))) continue;
     if (days && Date.now() > r.at + (days + 14) * DAY) continue;
     if (!days && Date.now() > r.at + 60 * DAY) continue;
     out.push({r, days, day: Math.floor((today0() - midnight(r.at)) / DAY) + 1});
@@ -216,15 +216,15 @@ function activeIncub() {
 function activeDiets() {
   return D.rec.filter(r => r.k === 'diet' && !gone(r.bird)).filter(r => {
     const d = [3, 7, 14, 0][r.f.until ?? 3]; if (d && until(r, d) <= today0()) return false;
-    return !D.rec.some(x => x.k === 'diet' && key(x.bird) === key(r.bird) && x.at > r.at);
+    return !D.rec.some(x => x.k === 'diet' && x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at);
   });
 }
 function deptReminders() {
   const byKind = new Map();
-  for (const r of D.rec.filter(x => x.k === 'dept' && x.f.rep)) byKind.set(r.f.kind ?? 'x', r);
+  for (const r of D.rec.filter(x => x.k === 'dept' && x.f.rep)) byKind.set(JSON.stringify([r.department, r.f.kind ?? 'x']), r);
   const out = [];
   for (const r of byKind.values()) {
-    const last = D.rec.filter(x => x.k === 'dept' && (x.f.kind ?? 'x') === (r.f.kind ?? 'x')).pop();
+    const last = D.rec.filter(x => x.k === 'dept' && x.department === r.department && (x.f.kind ?? 'x') === (r.f.kind ?? 'x')).pop();
     const next = midnight(last.at) + 7 * DAY;
     if (next <= today0() + DAY - 1) out.push({r, last, next});
   }
