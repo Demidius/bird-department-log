@@ -128,16 +128,10 @@ addEventListener('DOMContentLoaded', () => {
 });
 // «Now» on a computer: the task buttons sit in the row on the right (compact «Give», score 1–5 as small squares, «⋯»)
 // instead of the phone's full-width row under the text; on a narrow list they stay under the text (under 540px, or under
-// 680px for the 1–5 score row, which needs more room).
-document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px){.pc-list{container-type:inline-size}'
-  + '@container (min-width: 540px){.bl-task:not(:has(.bl-score)):has(> .acts){grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center}.bl-task:not(:has(.bl-score))>.bl-badge{align-self:start}.bl-task:not(:has(.bl-score))>.tt{min-width:0}'
-  + '.bl-task:not(:has(.bl-score))>.acts{grid-column:3;grid-row:1;margin:0;align-self:center}.bl-task:not(:has(.bl-score))>.when{grid-column:4;grid-row:1;align-self:start;min-width:34px;text-align:right}'
-  + '.bl-task:not(:has(.bl-score)) .acts .bl-btn{min-height:40px;height:40px}.bl-task:not(:has(.bl-score)) .acts .bl-btn.grow{flex:none;padding:0 18px;border-radius:12px;font-size:14px}.bl-task:not(:has(.bl-score)) .acts .bl-btn.icon{width:40px;border-radius:12px}'
-  + '.bl-task:not(:has(.bl-score)) .bl-score{flex:none;gap:4px}.bl-task:not(:has(.bl-score)) .bl-score button{flex:none;width:40px;min-width:0;min-height:40px;height:40px;font-size:15px;border-radius:10px}}'
-  + '@container (min-width: 680px){.bl-task:has(> .acts){grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center}.bl-task>.bl-badge{align-self:start}.bl-task>.tt{min-width:0}'
-  + '.bl-task>.acts{grid-column:3;grid-row:1;margin:0;align-self:center}.bl-task>.when{grid-column:4;grid-row:1;align-self:start;min-width:34px;text-align:right}'
-  + '.bl-task .acts .bl-btn{min-height:40px;height:40px}.bl-task .acts .bl-btn.grow{flex:none;padding:0 18px;border-radius:12px;font-size:14px}.bl-task .acts .bl-btn.icon{width:40px;border-radius:12px}'
-  + '.bl-task .bl-score{flex:none;gap:4px}.bl-task .bl-score button{flex:none;width:40px;min-width:0;min-height:40px;height:40px;font-size:15px;border-radius:10px}}}</style>');
+// 680px for the 1–5 score row, which needs more room). Column widths come as classes from pcSize() (cw540, cw680, cn430,
+// cn640), not from container queries: a size container would also catch the windows opened inside a card (QR, photos)
+// and they would no longer be centred on the screen.
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px){.pc-list.cw540 .bl-task:not(:has(.bl-score)):has(> .acts){grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center}.pc-list.cw540 .bl-task:not(:has(.bl-score))>.bl-badge{align-self:start}.pc-list.cw540 .bl-task:not(:has(.bl-score))>.tt{min-width:0}.pc-list.cw540 .bl-task:not(:has(.bl-score))>.acts{grid-column:3;grid-row:1;margin:0;align-self:center}.pc-list.cw540 .bl-task:not(:has(.bl-score))>.when{grid-column:4;grid-row:1;align-self:start;min-width:34px;text-align:right}.pc-list.cw540 .bl-task:not(:has(.bl-score)) .acts .bl-btn{min-height:40px;height:40px}.pc-list.cw540 .bl-task:not(:has(.bl-score)) .acts .bl-btn.grow{flex:none;padding:0 18px;border-radius:12px;font-size:14px}.pc-list.cw540 .bl-task:not(:has(.bl-score)) .acts .bl-btn.icon{width:40px;border-radius:12px}.pc-list.cw540 .bl-task:not(:has(.bl-score)) .bl-score{flex:none;gap:4px}.pc-list.cw540 .bl-task:not(:has(.bl-score)) .bl-score button{flex:none;width:40px;min-width:0;min-height:40px;height:40px;font-size:15px;border-radius:10px}.pc-list.cw680 .bl-task:has(> .acts){grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center}.pc-list.cw680 .bl-task>.bl-badge{align-self:start}.pc-list.cw680 .bl-task>.tt{min-width:0}.pc-list.cw680 .bl-task>.acts{grid-column:3;grid-row:1;margin:0;align-self:center}.pc-list.cw680 .bl-task>.when{grid-column:4;grid-row:1;align-self:start;min-width:34px;text-align:right}.pc-list.cw680 .bl-task .acts .bl-btn{min-height:40px;height:40px}.pc-list.cw680 .bl-task .acts .bl-btn.grow{flex:none;padding:0 18px;border-radius:12px;font-size:14px}.pc-list.cw680 .bl-task .acts .bl-btn.icon{width:40px;border-radius:12px}.pc-list.cw680 .bl-task .bl-score{flex:none;gap:4px}.pc-list.cw680 .bl-task .bl-score button{flex:none;width:40px;min-width:0;min-height:40px;height:40px;font-size:15px;border-radius:10px}}</style>');
 // Computer look for buttons and dialogs (instead of the phone's full-width bars):
 // question «Discard changes? / Delete?» — a small window in the middle, buttons on the right; windows — the main button
 // on the right at its own width; form bottom bar — «Back» on the left, «Save» on the right; «Add record» in a card,
@@ -177,10 +171,24 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (hover: hover) and 
   + '.pc-det .cardscr .scroll,.pc-det .cardscr .topbar,.pc-det .cardscr .cbar{padding-left:16px;padding-right:16px}'
   + '.pc-det.pc-side{width:300px}.pc-det.pc-spd{width:340px}.pc-spw .stack:has(> [data-sp]){grid-template-columns:repeat(2,minmax(0,1fr))}'
   + '.pctool .newani b{font-size:13.5px}.toast{width:min(420px, 90vw)}}'
-  + '@media (min-width: 700px) and (min-height: 500px){.pc-det{container-type:inline-size}@container (max-width: 640px){.sptop,.pchero{grid-template-columns:minmax(0,1fr);gap:16px}.sptop .sphero,.pchero .pcright{order:-1}.pchero .bl-facts{margin-top:0!important}}'
-  + '@container (max-width: 430px){.pctool .newani b{display:none}.pctool .newani{padding:0 6px}}}'
+  + '@media (min-width: 700px) and (min-height: 500px){.pc-det.cn640 .sptop,.pc-det.cn640 .pchero{grid-template-columns:minmax(0,1fr);gap:16px}.pc-det.cn640 .sptop .sphero,.pc-det.cn640 .pchero .pcright{order:-1}.pc-det.cn640 .pchero .bl-facts{margin-top:0!important}'
+  + '.pc-list.cn430 .pctool .newani b{display:none}.pc-list.cn430 .pctool .newani{padding:0 6px}}'
   + '@media (pointer: coarse) and (min-width: 700px) and (min-height: 500px){.pc-rail .ni{min-height:58px}.bl-btn{min-height:44px}.bl-btn.icon{min-width:44px;min-height:44px}.bl-chip{min-height:40px}'
   + '.cfbox .bl-row .bl-btn,.bl-task .acts .bl-btn,.pc-det .bl-row:has(> [data-editrec]) .bl-btn{min-height:46px;height:auto}.bl-task .bl-score button{width:44px;height:44px;min-height:44px}.bl-task .acts .bl-btn.icon{width:44px}'
   + '.pccal-top .bl-btn.icon{width:46px;height:46px}.tgl{min-width:40px;min-height:40px}.pc-list .bl-who,.pc-list .bl-rec,.pc-list .bl-task{min-height:56px}}</style>');
 // Calendar on a computer (≥ 1000px): the month and the day list share the width half and half (species keep their own layout).
 document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 1000px) and (min-height: 500px){.pc-list.pc-wide:not(.pc-spw){flex:1 1 0;min-width:0}.pc-det.pc-side:not(.pc-spd){flex:1 1 0;width:auto;min-width:0}}</style>');
+// Column width classes for the rules above (measured after every render and on resize).
+function pcSize() {
+  if (!isPC()) return; const l = document.querySelector('.pc-list'), d = document.querySelector('.pc-det');
+  if (l) { const w = l.clientWidth; l.classList.toggle('cw540', w >= 540); l.classList.toggle('cw680', w >= 680); l.classList.toggle('cn430', w <= 430); }
+  if (d) d.classList.toggle('cn640', d.clientWidth <= 640);
+}
+addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { _r(); pcSize(); }; });
+addEventListener('resize', pcSize);
+// Tablet upright: the calendar month on top across the whole width, the list of the chosen day under it.
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (max-width: 999px) and (min-height: 500px){'
+  + '.app:has(> .pc-list.pc-wide:not(.pc-spw)){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,11fr) minmax(0,9fr)}'
+  + '.app:has(> .pc-list.pc-wide:not(.pc-spw)) > .pc-rail{grid-column:1;grid-row:1 / 3}'
+  + '.app > .pc-list.pc-wide:not(.pc-spw){grid-column:2;grid-row:1;min-height:0;border-right:0;border-bottom:1px solid var(--line)}'
+  + '.app > .pc-det.pc-side:not(.pc-spd){grid-column:2;grid-row:2;width:auto;min-height:0}}</style>');
