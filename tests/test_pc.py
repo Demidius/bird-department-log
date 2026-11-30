@@ -1,5 +1,5 @@
 # pc.js: computer layout (≥1000px) — menu, list, card; one header line; calendar month + day; cards with photo on the right;
-# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar month half the width; tablet upright (820px, touch): menu + list + card, card top in one column, touch targets ≥ 44px; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species four in a row with search + «New species» in one row.
+# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar month half the width; tablet upright (820px, touch): menu + list + card, card top in one column, touch targets ≥ 44px, calendar month on top and the day under it, windows (QR) centred; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species four in a row with search + «New species» in one row.
 # ux2.js 5: enclosure card residents first, temperature folded; 7: enclosures folded; 8: add / take out animals. Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -70,7 +70,12 @@ with sync_playwright() as pw:
     print("tablet: rail / list / card:", t.locator('.pc-rail').count(), t.locator('.pc-list').count(), t.locator('.pc-det').count(), "| bottom nav hidden:", t.evaluate("!document.querySelector('.bl-nav') || getComputedStyle(document.querySelector('.bl-nav')).display === 'none'"))
     t.evaluate("go({scr: 'animals'}); go({scr: 'card', ani: D.an[5].id}); 0"); t.wait_for_timeout(250)
     print("tablet: card top in one column (photo first):", t.evaluate("(() => { const p = document.querySelector('.pchero .pcright').getBoundingClientRect(), x = document.querySelector('.pchero .sptxt').getBoundingClientRect(); return p.bottom <= x.top + 1; })()"))
+    t.locator('[data-qr]').click(); t.wait_for_timeout(300)
+    print("tablet: QR window centred:", t.evaluate("(() => { const r = document.querySelector('.qrsh').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 3 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 3; })()"))
+    t.evaluate("st.qr = null; render(); 0")
     print("tablet: no small buttons:", t.evaluate("[...document.querySelectorAll('#app button')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 36; }).length === 0"), "| overflow:", overflow(t))
+    t.evaluate("go({scr: 'cal'}); 0"); t.wait_for_timeout(250)
+    print("tablet: calendar month on top, day under it:", t.evaluate("(() => { const a = document.querySelector('.pc-list').getBoundingClientRect(), d = document.querySelector('.pc-det').getBoundingClientRect(); return Math.abs(a.left - d.left) < 2 && Math.abs(a.width - d.width) < 2 && d.top >= a.bottom - 1; })()"))
     # orient.js: a phone on its side keeps the phone layout, turned against the screen; taps still reach the buttons; tablets not turned
     def dev(w, h):
         c = b.new_context(viewport={"width": w, "height": h}, screen={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=1, locale="pl-PL")
