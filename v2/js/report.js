@@ -60,6 +60,84 @@ async function spDoc(s) {
   return {title: `${L('Gatunek', 'Вид', 'Species')} — ${spName(s)}`, html};
 }
 
+
+const collectionTitle = () => L('Tabela kolekcji', 'Таблица коллекции', 'Collection table');
+
+function collectionAge(a, today) {
+  const elapsed = date => (Date.parse(today) - Date.parse(date)) / DAY;
+  const born = elapsed(a.born);
+  if (Number.isFinite(born) && born >= 0) return ageFmt(born);
+
+  const ages = [];
+  if (a.age_class === 'num' && a.age_n != null && a.age_n !== '' && Number.isFinite(+a.age_n) && +a.age_n >= 0) {
+    const days = elapsed(a.age_at);
+    ages.push('≈ ' + ageFmt(+a.age_n * 30.44 + (days >= 0 ? days : 0)));
+  } else {
+    const stage = ageStages(spBy(a.species_id)).find(s => s.k === a.age_class);
+    if (stage) ages.push(stage.lab + (a.age_at ? ' (' + fDateY(Date.parse(a.age_at + 'T12:00')) + ')' : ''));
+  }
+  if (a.grp?.j && !gUnk(a.grp)) ages.push(L('młode', 'молодых', 'young') + ': ' + a.grp.j);
+  return ages.join(' · ') || '-';
+}
+
+function collectionSex(a) {
+  const unknown = L('Nieustalona', 'Неизвестен', 'Unknown');
+  if (!a.grp) return ({m: L('Samiec', 'Самец', 'Male'), f: L('Samica', 'Самка', 'Female')})[a.sex] || unknown;
+  if (gUnk(a.grp)) return unknown;
+  const {m, f, u, j} = a.grp;
+  const unsexed = (+u || 0) + (+j || 0);
+  return [m > 0 && m + ' ♂', f > 0 && f + ' ♀', unsexed > 0 && unsexed + ' ?'].filter(Boolean).join(' · ') || unknown;
+}
+
+function collectionDoc() {
+  const title = collectionTitle(), today = ymd(Date.now()), unknown = L('Nieznana', 'Неизвестно', 'Unknown');
+  const headers = [L('Gatunek', 'Вид', 'Species'), L('Liczba', 'Количество', 'Count'), L('Płeć', 'Пол', 'Sex'),
+    L('Woliera', 'Вольер', 'Enclosure'), L('Cecha rozpoznawcza', 'Отличительная черта', 'Distinguishing mark'),
+    L('Wiek', 'Возраст', 'Age'), L('Stan zdrowia', 'Состояние здоровья', 'Health status')];
+  const animalKey = (dept, name) => dept + '|' + key(name);
+  const activeKeys = plans => new Set(plans.filter(({r}) => !r.f.place).map(({r}) => animalKey(r.department, r.bird)));
+  const treated = activeKeys(activeTreatments()), watched = activeKeys(activeWatches());
+  const lastHealth = new Map();
+  for (const r of D.rec) {
+    if (r.f.place || (r.k !== 'injury' && r.k !== 'tend' && r.k !== 'tstart')) continue;
+    const k = animalKey(r.department, r.bird);
+    if (!lastHealth.has(k) || r.at > lastHealth.get(k).at) lastHealth.set(k, r);
+  }
+  function health(k) {
+    const active = [];
+    if (treated.has(k)) active.push(L('W leczeniu', 'На лечении', 'Under treatment'));
+    if (watched.has(k)) active.push(L('Pod obserwacją', 'Под наблюдением', 'Under observation'));
+    if (active.length) return active.join(' · ');
+    const r = lastHealth.get(k);
+    if (r?.k === 'tend' && String(r.f.why) === '1') return L('Odnotowano wyzdrowienie', 'Отмечено выздоровление', 'Recorded recovery') + ' · ' + fDateY(r.at);
+    if (r?.k === 'injury') return L('Zgłoszony uraz / objaw', 'Отмечена травма / симптом', 'Reported injury / symptom') + ' · ' + fDateY(r.at);
+    return L('Brak oceny', 'Нет оценки', 'Not assessed');
+  }
+
+  const rows = anActive().filter(a => visibleDepartments().includes(a.department)).map(a => {
+    const sp = spBy(a.species_id), name = sp ? spName(sp) : a.name;
+    const place = anEncl(a), p = place && plByName(place);
+    const enclosure = p ? [pkPath(p), plName(p)].filter(Boolean).join(' › ') : place;
+    const count = gUnk(a.grp) ? (gEst(gAbout(a.grp)) || unknown) : a.grp ? grpTotal(a.grp) : 1;
+    const mark = [a.ring, a.chip && (L('Czip', 'Чип', 'Microchip') + ' ' + a.chip)].filter(Boolean).join(' · ');
+    const cells = [count, collectionSex(a), enclosure, mark, collectionAge(a, today), health(animalKey(a.department, a.name))];
+    const label = sp && suffix({...a, grp: null});
+    const html = `<tr><td><b>${esc(name)}</b>${label ? '<small>' + esc(label) + '</small>' : ''}</td>${cells.map(v => '<td>' + esc(v === '' || v == null ? '-' : v) + '</td>').join('')}</tr>`;
+    return {dept: a.department, name, enclosure, card: a.name, html};
+  });
+  const compare = new Intl.Collator(LOC(), {numeric: true}).compare;
+  rows.sort((a, b) => compare(a.name, b.name) || compare(a.enclosure, b.enclosure) || compare(a.card, b.card));
+  const tables = visibleDepartments().map(d => {
+    const section = rows.filter(r => r.dept === d);
+    if (!section.length) return '';
+    return `<table class="rptab an rpstock">${ownDepartments().length > 1 ? '<caption>' + esc(departmentName(d)) + '</caption>' : ''}
+      <thead><tr>${headers.map(h => '<th scope="col">' + h + '</th>').join('')}</tr></thead><tbody>${section.map(r => r.html).join('')}</tbody></table>`;
+  }).join('');
+  const html = `<section class="rpcollection"><h1>${title}</h1><p class="rpsum">${fDateY(Date.now())} · ${L('Liczba kart', 'Карточек', 'Cards')}: ${rows.length}</p>
+    ${tables || '<p>' + L('Brak zwierząt w kolekcji.', 'В коллекции нет животных.', 'No animals in the collection.') + '</p>'}${repFoot()}</section>`;
+  return {title: title + ' ' + today, html};
+}
+
 /* journal report */
 const repRange = f => [new Date(f.from + 'T00:00').getTime(), new Date(f.to + 'T23:59:59.999').getTime()];
 const repList = f => { const [a, b] = repRange(f); return D.rec.filter(r => r.at >= a && r.at <= b && (!f.g.length || f.g.includes(kGroup(r.k)))).sort((x, y) => x.at - y.at); };
@@ -91,7 +169,8 @@ function repLayer() {
   <div class="bl-field"><span>${L('Grupy', 'Группы', 'Groups')}</span><div class="bl-chips"><button class="bl-chip" data-rg="all" aria-pressed="${!f.g.length}">${L('Wszystkie', 'Все', 'All')}</button>${GROUPS.map(g => `<button class="bl-chip g-${g.id}" data-rg="${g.id}" aria-pressed="${!!f.g.length && gOn(g.id)}">${ic(g.ic, 15)}${g.n()}</button>`).join('')}</div></div>
   <div class="bl-field"><span>${L('Zdjęcia z wpisów', 'Фото из записей', 'Photos from records')}</span><div class="seg2"><button data-rph="0" aria-pressed="${!f.ph}">${L('Bez zdjęć', 'Без фото', 'No photos')}</button><button data-rph="1" aria-pressed="${!!f.ph}">${L('Ze zdjęciami', 'С фото', 'With photos')}</button></div></div>
   <p class="repcnt">${ok ? `${L('Wpisów w okresie', 'Записей за период', 'Records in the period')}: <b>${n}</b>` : `<span class="err">${L('Data początku jest późniejsza niż końca', 'Дата начала позже даты окончания', 'The start date is after the end date')}</span>`}</p>
-  <button class="bl-btn solid wide repgo" data-repmake="1" ${ok ? '' : 'disabled'}>${ic('pdf', 18)}${L('Utwórz raport', 'Сформировать отчёт', 'Create the report')}</button></div>`;
+  <button class="bl-btn solid wide repgo" data-repmake="1" ${ok ? '' : 'disabled'}>${ic('pdf', 18)}${L('Utwórz raport', 'Сформировать отчёт', 'Create the report')}</button>
+  <button class="bl-btn wide" data-repcollection="1">${collectionTitle()}</button></div>`;
 }
 addEventListener('DOMContentLoaded', () => {
   const _r = render; render = function () { _r(); const a = document.getElementById('app'), h = st.gate === 'app' ? repLayer() : ''; if (a && h) a.insertAdjacentHTML('beforeend', `<div id="repl">${h}</div>`); };
@@ -129,6 +208,7 @@ function repPrint() {
 }
 document.addEventListener('click', e => {
   const t = e.target, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (t.closest('[data-repcollection]')) { stop(); return repOpen(collectionDoc); }
   if (t.closest('[data-repsp]')) { stop(); const s = spBy(st.sp); if (s) repOpen(spDoc, s); return; }
   if (t.closest('[data-repf]')) { stop(); const [a, b] = repQuick('m0'); st.repf = {from: a, to: b, g: [], ph: 0}; return render(); }
   if (t.closest('[data-repclose]')) { stop(); st.rep = null; return render(); }
@@ -158,5 +238,6 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.rprec{margin:8px 0;padding:8px 10px 8px 12px;border-left:4px solid #888;border-radius:4px;background:#fafbf8;break-inside:avoid}.rph{display:flex;justify-content:space-between;gap:10px}.rph b{font-size:13.5px}.rph span{flex:none;color:#4a5550;font-variant-numeric:tabular-nums}'
   + '.rpwho{margin:1px 0 4px;color:#33403a;font-weight:600}.rpnote{margin:4px 0;white-space:pre-wrap}.rpby{margin:4px 0 0;font-size:11.5px;color:#6b746f}.rpcom{margin-top:6px;padding:4px 8px;border-radius:4px;background:#f1f3ee;font-size:12px}.rpcom p{margin:3px 0}.rpcom span{color:#6b746f;font-size:11px}'
   + '.rpimgs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.rpimgs img{width:120px;height:120px;object-fit:cover;border-radius:6px}.rpsrc{margin:0;padding-left:20px}.rpsrc li{margin:3px 0}.rpsrc span{font-size:11px;color:#4a5550;word-break:break-all}.rpfoot{margin:22px 0 0;padding-top:6px;border-top:1px solid #e4e7e1;font-size:10.5px;color:#6b746f}'
+  + '.rpstock{table-layout:fixed}.rpstock th,.rpstock td{overflow-wrap:anywhere}.rpstock small{display:block;color:#546159}.rpstock caption{text-align:left;font-weight:bold;margin:12px 0 4px}.rptab.rpstock th:nth-child(1){width:20%}.rptab.rpstock th:nth-child(2){width:8%}.rptab.rpstock th:nth-child(4){width:17%}.repscroll .repdoc:has(.rpcollection){min-width:720px;max-width:1100px}.rpstock thead{display:table-header-group}@page collection{size:A4 landscape;margin:12mm}@media print{#repprint:has(.rpcollection){page:collection}.rpstock{font-size:10pt}}'
   + '#repprint{display:none}@media print{html,body.repp{background:#fff!important}body.repp>*:not(#repprint){display:none!important}body.repp #repprint{display:block!important}@page{margin:14mm}}'
   + '</style>');
