@@ -25,7 +25,7 @@ photos     (id, owner_type record|bird|species|encl|drug, owner_id, path '<uid>/
            менять можно только pos (grant update (pos), политика photos_update_pos: can_write)
 account_passwords (user_id → profiles on delete cascade, password, updated_at) — копия пароля, заданного через admin-users (просьба владельца);
            читает только admin (RLS app.is_admin()), пишет только Edge Function; старые пароли неизвестны
-app_settings (key PK a-z0-9_, value jsonb ≤ 4000 байт, updated_by, updated_at — ставит триггер app.settings_stamp) — настройки сайта для всех; ключ look = цвета {sp, recIcon, recNum, expIcon, expNum}: имя готового цвета или #rrggbb; читают все с доступом (can_read), пишет только admin
+app_settings (key PK a-z0-9_, value jsonb ≤ 4000 байт, updated_by, updated_at — ставит триггер app.settings_stamp) — настройки сайта для всех; ключ look = цвета {sp, pl, dr, recIcon, recNum, expIcon} (expIcon задаёт цвет часов и числа ожидаемых событий): имя готового цвета или #rrggbb; читают все с доступом (can_read), пишет только admin
 change_log (id bigint, at, actor → profiles, kind user|ai|dev, entity, entity_id, action insert|update|delete|note, label, fields[], extra, summary ≤1000, ver)
 ```
 Связи по **имени** (не по id): `collection.encl` → `enclosures.name`, `records.bird` → `collection.name`, `records.f.from/to` и `records.f.place` → `enclosures.name` (переименование места обновляет их триггером).

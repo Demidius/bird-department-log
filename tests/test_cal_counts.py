@@ -35,6 +35,13 @@ with sync_playwright() as pw:
             const [recorded, expected] = b.querySelectorAll('.cal-count');
             return recorded.offsetTop === expected.offsetTop;
         }""")
+        expected = day(16).locator('.cal-count.expected')
+        colours = lambda: expected.evaluate("""e => [e, e.querySelector('svg')].map(n => getComputedStyle(n).color)""")
+        number_colour, clock_colour = colours()
+        assert number_colour == clock_colour
+        # Older settings can contain a separate number colour. The saved clock colour wins.
+        p.evaluate("LOOK = {expIcon: '#345678', expNum: '#fedcba'}; lookApply()")
+        assert colours() == ['rgb(52, 86, 120)'] * 2
         day(16).click()
         assert p.locator('.guessrow').count() == 1
         assert p.evaluate("st.dk") == dates['16']

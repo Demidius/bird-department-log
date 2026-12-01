@@ -13,7 +13,7 @@ const LOOK_C = [['green', L('Zielony', 'Зелёный', 'Green'), 'var(--accent
 const LOOK_F = () => [['sp', L('Nazwy gatunków', 'Названия видов', 'Species names'), L('wszędzie: dziennik, kalendarz, karty, listy', 'везде: журнал, календарь, карточки, списки', 'everywhere: journal, calendar, cards, lists'), 'orange'],
   ['pl', L('Nazwy wolier', 'Названия вольеров', 'Enclosure names'), L('wszędzie', 'везде', 'everywhere'), 'blue'], ['dr', L('Nazwy leków', 'Названия лекарств', 'Drug names'), L('wszędzie', 'везде', 'everywhere'), 'violet'],
   ['recIcon', L('Kalendarz: ikona wpisów', 'Календарь: значок записей', 'Calendar: records icon'), '', 'teal'], ['recNum', L('Kalendarz: liczba wpisów', 'Календарь: число записей', 'Calendar: records number'), '', 'teal'],
-  ['expIcon', L('Kalendarz: ikona spodziewanych', 'Календарь: значок ожидаемых', 'Calendar: expected icon'), '', 'brown'], ['expNum', L('Kalendarz: liczba spodziewanych', 'Календарь: число ожидаемых', 'Calendar: expected number'), '', 'green']];
+  ['expIcon', L('Spodziewane zdarzenia (zegar i liczba)', 'Ожидаемые события (часы и число)', 'Expected events (clock and count)'), '', 'brown']];
 const LOOK_DEF = () => Object.fromEntries(LOOK_F().map(f => [f[0], f[3]]));
 const lookOk = v => typeof v === 'string' && (LOOK_C.some(c => c[0] === v) || /^#[0-9a-f]{6}$/i.test(v));
 const lookCss = v => { const c = LOOK_C.find(x => x[0] === v); return c ? c[2] : v; };
@@ -25,7 +25,7 @@ function lookApply() {
   el.textContent = `:root,[data-theme=light]{--look-orange:#c2410c}[data-theme=dark]{--look-orange:#fb923c}`
     + `#app .spn,#app .nm-sp{color:${lookCss(v.sp)}}#app .nm-pl{color:${lookCss(v.pl)}}#app .nm-dr{color:${lookCss(v.dr)}}`
     + `#app .cal-count.recorded{color:${lookCss(v.recNum)}}#app .cal-count.recorded svg{color:${lookCss(v.recIcon)}}`
-    + `#app .cal-count.expected{color:${lookCss(v.expNum)}}#app .cal-count.expected svg{color:${lookCss(v.expIcon)}}`;
+    + `#app .cal-count.expected{color:${lookCss(v.expIcon)}}`;
 }
 lookApply();
 LOAD.app_settings = async () => {
@@ -55,7 +55,7 @@ mSheet = function () {
   const d = st.look || (st.look = {v: lookVal(), busy: 0, err: ''}), v = d.v, c = k => lookCss(v[k]);
   const sw = k => `<div class="lksw">${LOOK_C.map(([id, l, css]) => `<button class="lkc" data-lk="${k}" data-lv="${id}" aria-pressed="${v[k] === id}" aria-label="${l}" title="${l}" style="background:${css}"></button>`).join('')}<label class="lkc own ${/^#/.test(v[k]) ? 'on' : ''}" title="${L('Własny kolor', 'Свой цвет', 'Own colour')}" style="${/^#/.test(v[k]) ? `background:${v[k]}` : ''}">${/^#/.test(v[k]) ? '' : '+'}<input type="color" data-lkc="${k}" value="${/^#/.test(v[k]) ? v[k] : '#c2410c'}"></label></div>`;
   const prev = `<div class="lkprev"><div class="lkrec"><b>${L('Spodziewane wyklucie', 'Ожидается выклев', 'Expected hatching')}</b><span><em style="color:${c('sp')}">Bażanciak zielonoszyi</em> · ${L('samica', 'самка', 'female')}</span><span><em style="color:${c('pl')}">Woliera 4</em> · <em style="color:${c('dr')}">Meloksykam</em></span></div>
-    <div class="lkcell"><b>11</b><span class="cal-counts"><span class="cal-count" style="color:${c('recNum')}"><span style="color:${c('recIcon')}">${ic('clipboard', 12, 2.3)}</span>2</span><span class="cal-count" style="color:${c('expNum')}"><span style="color:${c('expIcon')}">${ic('clock', 12, 2.3)}</span>1</span></span></div></div>`;
+    <div class="lkcell"><b>11</b><span class="cal-counts"><span class="cal-count" style="color:${c('recNum')}"><span style="color:${c('recIcon')}">${ic('clipboard', 12, 2.3)}</span>2</span><span class="cal-count" style="color:${c('expIcon')}">${ic('clock', 12, 2.3)}1</span></span></div></div>`;
   return `<div class="scrim" data-close="msheet"></div><div class="bl-sheet full lksh"><div class="grip"></div><div class="head"><h3>${ic('pen', 20)}${L('Ustawienia strony', 'Настройки сайта', 'Site settings')}</h3><button class="bl-x" data-close="msheet">${ic('x', 18)}</button></div><div class="shbody">
   <p class="tip">${L('Zmiany zobaczą wszyscy użytkownicy.', 'Изменения увидят все пользователи.', 'All users will see the changes.')}</p>${prev}
   <div class="msec">${L('Kolory', 'Цвета', 'Colours')}</div>
