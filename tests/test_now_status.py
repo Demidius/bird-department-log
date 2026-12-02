@@ -9,7 +9,7 @@ with sync_playwright() as pw:
         p = page(browser, w=width)
         ids = p.evaluate("""() => {
             const [a, b, c, d, child] = D.an, at = Date.now() - 60000;
-            const row = (id, animal, k, f = {}) => ({id, k, type: k, sp: animal.species_id, bird: animal.name, at, by: me, note: '', f});
+            const row = (id, animal, k, f = {}) => ({id, department: animal.department, k, type: k, sp: animal.species_id, bird: animal.name, at, by: me, note: '', f});
             D.rec = [row('rx1', a, 'tstart', {drug: 'Test A'}), row('rx2', a, 'tstart', {drug: 'Test B'}),
                 row('rx3', b, 'tstart', {drug: 'Test C'}), row('unrelated-health', c, 'injury'),
                 row('watch1', c, 'watch'), row('incub1', d, 'incub'),
@@ -51,6 +51,38 @@ with sync_playwright() as pw:
             assert p.locator('.stack [data-rec]').count() == (2 if status == 'young' else 1)
             p.evaluate('history.back()')
             p.wait_for_function("st.scr === 'now'")
+        # Severity comes from the newest explicit assessment, even without a prescription.
+        patient_ids = p.evaluate("""() => {
+            const [a, b, c, archived, recovered, mild, place, hidden] = D.an;
+            const time = Date.now() - 60000;
+            archived.status = 'out'; hidden.department = 'cites'; b.grp = {m:1};
+            const row = (id, animal, k, f, delta=0) => ({id, bird:animal.name, department:animal.department,
+                sp:animal.species_id, k, type:k, at:time+delta, created:time+delta, note:'', by:me, f});
+            D.rec = [row('A-med',a,'tstart',{drug:'A'}),row('A-med2',a,'tstart',{drug:'B'}),
+                row('A-injury',a,'injury',{sev:'1'}),row('B-injury',b,'injury',{sev:2}),
+                row('C-med',c,'tstart',{drug:'C'}),row('B-older',b,'injury',{sev:0},-10),
+                row('B-ungraded',b,'injury',{},5),row('B-place',b,'injury',{sev:0,place:b.name},7),
+                row('out-injury',archived,'injury',{sev:2}),row('recovered-injury',recovered,'injury',{sev:2}),
+                row('recovery',recovered,'tend',{why:1},2),row('mild',mild,'injury',{sev:0}),
+                row('place',place,'injury',{sev:2,place:place.name}),row('hidden',hidden,'injury',{sev:2})];
+            render(); return [a.id,b.id,c.id];
+        }""")
+        counter = p.locator('[data-now-status=treatment]')
+        assert counter.locator('b').inner_text() == '3'
+        counter.click()
+        patient = lambda i: p.locator(f'.stack [data-ani="{patient_ids[i]}"]')
+        assert patient(0).locator('.injury-level').inner_text() == 'Uraz / objaw · Średnio'
+        assert patient(1).locator('.injury-level').inner_text() == 'Uraz / objaw · Poważnie'
+        assert patient(2).locator('.injury-level').count() == 0
+        assert p.locator('.stack [data-ani]').count() == 3
+        p.locator('[data-now-status-tab=records]').click()
+        assert p.locator('[data-rec=B-injury]').count() == 1
+        assert p.locator('.stack [data-rec=B-place],.stack [data-rec=hidden]').count() == 0
+        # Editing the existing assessment refreshes the list. A medication-only patient remains.
+        p.evaluate("D.rec.find(r=>r.id==='B-injury').f.sev=0; D.rec.find(r=>r.id==='A-injury').f.sev=0; render()")
+        assert counter.locator('b').inner_text() == '2'
+        p.locator('[data-now-status-tab=animals]').click()
+        assert patient(1).count() == 0 and patient(0).locator('.injury-level').count() == 0
         p.close()
     browser.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors

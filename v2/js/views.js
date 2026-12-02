@@ -54,7 +54,7 @@ function taskHTML(x) {
 const NOW_STATUS = [
   {id: 'treatment', group: 'health', icon: 'cross',
     title: () => L('W leczeniu', 'На лечении', 'Under treatment'),
-    source: () => activeTreatments().map(x => x.r), matches: r => kGroup(r.k) === 'health'},
+    source: treatmentStatusRecords, matches: r => kGroup(r.k) === 'health'},
   {id: 'watch', group: 'obs', icon: 'eye',
     title: () => L('Obserwacja', 'Под наблюдением', 'Under observation'),
     source: () => activeWatches().map(x => x.r), matches: r => ['watch', 'score', 'wend'].includes(r.k)},
@@ -86,13 +86,18 @@ function nowStatusScreen() {
   const tabs = [['animals', L('Zwierzęta', 'Животные', 'Animals')], ['records', L('Wpisy', 'Записи', 'Records')]];
   let body;
   if (tab === 'records') {
-    const names = new Set(source.map(r => key(r.bird)));
-    const records = status.matches ? D.rec.filter(r => names.has(key(r.bird)) && status.matches(r)) : source.slice();
+    const names = new Set(source.map(statusRecordKey));
+    const records = status.matches ? D.rec.filter(r => names.has(statusRecordKey(r)) && status.matches(r) && (status.id !== 'treatment' || !r.f.place)) : source.slice();
     records.sort((a, b) => b.at - a.at);
     body = records.length ? `<div class="stack">${recsByDay(records.slice(0, st.lim))}</div>${records.length > st.lim ? `<button class="bl-btn wide" data-more="1" style="margin-top:8px">${L('Pokaż więcej', 'Показать ещё', 'Show more')}</button>` : ''}`
       : `<p class="empty">${L('Brak wpisów', 'Записей нет', 'No records')}</p>`;
   } else {
-    body = animals.length ? `<div class="stack">${animals.map(a => `<button class="bl-who flat2" data-ani="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc([suffix(a), a.ring].filter(Boolean).join(' · ') || sexSym(a.sex))}</small></span><span class="sx">${ic('chev', 18)}</span></button>`).join('')}</div>` : '';
+    const injuries = new Map(source.filter(r => status.id === 'treatment' && r.k === 'injury').map(r => [statusRecordKey(r), r]));
+    body = animals.length ? `<div class="stack">${animals.map(a => {
+      const r = injuries.get(statusAnimalKey(a.department, a.name));
+      const severity = r ? `<small class="injury-level ${Number(r.f.sev) === 2 ? 'serious' : 'moderate'}">${esc(kName('injury'))} · ${esc(pick('sev', r.f.sev))}</small>` : '';
+      return `<button class="bl-who flat2" data-ani="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc([suffix(a), a.ring].filter(Boolean).join(' · ') || sexSym(a.sex))}</small>${severity}</span><span class="sx">${ic('chev', 18)}</span></button>`;
+    }).join('')}</div>` : '';
     if (status.id === 'young' && count > animals.length) body += `<p class="empty">${L('Młode bez kart znajdziesz we wpisach.', 'Молодняк без карточек указан во вкладке «Записи».', 'Young without cards are listed in Records.')}</p>`;
     if (!body) body = `<p class="empty">${L('Brak zwierząt', 'Нет животных', 'No animals')}</p>`;
   }

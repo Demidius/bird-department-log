@@ -105,6 +105,9 @@ body.dsx{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--fon
 .bl-who b{display:block;font:700 14.5px/1.25 var(--font-text)}
 .bl-who b i{font-style:normal;font-weight:500;color:var(--muted)}
 .bl-who small{display:block;font-size:12.5px;line-height:1.3;color:var(--muted)}
+.bl-who .injury-level{font-weight:700;margin-top:3px}
+.bl-who .injury-level.moderate{color:var(--breed)}
+.bl-who .injury-level.serious{color:var(--health)}
 .bl-who .sx{font:700 13px/1 var(--font-text);color:var(--muted)}
 
 /* Sheet (phone) / dialog (≥900px) */

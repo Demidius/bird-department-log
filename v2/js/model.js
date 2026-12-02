@@ -187,6 +187,25 @@ function activeTreatments() {
   }
   return out;
 }
+const statusAnimalKey = (department, name) => department + '|' + key(name);
+const statusRecordKey = r => statusAnimalKey(r.department, r.bird);
+
+function treatmentStatusRecords() {
+  const visible = new Set(visibleDepartments());
+  const patients = new Set(anActive().filter(a => visible.has(a.department)).map(a => statusAnimalKey(a.department, a.name)));
+  const latest = new Map(), now = Date.now();
+  for (const r of D.rec) {
+    const graded = r.k === 'injury' && ['0', '1', '2'].includes(String(r.f.sev));
+    const cleared = r.k === 'leave' || (r.k === 'tend' && String(r.f.why) === '1');
+    if ((!graded && !cleared) || r.f.place || r.at > now) continue;
+    const k = statusRecordKey(r), prev = latest.get(k);
+    if (!patients.has(k)) continue;
+    if (!prev || r.at > prev.at || (r.at === prev.at && (r.created || 0) > (prev.created || 0))) latest.set(k, r);
+  }
+  const injuries = [...latest.values()].filter(r => r.k === 'injury' && Number(r.f.sev) > 0);
+  const prescriptions = activeTreatments().map(x => x.r).filter(r => !r.f.place && patients.has(statusRecordKey(r)));
+  return prescriptions.concat(injuries);
+}
 function activeWatches() {
   const out = [];
   for (const r of D.rec.filter(x => x.k === 'watch' && !gone(x.bird))) {
