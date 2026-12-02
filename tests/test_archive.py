@@ -17,11 +17,21 @@ with sync_playwright() as pw:
         p.locator(f'[data-ani="{animal}"]').first.click()
         p.wait_for_function("st.scr === 'card'")
         assert p.locator('[data-archive-animal]').count() == 0
+        assert p.locator('[data-delete-archived]').count() == 1
+        p.evaluate("myProfile.role = 'staff'; render()")
+        assert p.locator('[data-delete-archived]').count() == 0
+        p.evaluate("myProfile.role = 'admin'; render()")
+        records_before = p.evaluate('D.rec.length')
+        p.locator('[data-delete-archived]').click()
+        p.wait_for_function("st.scr === 'archive'")
+        assert p.locator(f'[data-ani="{animal}"]').count() == 0
+        assert p.evaluate('D.rec.length') == records_before
+        assert not p.evaluate(f"__mock.db.collection.some(a => a.id === '{animal}')")
         p.evaluate("go({scr:'more'})")
         assert p.locator('[data-scr=archive]').count() >= 1
         assert p.evaluate("(() => { const a = document.querySelector('.mgrp [data-scr=archive]'), d = document.querySelector('.mgrp [data-scr=drugs]'); return a && d && a.previousElementSibling === d && a.parentElement === document.querySelector('.mgrp [data-scr=species]').parentElement; })()")
 
-        assert p.evaluate("D.an.find(a => a.id === st.ani).status === 'out'")
+
         p.close()
     browser.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors

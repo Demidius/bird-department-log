@@ -569,3 +569,31 @@ document.addEventListener('click', async e => {
     toast(errText(error));
   }
 }, true);
+
+document.addEventListener('click', async e => {
+  const button = e.target.closest('[data-delete-archived]');
+  if (!button) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const a = anById(button.dataset.deleteArchived);
+  if (!isAdmin() || !a || a.status !== 'out') return;
+  const question = L(
+    'Usunąć kartę z archiwum? Zdjęcia karty zostaną usunięte, a wpisy w dzienniku pozostaną.',
+    'Удалить карточку из архива? Фотографии карточки будут удалены, записи в журнале сохранятся.',
+    'Delete this archived card? Its photos will be deleted and journal records will remain.'
+  );
+  if (!confirm(question)) return;
+  button.disabled = true;
+  try {
+    const result = await sb.from('collection').delete().eq('id', a.id).eq('status', 'out').select('id');
+    if (result.error) throw result.error;
+    if (!result.data || result.data.length !== 1) throw new Error(L('Karta zmieniła się lub nie masz uprawnień', 'Карточка изменилась или нет прав на удаление', 'The card changed or you lack permission'));
+    D.an = D.an.filter(x => x.id !== a.id);
+    D.ph = D.ph.filter(p => p.owner_type !== 'bird' || p.owner_id !== a.id);
+    toast(L('Usunięto kartę', 'Карточка удалена', 'Card deleted'));
+    go({scr: 'archive'});
+  } catch (error) {
+    button.disabled = false;
+    toast(errText(error));
+  }
+}, true);

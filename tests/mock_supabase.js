@@ -47,7 +47,7 @@
 
   class Q {
     constructor(table) { this.t = table; this.op = 'select'; this.f = []; this.one = false; this.maybe = false; this.rng = null; this.ord = null; }
-    select(c, o) { if (o && o.count) this.cnt = 1; return this; }
+    select(c, o) { if (o && o.count) this.cnt = 1; if (this.op === 'delete') this.returnDeleted = true; return this; }
     upsert(o) { this.op = 'upsert'; this.p = o; return this; }
     insert(o) { this.op = 'insert'; this.p = o; return this; }
     update(o) { this.op = 'update'; this.p = o; return this; }
@@ -116,7 +116,7 @@
           if (ot) db.photos = db.photos.filter(p => !(p.owner_type === ot && p.owner_id === r.id));
         }
         if (this.t !== 'photos') window.__mock.db.photos = db.photos;
-        return {data: null, error: null};
+        return this.returnDeleted ? this.out(rows) : {data: null, error: null};
       }
     }
   }
