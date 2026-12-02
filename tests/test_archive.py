@@ -19,6 +19,8 @@ with sync_playwright() as pw:
         assert p.locator('[data-archive-animal]').count() == 0
         p.evaluate("go({scr:'more'})")
         assert p.locator('[data-scr=archive]').count() >= 1
+        assert p.evaluate("(() => { const a = document.querySelector('.mgrp [data-scr=archive]'), d = document.querySelector('.mgrp [data-scr=drugs]'); return a && d && a.previousElementSibling === d && a.parentElement === document.querySelector('.mgrp [data-scr=species]').parentElement; })()")
+
         assert p.evaluate("D.an.find(a => a.id === st.ani).status === 'out'")
         p.close()
     browser.close()

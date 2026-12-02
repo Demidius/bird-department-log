@@ -102,7 +102,7 @@ addEventListener('DOMContentLoaded', () => { // currentScreen and NAVK come from
     if (st.scr === 'drugs') return drugsScreen() + drugForm();
     if (st.scr === 'dcard') return drugCard() + drugForm();
     let h = _screenD();
-    if (st.scr === 'more' && drugsOn) { const row = `<button class="mrow" data-scr="drugs"><span class="mic2">${ic('pill', 20)}</span><span class="mt"><b>${L('Leki', 'Лекарства', 'Drugs')}</b><small>${L('dawkowanie, podanie, zdjęcia', 'дозировки, способ подачи, фото', 'dosage, route, photos')}</small></span><em>${D.dr.length}</em><span class="chev">${ic('chev', 16, 2.4)}</span></button>`, i = h.indexOf('</div>\n  <div class="msec">'); if (i >= 0) h = h.slice(0, i) + row + h.slice(i); }
+    if (st.scr === 'more' && drugsOn) { const row = `<button class="mrow" data-scr="drugs"><span class="mic2">${ic('pill', 20)}</span><span class="mt"><b>${L('Leki', 'Лекарства', 'Drugs')}</b><small>${L('dawkowanie, podanie, zdjęcia', 'дозировки, способ подачи, фото', 'dosage, route, photos')}</small></span><em>${D.dr.length}</em><span class="chev">${ic('chev', 16, 2.4)}</span></button>`, i = h.lastIndexOf('<button', h.indexOf('data-scr="archive"')); if (i >= 0) h = h.slice(0, i) + row + h.slice(i); }
     if (st.scr === 'rcard') { const r = D.rec.find(x => x.id === st.rec), d = r && (r.k === 'tstart' || r.k === 'tdose') && drByName(r.f.drug, r.department), i = h.indexOf('<dl class="bl-facts"');
       if (d && i >= 0) h = h.slice(0, i) + `<button class="bl-whochip" data-drug="${d.id}" style="margin-top:8px">${drAv(d)}<span><b>${esc(d.name)}</b><small>${L('Karta leku', 'Карточка средства', 'Drug card')}${drSub(d) ? ' · ' + esc(drSub(d)) : ''}</small></span><em>${ic('chev', 18)}</em></button>` + h.slice(i); }
     return h;

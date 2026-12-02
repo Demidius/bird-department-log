@@ -164,8 +164,8 @@ function moreScreen() {
   <div class="msec">${L('Katalog', 'Справочник', 'Catalogue')}</div><div class="mgrp">
    ${row('data-scr="animals"', 'bird', L('Zwierzęta', 'Животные', 'Animals'), L('karty zwierząt i grup', 'карточки животных и групп', 'animal and group cards'), anActive().length)}
    ${row('data-scr="places"', 'home', L('Woliery', 'Вольеры', 'Enclosures'), L('budynki, woliery, klatki', 'здания, вольеры, клетки', 'buildings, enclosures, cages'), D.pl.filter(p => p.active !== false).length)}
-   ${row('data-scr="species"', 'book', L('Gatunki', 'Виды', 'Species'), L('opisy, terminy, zdjęcia', 'описания, сроки, фото', 'descriptions, periods, photos'), D.sp.size)}</div>
-  <div class="mgrp">${row('data-scr="archive"', 'book', L('Archiwum', 'Архив', 'Archive'), L('archiwalne karty zwierząt', 'архивные карточки животных', 'archived animal cards'), D.an.filter(a => a.status === 'out').length)}</div>
+   ${row('data-scr="species"', 'book', L('Gatunki', 'Виды', 'Species'), L('opisy, terminy, zdjęcia', 'описания, сроки, фото', 'descriptions, periods, photos'), D.sp.size)}
+   ${row('data-scr="archive"', 'book', L('Archiwum', 'Архив', 'Archive'), L('archiwalne karty zwierząt', 'архивные карточки животных', 'archived animal cards'), D.an.filter(a => a.status === 'out').length)}</div>
   <div class="msec">${L('Praca', 'Работа', 'Work')}</div><div class="mgrp">
    ${row('data-scr="gaps"', 'pen', L('Brakujące dane', 'Пропущенные данные', 'Missing data'), '', gn, 'warn')}
    ${row('data-scr="clog"', 'clock', L('Dziennik zmian', 'Журнал изменений', 'Change log'), L('kto, co i kiedy zmienił', 'кто, что и когда изменил', 'who changed what and when'))}
