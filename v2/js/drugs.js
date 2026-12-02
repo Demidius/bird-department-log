@@ -95,10 +95,10 @@ async function saveDrug() {
   } catch (x) { f.err = errText(x); }
   render();
 }
-addEventListener('DOMContentLoaded', () => { // screen and NAVK come from main.js, which loads last
+addEventListener('DOMContentLoaded', () => { // currentScreen and NAVK come from main.js, which loads last
   if (!NAVK.includes('drug')) NAVK.push('drug');
-  const _screenD = screen;
-  screen = function () {
+  const _screenD = currentScreen;
+  currentScreen = function () {
     if (st.scr === 'drugs') return drugsScreen() + drugForm();
     if (st.scr === 'dcard') return drugCard() + drugForm();
     let h = _screenD();

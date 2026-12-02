@@ -66,7 +66,7 @@ function confirmBox() {
     del: [L('Usunąć wpis?', 'Удалить запись?', 'Delete the record?'), L('Tego nie da się cofnąć.', 'Это нельзя отменить.', 'This cannot be undone.'), L('Anuluj', 'Отмена', 'Cancel'), L('Usuń', 'Удалить', 'Delete')]}[st.cf];
   return `<div class="scrim top" data-cf="no"></div><div class="cfbox" role="alertdialog"><h3>${T[0]}</h3>${T[1] ? `<p>${T[1]}</p>` : ''}<div class="bl-row" style="gap:6px"><button class="bl-btn" style="flex:1" data-cf="no">${T[2]}</button><button class="bl-btn solid" style="flex:1;background:var(--health);color:var(--on-group)" data-cf="yes">${T[3]}</button></div></div>`;
 }
-function screen() {
+function currentScreen() {
   switch (st.scr) {
     case 'logs': return logsScreen();
     case 'status': return nowStatusScreen();
@@ -92,7 +92,7 @@ function render() {
   document.documentElement.lang = lang;
   if (st.gate !== 'app') { root.innerHTML = `<div class="app">${loginScreen(st.gate)}</div>`; }
   else {
-    root.innerHTML = `<div class="app scr-${st.scr}">${screen()}${st.scr === 'rcard' && commentsOn && canWrite() ? '' : bottomNav()}${addSheet()}${st.tmenu ? treatMenu() : ''}${st.wmenu ? watchMenu() : ''}${st.feedMenu ? feedingMenu() : ''}${edSheet()}${st.msheet ? mSheet() : ''}${st.uform ? userSheet() : ''}${st.cf ? confirmBox() : ''}${splitGroupSheet()}</div>`;
+    root.innerHTML = `<div class="app scr-${st.scr}">${currentScreen()}${st.scr === 'rcard' && commentsOn && canWrite() ? '' : bottomNav()}${addSheet()}${st.tmenu ? treatMenu() : ''}${st.wmenu ? watchMenu() : ''}${st.feedMenu ? feedingMenu() : ''}${edSheet()}${st.msheet ? mSheet() : ''}${st.uform ? userSheet() : ''}${st.cf ? confirmBox() : ''}${splitGroupSheet()}</div>`;
   }
   const split = root.querySelector('.split-sheet');
   if (split) for (const el of root.firstElementChild.children) {

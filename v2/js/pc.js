@@ -12,7 +12,7 @@
 //    the species card opens on the right (460px: photo on top, name and data below).
 
 // a phone turned sideways (window under 500px high) keeps the phone layout
-const PC_W = 700, isPC = () => innerWidth >= PC_W && innerHeight >= 500;
+const PC_W = 700, isPC = () => innerWidth >= PC_W && innerHeight >= 500 && !isPhoneDev();
 const PC_DET = ['card', 'pcard', 'scard', 'rcard', 'dcard'];
 const PC_NAV = [['now', 'now', () => L('Teraz', 'Сейчас', 'Now')], ['logs', 'list', () => L('Dziennik', 'Журнал', 'Journal')], ['cal', 'cal', () => L('Kalendarz', 'Календарь', 'Calendar')],
   ['animals', 'bird', () => L('Zwierzęta', 'Животные', 'Animals')], ['species', 'book', () => L('Gatunki', 'Виды', 'Species')], ['places', 'home', () => L('Woliery', 'Вольеры', 'Enclosures')],
@@ -74,8 +74,8 @@ document.addEventListener('click', e => {
   st.dk = d.dataset.day; if (st.scr !== 'cal') go({scr: 'cal'}); else render();
 }, true);
 addEventListener('DOMContentLoaded', () => {
-  const _scrPC = screen;
-  screen = function () {
+  const _scrPC = currentScreen;
+  currentScreen = function () {
     if (!isPC()) return _scrPC();
     const s0 = st.scr, det = PC_DET.includes(s0); let listH, detH;
     if (det) {

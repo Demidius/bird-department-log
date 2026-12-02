@@ -6,7 +6,7 @@
 ```
 index.html          перенаправление на v2/
 sw.js               офлайн-кэш (network-first, cache:'no-cache'); SHELL = файлы v2; меняешь список файлов — подними CACHE 'zoo-log-vN'
-manifest.webmanifest  PWA, start_url ./v2/
+manifest.webmanifest / manifest-phone.webmanifest  PWA, start_url ./v2/. На телефоне orient.js выбирает вариант portrait-primary.
 v2/index.html       скелет + список скриптов (порядок важен, см. ниже)
 v2/app.css          все стили: токены и компоненты Design System + в конце раздел «v2.css» (правила сайта). Правь этот файл
 v2/v2.css           копия последнего раздела app.css (не подключён)
