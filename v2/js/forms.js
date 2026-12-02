@@ -547,3 +547,25 @@ async function saveUser() {
   }
   render();
 }
+
+
+// Archiving uses the same inactive status as a departure and preserves the card and its history.
+document.addEventListener('click', async e => {
+  if (!e.target.closest('[data-archive-animal]')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const a = st.add ? tgt()[0] : anById(st.ani);
+  if (!a || a.status === 'out' || !canWrite()) return;
+  if (!confirm(L('Przenieść kartę zwierzęcia do archiwum?', 'Отправить карточку животного в архив?', 'Archive this animal card?'))) return;
+  const button = e.target.closest('[data-archive-animal]');
+  button.disabled = true;
+  try {
+    await putAnimal(a.id, {status: 'out'});
+    toast(L('Przeniesiono do archiwum', 'Карточка отправлена в архив', 'Animal card archived'));
+    st.add = null;
+    go({scr: 'archive'});
+  } catch (error) {
+    button.disabled = false;
+    toast(errText(error));
+  }
+}, true);

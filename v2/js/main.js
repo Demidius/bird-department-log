@@ -72,6 +72,7 @@ function currentScreen() {
     case 'status': return nowStatusScreen();
     case 'cal': return calScreen();
     case 'more': return moreScreen();
+    case 'archive': return archiveScreen();
     case 'animals': case 'places': case 'species': return listScreen(st.scr);
     case 'card': return animalCard();
     case 'pcard': return placeCard();

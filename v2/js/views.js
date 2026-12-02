@@ -165,6 +165,7 @@ function moreScreen() {
    ${row('data-scr="animals"', 'bird', L('Zwierzęta', 'Животные', 'Animals'), L('karty zwierząt i grup', 'карточки животных и групп', 'animal and group cards'), anActive().length)}
    ${row('data-scr="places"', 'home', L('Woliery', 'Вольеры', 'Enclosures'), L('budynki, woliery, klatki', 'здания, вольеры, клетки', 'buildings, enclosures, cages'), D.pl.filter(p => p.active !== false).length)}
    ${row('data-scr="species"', 'book', L('Gatunki', 'Виды', 'Species'), L('opisy, terminy, zdjęcia', 'описания, сроки, фото', 'descriptions, periods, photos'), D.sp.size)}</div>
+  <div class="mgrp">${row('data-scr="archive"', 'book', L('Archiwum', 'Архив', 'Archive'), L('archiwalne karty zwierząt', 'архивные карточки животных', 'archived animal cards'), D.an.filter(a => a.status === 'out').length)}</div>
   <div class="msec">${L('Praca', 'Работа', 'Work')}</div><div class="mgrp">
    ${row('data-scr="gaps"', 'pen', L('Brakujące dane', 'Пропущенные данные', 'Missing data'), '', gn, 'warn')}
    ${row('data-scr="clog"', 'clock', L('Dziennik zmian', 'Журнал изменений', 'Change log'), L('kto, co i kiedy zmienił', 'кто, что и когда изменил', 'who changed what and when'))}
@@ -242,6 +243,11 @@ function lightbox(kind, id) { const x = photosFor(kind, id)[st.ph]; if (!x) retu
   return `<div class="lbx"><button class="bl-x lbc" data-ph="-1" aria-label="×">${ic('x', 18)}</button><div class="lbimg">${u ? `<img src="${esc(u)}" alt="">` : ic('cam', 48)}</div><div class="lbcap"><b>${esc(x.label)}</b><small>${x.d ? fDay(x.d) : ''}</small></div></div>`; }
 
 /* ---------- cards ---------- */
+function archiveScreen() {
+  const list = D.an.filter(a => a.status === 'out').sort((a, b) => anTitle(a).localeCompare(anTitle(b), LOC(), {numeric: true}));
+  const body = list.length ? `<div class="stack">${list.map(a => `<button class="bl-who flat2" data-ani="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc(suffix(a) || a.name)} ${deptBadge(a.department)}</small></span><span class="sx">${ic('chev', 18)}</span></button>`).join('')}</div>` : `<p class="empty">${L('Archiwum jest puste', 'Архив пуст', 'The archive is empty')}</p>`;
+  return `${head(L('Archiwum', 'Архив', 'Archive'))}<div class="scroll">${body}</div>`;
+}
 function animalCard() {
   const a = anById(st.ani); if (!a) return `${topbar(L('Zwierzęta', 'Животные', 'Animals'))}<div class="scroll"><p class="empty">${L('Karta usunięta', 'Карточка удалена', 'Card deleted')}</p></div>`;
   const s = spBy(a.species_id), plc = plByName(anEncl(a));
@@ -259,6 +265,7 @@ function animalCard() {
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}${par.length ? `<p class="tip" style="margin:8px 2px 0">${L('Rodzice: ', 'Родители: ', 'Parents: ')}${par.map(p => `<button class="lnkb" data-ani="${p.id}">${esc(suffix(p) || p.name)}</button>`).join(', ')}</p>` : ''}
   ${canWrite() ? `<button class="bl-btn addrec" data-add="an">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
+  ${canWrite() && a.status !== 'out' ? `<button class="bl-btn wide" data-archive-animal="1">${L('Przenieś do archiwum', 'Отправить в архив', 'Archive animal')}</button>` : ''}
   ${splitAllowed(a) ? `<button class="bl-btn wide split-open" data-split-open="1">${splitLabel()}</button>` : ''}
   ${going.length ? `<div class="sec"><span>${L('Trwa teraz', 'Идёт сейчас', 'Ongoing')}</span><span>${going.length}</span></div><div class="stack">${going.map(taskHTML).join('')}</div>` : ''}
   ${mates.length ? `<div class="sec"><span>${L('W tej samej wolierze', 'В том же вольере', 'In the same enclosure')}</span><span>${mates.length}</span></div><div class="stack">${mates.map(m => `<button class="bl-who flat2" data-ani="${m.id}"><span class="bl-av">${esc(anInit(m))}</span><span><b>${esc(anTitle(m))}</b><small>${esc(suffix(m)) || '&nbsp;'}</small></span><span class="sx">${m.grp ? '' : sexSym(m.sex)}</span></button>`).join('')}</div>` : ''}
