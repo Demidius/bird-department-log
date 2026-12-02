@@ -12,6 +12,7 @@ with sync_playwright() as pw:
     a = p.evaluate("D.an.find(x => !x.grp).id")
     p.evaluate(f"go({{scr: 'card', ani: '{a}'}})"); p.wait_for_timeout(200); click(p, '.topbar [data-edform=an]', t=300)
     print("edit place → drop-down:", p.locator('.dd[data-dd="e:encl"] .dd-btn').count(), "| chips hidden:", p.evaluate("document.querySelector('.dd[data-dd=\"e:encl\"] + .bl-chips').hidden"), "| shows:", p.locator('.dd[data-dd="e:encl"] .dd-btn span').inner_text())
+    assert not p.locator('.dd[data-dd="e:encl"] + .bl-chips').is_visible()
     shot(p, 'dd_closed'); click(p, '.dd[data-dd="e:encl"] .dd-btn', t=200)
     p.locator('[data-ddq]').fill('wol 5'); p.wait_for_timeout(100); shot(p, 'dd_search')
     vis = p.evaluate("[...document.querySelectorAll('.dd-list > button')].filter(b => !b.hidden).map(b => b.textContent.trim())")
