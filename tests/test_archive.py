@@ -7,6 +7,7 @@ with sync_playwright() as pw:
         p = page(browser, w=width)
         animal = p.evaluate("D.an[0].id")
         p.evaluate("go({scr:'card', ani:D.an[0].id})")
+        assert p.locator('[data-archive-animal]').count() == 0
         p.on('dialog', lambda dialog: dialog.accept())
         p.locator('[data-add=an]').click()
         assert p.locator('.tbtn[data-archive-animal]').count() == 1
