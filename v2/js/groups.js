@@ -82,7 +82,7 @@ const splitKinds = mammal => [
 ];
 function openSplitGroup(a) {
   if (!splitAllowed(a)) return;
-  st.splitGroup = {id: a.id, version: a.updated_at, grp: a.grp, selected: new Set(), busy: false, error: ''};
+  st.splitGroup = {id: a.id, version: a.updated_at, grp: a.grp, selected: new Set(), convert: false, busy: false, error: ''};
   render();
   $('#split-close')?.focus();
 }
@@ -108,6 +108,7 @@ function splitGroupSheet() {
       <div class="shbody">
         ${unavailable ? `<p class="tip">${L('Najpierw wpisz dokładny skład grupy.', 'Сначала укажи точный состав группы.', 'Enter the exact group composition first.')}</p>` : rows}
         ${total && s.selected.size === total ? `<p class="tip">${L('Pusta grupa zniknie z listy zwierząt. Jej wpisy pozostaną w dzienniku.', 'Пустая группа исчезнет из списка животных. Её записи останутся в журнале.', 'The empty group will leave the animal list. Its records will stay in the journal.')}</p>` : ''}
+        ${!unavailable && total - s.selected.size === 1 ? `<label class="split-choice"><input type="checkbox" data-split-convert="1" ${s.convert ? 'checked' : ''} ${disabled}>${L('Zmień pozostałego osobnika w kartę indywidualną', 'Преобразовать оставшееся животное в индивидуальную карточку', 'Convert the remaining animal to an individual card')}</label>` : ''}
         ${s.error ? `<p class="tip" role="alert">${esc(s.error)}</p>` : ''}
       </div>
       ${unavailable ? `<button class="bl-btn wide" data-split-edit="1">${L('Edytuj skład', 'Изменить состав', 'Edit composition')}</button>` :
@@ -129,8 +130,8 @@ async function saveSplitGroup() {
   s.error = '';
   render();
   try {
-    const result = must(await sb.rpc('split_collection_group', {
-      p_id: s.id, p_version: s.version, p_counts: counts
+    const result = must(await sb.rpc('split_collection_group_v2', {
+      p_id: s.id, p_version: s.version, p_counts: counts, p_convert: s.convert && grpTotal(s.grp) - s.selected.size === 1
     }));
     const created = new Set(result.individuals.map(a => a.id));
     D.an = D.an.filter(a => a.id !== s.id && !created.has(a.id)).concat(result.group, result.individuals);
@@ -150,6 +151,7 @@ async function saveSplitGroup() {
 }
 document.addEventListener('change', e => {
   const value = e.target.dataset.splitChoice, s = st.splitGroup;
+  if (e.target.hasAttribute('data-split-convert') && s && !s.busy && !s.stale) { s.convert = e.target.checked; return render(); }
   if (!value || !s || s.busy || s.stale) return;
   if (e.target.checked) s.selected.add(value); else s.selected.delete(value);
   render();

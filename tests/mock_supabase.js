@@ -125,7 +125,7 @@
     from: t => new Q(t),
     rpc: async (name, args) => {
       await new Promise(r => setTimeout(r, 5));
-      if (name === 'split_collection_group') {
+      if (name === 'split_collection_group' || name === 'split_collection_group_v2') {
         __mock.calls.push({name, args});
         const denied = () => ({data: null, error: err('42501', 'no permission')});
         if (!canWrite()) return denied();
@@ -135,6 +135,7 @@
         }
         const grp = {...group.grp};
         const cards = [];
+        const history = [...new Set([...(group.shared_history_ids || []), ...db.records.filter(r => (r.department || 'ptaszarnia') === (group.department || 'ptaszarnia') && r.bird === group.name && !r.f?.place).map(r => r.id)])];
         const move = db.records.filter(r => r.type === 'expo' && r.bird === group.name && r.f.to && r.event_at >= group.encl_at)
           .sort((a, b) => b.event_at.localeCompare(a.event_at))[0];
         for (const k of ['m', 'f', 'u', 'j']) {
@@ -142,14 +143,19 @@
           grp[k] = (grp[k] || 0) - count;
           for (let i = 0; i < count; i++) {
             const uid = id();
-            cards.push({...group, id: uid, name: group.name + ' ' + uid, grp: null, locked: [], ring: '', chip: '',
+            cards.push({...group, department: group.department || 'ptaszarnia', shared_history_ids: history, id: uid, name: group.name + ' ' + uid, grp: null, locked: [], ring: '', chip: '',
               encl: move?.f.to || group.encl, sex: ['m', 'f'].includes(k) ? k : '', age_class: k === 'j' ? 'young' : null});
           }
         }
         const status = ['m', 'f', 'u', 'j'].some(k => grp[k] > 0) ? 'active' : 'out';
         if (!isAdmin() && (group.locked.some(k => k === 'grp' || k === '*') ||
             (status === 'out' && group.locked.includes('status')))) return denied();
-        Object.assign(group, {grp, status, updated_at: now()});
+        if (args.p_convert) {
+          if (Object.values(grp).reduce((a, v) => a + v, 0) !== 1) return {data: null, error: err('22023', 'invalid remaining count')};
+          group.sex = grp.m ? 'm' : grp.f ? 'f' : '';
+          if (grp.j && !group.age_class) group.age_class = 'young';
+        }
+        Object.assign(group, {department: group.department || 'ptaszarnia', grp: args.p_convert ? null : grp, status, updated_at: now()});
         db.collection.push(...cards);
         return {data: clone({group, individuals: cards}), error: null};
       }

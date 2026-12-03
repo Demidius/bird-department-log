@@ -41,6 +41,12 @@ with sync_playwright() as pw:
         assert [a['sex'] for a in created] == ['m', '']
         assert created[1]['age_class'] == 'young'
         assert all(a['grp'] is None and a['encl'] == 'Test enclosure' for a in created)
+        assert all(a.get('shared_history_ids') for a in created)
+        rec_id = created[0]['shared_history_ids'][0]
+        assert p.evaluate("([id, rid]) => recsOf(anById(id)).some(r => r.id === rid)", [created[0]['id'], rec_id])
+        p.evaluate("id => { D.rec.push({id:'later-group-event', department:'ptaszarnia', bird:'Test flock', k:'obs', at:Date.now(), f:{}}); }", group)
+        assert not p.evaluate("id => recsOf(anById(id)).some(r => r.id === 'later-group-event')", created[0]['id'])
+
 
         p.locator('[data-split-open]').click()
         dialog.get_by_label('Самка 1').check()
@@ -57,6 +63,17 @@ with sync_playwright() as pw:
         dialog.wait_for(state='hidden')
         assert p.evaluate("(id) => __mock.db.collection.find(a => a.id === id).status", group) == 'out'
         assert p.locator('[data-split-open]').count() == 0
+
+        convert = p.evaluate(GROUP)
+        p.evaluate("id => { const a=__mock.db.collection.find(x => x.id===id); a.grp={m:1,f:0,u:0,j:1}; }", convert)
+        p.evaluate(f"async () => {{ await LOAD.collection(); go({{scr:'card', ani:'{convert}'}}); }}")
+        p.locator('[data-split-open]').click()
+        dialog.get_by_label('Самец 1').check()
+        dialog.get_by_label('Преобразовать оставшееся животное в индивидуальную карточку').check()
+        dialog.locator('[data-split-save]').click()
+        dialog.wait_for(state='hidden')
+        result = p.evaluate("id => __mock.db.collection.find(a => a.id === id)", convert)
+        assert result['grp'] is None and result['age_class'] == 'young' and result['sex'] == ''
 
         unknown = p.evaluate(GROUP)
         p.evaluate("id => { const a = __mock.db.collection.find(a => a.id === id); a.grp = {unk:true}; }", unknown)

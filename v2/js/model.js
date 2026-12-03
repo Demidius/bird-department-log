@@ -166,7 +166,7 @@ function recTitle(r) {
     default: return n;
   }
 }
-const recsOf = animal => D.rec.filter(r => r.department === animal.department && !r.f.place && key(r.bird) === key(animal.name));
+const recsOf = animal => { const shared = new Set(animal.shared_history_ids || []); return D.rec.filter(r => r.department === animal.department && !r.f.place && (key(r.bird) === key(animal.name) || shared.has(r.id))); };
 const recsOfPlace = p => { const names = new Set(anOfPlace(p).map(a => key(a.name))); return D.rec.filter(r => r.department === p.department && (r.f.place ? key(r.f.place) === key(p.name) : names.has(key(r.bird)))); };
 
 /* ---------- what is going on now ---------- */
