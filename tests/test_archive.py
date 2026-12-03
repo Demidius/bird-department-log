@@ -21,6 +21,16 @@ with sync_playwright() as pw:
         assert p.locator('[data-delete-archived]').count() == 1
         p.evaluate("myProfile.role = 'staff'; render()")
         assert p.locator('[data-delete-archived]').count() == 0
+        assert p.locator('[data-restore-archived]').count() == 1
+        records_before = p.evaluate('D.rec.length')
+        p.locator('[data-restore-archived]').click()
+        p.wait_for_function("D.an[0].status === 'active'")
+        assert p.evaluate("anActive().some(a => a.id === D.an[0].id) && D.rec.length === " + str(records_before))
+        assert p.locator('[data-restore-archived]').count() == 0
+        p.locator('[data-add=an]').click()
+        p.locator('.tbtn[data-archive-animal]').click()
+        p.wait_for_function("st.scr === 'archive'")
+        p.locator(f'[data-ani="{animal}"]').first.click()
         p.evaluate("myProfile.role = 'admin'; render()")
         records_before = p.evaluate('D.rec.length')
         p.locator('[data-delete-archived]').click()

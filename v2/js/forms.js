@@ -571,6 +571,25 @@ document.addEventListener('click', async e => {
 }, true);
 
 document.addEventListener('click', async e => {
+  const button = e.target.closest('[data-restore-archived]');
+  if (!button) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const a = anById(button.dataset.restoreArchived);
+  if (!canWrite() || !a || a.status !== 'out') return;
+  if (!confirm(L('Przywrócić kartę z archiwum?', 'Восстановить карточку из архива?', 'Restore this card from the archive?'))) return;
+  button.disabled = true;
+  try {
+    await putAnimal(a.id, {status: 'active'});
+    toast(L('Przywrócono kartę', 'Карточка восстановлена', 'Card restored'));
+    render();
+  } catch (error) {
+    button.disabled = false;
+    toast(errText(error));
+  }
+}, true);
+
+document.addEventListener('click', async e => {
   const button = e.target.closest('[data-delete-archived]');
   if (!button) return;
   e.preventDefault();
