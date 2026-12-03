@@ -90,7 +90,7 @@ function splitGroupSheet() {
   const s = st.splitGroup;
   if (!s) return '';
   const total = grpTotal(s.grp);
-  const kinds = splitKinds(isMammal(spBy(anById(s.id)?.species_id)));
+  const kinds = splitKinds(!isBird(spBy(anById(s.id)?.species_id)));
   const unavailable = gUnk(s.grp) || !total || kinds.some(([k]) => {
     const n = Number(s.grp[k] ?? 0);
     return !Number.isSafeInteger(n) || n < 0;

@@ -4,6 +4,10 @@ const spName = s => !s ? '—' : (lang === 'ru' ? s.name_ru || s.name_pl || s.na
 const spBy = id => D.sp.get(id) || null;
 const spInfo = s => (s && s.info && typeof s.info === 'object') ? s.info : {};
 const isMammal = s => spInfo(s).group === 'mammal';
+const speciesGroup = s => spInfo(s).group || 'bird';
+const isBird = s => speciesGroup(s) === 'bird';
+const speciesGroupLabel = s => ({bird: L('Ptak', 'Птица', 'Bird'), mammal: L('Ssak', 'Млекопитающее', 'Mammal'), reptile: L('Gad', 'Пресмыкающееся', 'Reptile'), invertebrate: L('Bezkręgowiec', 'Беспозвоночное', 'Invertebrate')})[speciesGroup(s)] || L('Zwierzę', 'Животное', 'Animal');
+
 // translatable info text {ru,pl,en,...} or old plain string (= Russian)
 const infoTx = (s, k, l = lang) => { const v = spInfo(s)[k]; if (v == null) return ''; if (typeof v !== 'object') return String(v); return v[l] || v.pl || v.ru || v.en || ''; };
 const initials = s => spName(s).split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
@@ -265,7 +269,7 @@ function calEvents() {
 function gaps() {
   const sps = [...D.sp.values()];
   return [
-    [L('Gatunki bez terminu wysiadywania / ciąży', 'Виды без срока насиживания / беременности', 'Species without incubation / gestation period'), 'egg', sps.filter(s => !(isMammal(s) ? spInfo(s).gest_days : spInfo(s).incub_days)).map(s => ['sp', s.id, spName(s)])],
+    [L('Gatunki bez terminu wysiadywania / ciąży', 'Виды без срока насиживания / беременности', 'Species without incubation / gestation period'), 'egg', sps.filter(s => (isBird(s) || isMammal(s)) && !(isMammal(s) ? spInfo(s).gest_days : spInfo(s).incub_days)).map(s => ['sp', s.id, spName(s)])],
     [L('Gatunki bez statusu IUCN', 'Виды без статуса IUCN', 'Species without IUCN status'), 'book', sps.filter(s => !spInfo(s).iucn).map(s => ['sp', s.id, spName(s)])],
     [L('Gatunki bez opisu', 'Виды без описания', 'Species without description'), 'book', sps.filter(s => !['range', 'habitat', 'diet_zoo', 'husbandry'].some(k => infoTx(s, k))).map(s => ['sp', s.id, spName(s)])],
     [L('Zwierzęta bez płci', 'Животные без пола', 'Animals without sex'), 'bird', anActive().filter(a => !a.sex && !a.grp).map(a => ['an', a.id, anLine(a)])],

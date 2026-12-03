@@ -75,7 +75,7 @@ recCard = function () {
 // species card: our durations and the forecast
 const _speciesCardBrd = speciesCard;
 speciesCard = function () {
-  let h = _speciesCardBrd(); const s = spBy(st.sp); if (!s || isMammal(s)) return h;
+  let h = _speciesCardBrd(); const s = spBy(st.sp); if (!s || !isBird(s)) return h;
   const S = brdStats(s);
   for (const [k, lab, icn] of [['inc', L('Wysiadywanie', 'Насиживание', 'Incubation'), 'egg'], ['nest', L('Do opuszczenia gniazda', 'До вылета из гнезда', 'Until fledging'), 'nest']]) {
     if (!S.obs[k].length) continue;
@@ -158,9 +158,9 @@ OPT.from = () => LA(['Urodzony w ZOO', 'Z innego ZOO', 'CITES', 'Inne'], ['Ро�
 // age stages of a species (days): chick → until fledging, young → until maturity, adult → until 75 % of lifespan, old → lifespan
 const lifeYears = s => { const t = String(infoTx(s, 'life') || ''); let m = 0; for (const x of t.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(lat|lata|rok|year|лет|год)/gi)) m = Math.max(m, parseFloat((x[2] || x[1]).replace(',', '.'))); return m || 0; };
 function ageStages(s) {
-  if (!s) return []; const inf = spInfo(s), mam = isMammal(s), Y = 365.25, F = mam ? 0 : +inf.fledge_days || 0, M = (parseFloat(String(inf.mature_years || '').replace(',', '.')) || 0) * Y, Lf = lifeYears(s) * Y;
+  if (!s) return []; const inf = spInfo(s), mam = isMammal(s), Y = 365.25, F = isBird(s) ? +inf.fledge_days || 0 : 0, M = (parseFloat(String(inf.mature_years || '').replace(',', '.')) || 0) * Y, Lf = lifeYears(s) * Y;
   const st0 = [['young', L('Młody', 'Молодой', 'Young'), F || 0, M || null], ['adult', L('Dorosły', 'Взрослый', 'Adult'), M || null, Lf ? Lf * 0.75 : null], ['old', L('Stary', 'Старый', 'Old'), Lf ? Lf * 0.75 : null, Lf || null]];
-  return (mam ? [] : [['chick', L('Pisklę', 'Птенец', 'Chick'), 0, F || null]]).concat(st0).map(([k, lab, from, to]) => ({k, lab, from, to}));
+  return (!isBird(s) ? [] : [['chick', L('Pisklę', 'Птенец', 'Chick'), 0, F || null]]).concat(st0).map(([k, lab, from, to]) => ({k, lab, from, to}));
 }
 const agePl = (n, a, b, c) => n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
 const ageY = n => Number.isInteger(n) ? L(agePl(n, 'rok', 'lata', 'lat'), n === 1 ? 'год' : agePl(n, 'год', 'года', 'лет'), n === 1 ? 'year' : 'years') : L('roku', 'года', 'years');

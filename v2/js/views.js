@@ -298,8 +298,8 @@ function speciesCard() {
   const sx = k => list.filter(a => !a.grp && a.sex === k).length + list.filter(a => a.grp).reduce((n, a) => n + (+a.grp[{m: 'm', f: 'f', '': 'u'}[k]] || 0), 0);
   const dd = v => v ? `${v} ${L('dni', 'дн.', 'days')}` : '';
   const facts = [[L('Systematyka', 'Систематика', 'Taxonomy'), 'tag', [infoTx(s, 'order'), infoTx(s, 'family')].filter(Boolean).join(' · ')], [L('Wielkość', 'Размер', 'Size'), 'scale', infoTx(s, 'size')], [L('Długość życia', 'Продолжительность жизни', 'Lifespan'), 'clock', infoTx(s, 'life')],
-    mam ? [L('Ciąża', 'Беременность', 'Gestation'), 'plus', dd(inf.gest_days)] : [L('Wysiadywanie', 'Насиживание', 'Incubation'), 'egg', dd(inf.incub_days) + (inf.incub_range && inf.incub_range != inf.incub_days ? ` (${inf.incub_range})` : '')],
-    mam ? null : [L('Do opuszczenia gniazda', 'До вылета из гнезда', 'Until fledging'), 'nest', dd(inf.fledge_days)]].filter(Boolean);
+    mam ? [L('Ciąża', 'Беременность', 'Gestation'), 'plus', dd(inf.gest_days)] : [isBird(s) ? L('Wysiadywanie', 'Насиживание', 'Incubation') : L('Inkubacja jaj', 'Инкубация яиц', 'Egg incubation'), 'egg', dd(inf.incub_days) + (inf.incub_range && inf.incub_range != inf.incub_days ? ` (${inf.incub_range})` : '')],
+    !isBird(s) ? null : [L('Do opuszczenia gniazda', 'До вылета из гнезда', 'Until fledging'), 'nest', dd(inf.fledge_days)]].filter(Boolean);
   const filled = facts.filter(f => f[2]), missing = facts.length - filled.length, tab = st.spTab || 'wild';
   const SEC = {wild: [['range', 'home', L('Zasięg', 'Ареал', 'Range')], ['habitat', 'home', L('Siedlisko', 'Местообитание', 'Habitat')], ['diet_wild', 'bowl', L('Pokarm w naturze', 'Питание в природе', 'Diet in the wild')], ['behaviour', 'eye', L('Zachowanie', 'Поведение', 'Behaviour')], ['breeding', 'egg', L('Rozród', 'Размножение', 'Breeding')]],
     zoo: [['diet_zoo', 'bowl', L('Żywienie w ZOO', 'Кормление в зоопарке', 'Diet in the zoo')], ['husbandry', 'home', L('Utrzymanie', 'Содержание', 'Husbandry')], ['health', 'cross', L('Zdrowie', 'Здоровье', 'Health')], ['sex', 'bird', L('Różnice płci', 'Половые различия', 'Sex differences')]]};
@@ -307,7 +307,7 @@ function speciesCard() {
   const recs = D.rec.filter(r => r.sp === s.id).sort((a, b) => b.at - a.at), w = inf.photo;
   const iu = inf.iucn;
   return `<div class="cardscr">${topbar(L('Gatunki', 'Виды', 'Species'), canWrite() ? `<button class="bl-x" data-edform="sp" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
-  <div class="scroll"><div class="sphero">${w && w.src ? `<img src="${esc(w.thumb || w.src)}" alt="">` : ic(mam ? 'bird' : 'bird', 40)}<span class="phn">${w && w.credit ? esc(w.credit) + ' · ' : ''}${w && w.src ? 'Wikimedia Commons' : L('brak zdjęcia', 'нет фото', 'no photo')}</span><span class="grpb">${mam ? L('Ssak', 'Млекопитающее', 'Mammal') : L('Ptak', 'Птица', 'Bird')}</span></div>
+  <div class="scroll"><div class="sphero">${w && w.src ? `<img src="${esc(w.thumb || w.src)}" alt="">` : ic(mam ? 'bird' : 'bird', 40)}<span class="phn">${w && w.credit ? esc(w.credit) + ' · ' : ''}${w && w.src ? 'Wikimedia Commons' : L('brak zdjęcia', 'нет фото', 'no photo')}</span><span class="grpb">${speciesGroupLabel(s)}</span></div>
   <h1 class="sph1">${esc(spName(s))}</h1><p class="lat" style="margin:2px 2px 0"><i>${esc(s.latin || '')}</i></p>
   ${iu ? `<div class="spbadges"><span class="iucn"><b style="background:${IUCNC[iu] || '#ccc'};color:${['CR', 'EW'].includes(iu) ? '#fff' : '#13201A'}">${iu}</b>${IUCNN()[iu] || ''}</span>${infoTx(s, 'cites') ? `<span class="iucn">CITES ${esc(infoTx(s, 'cites'))}</span>` : ''}</div>` : ''}
   <div class="spbadges">${[['PL', s.name_pl], ['RU', s.name_ru], ['EN', s.name_en]].filter(x => x[1]).map(([l, v]) => `<span class="nm"><em>${l}</em>${esc(v)}</span>`).join('')}</div>

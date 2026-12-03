@@ -30,11 +30,11 @@ async function spDoc(s) {
   const inf = spInfo(s), mam = isMammal(s), dd = v => v ? `${v} ${L('dni', 'дн.', 'days')}` : '';
   const list = anActive().filter(a => a.species_id === s.id), pls = [...new Set(list.map(a => anEncl(a)))];
   const sx = k => list.filter(a => !a.grp && a.sex === k).length + list.filter(a => a.grp).reduce((n, a) => n + (+a.grp[{m: 'm', f: 'f', '': 'u'}[k]] || 0), 0);
-  const B = typeof brdStats === 'function' && !mam ? brdStats(s) : null, stg = typeof ageStages === 'function' ? ageStages(s) : [];
+  const B = typeof brdStats === 'function' && isBird(s) ? brdStats(s) : null, stg = typeof ageStages === 'function' ? ageStages(s) : [];
   const ours = k => B && B.obs[k].length ? ` (${brdOurs(B.obs[k])}; ${L('prognoza', 'прогноз', 'forecast')} ≈ ${dni(B.est[k])})` : '';
   const facts = [[L('Systematyka', 'Систематика', 'Taxonomy'), [infoTx(s, 'order'), infoTx(s, 'family')].filter(Boolean).join(' · ')], [L('Wielkość', 'Размер', 'Size'), infoTx(s, 'size')], [L('Długość życia', 'Продолжительность жизни', 'Lifespan'), infoTx(s, 'life')],
-    mam ? [L('Ciąża', 'Беременность', 'Gestation'), dd(inf.gest_days)] : [L('Wysiadywanie', 'Насиживание', 'Incubation'), (dd(inf.incub_days) + (inf.incub_range && inf.incub_range != inf.incub_days ? ` (${inf.incub_range})` : '') + ours('inc')).trim()],
-    mam ? ['', ''] : [L('Do opuszczenia gniazda', 'До вылета из гнезда', 'Until fledging'), (dd(inf.fledge_days) + ours('nest')).trim()],
+    mam ? [L('Ciąża', 'Беременность', 'Gestation'), dd(inf.gest_days)] : [isBird(s) ? L('Wysiadywanie', 'Насиживание', 'Incubation') : L('Inkubacja jaj', 'Инкубация яиц', 'Egg incubation'), (dd(inf.incub_days) + (inf.incub_range && inf.incub_range != inf.incub_days ? ` (${inf.incub_range})` : '') + ours('inc')).trim()],
+    !isBird(s) ? ['', ''] : [L('Do opuszczenia gniazda', 'До вылета из гнезда', 'Until fledging'), (dd(inf.fledge_days) + ours('nest')).trim()],
     [L('Dojrzałość płciowa', 'Половая зрелость', 'Sexual maturity'), inf.mature_years ? `${String(inf.mature_years).replace('.', L(',', ',', '.'))} ${L('lat', 'лет', 'years')}` : ''],
     [L('Etapy wieku', 'Стадии возраста', 'Age stages'), stg.some(g => g.to != null && g.k !== 'chick') ? stg.map(g => `${g.lab} ${ageRange(g)}`.trim()).join(' · ') : '']];
   const SEC = [[L('W naturze', 'В природе', 'In the wild'), [['range', L('Zasięg', 'Ареал', 'Range')], ['habitat', L('Siedlisko', 'Местообитание', 'Habitat')], ['diet_wild', L('Pokarm w naturze', 'Питание в природе', 'Diet in the wild')], ['behaviour', L('Zachowanie', 'Поведение', 'Behaviour')], ['breeding', L('Rozród', 'Размножение', 'Breeding')]]],
@@ -45,7 +45,7 @@ async function spDoc(s) {
   const recs = D.rec.filter(r => r.sp === s.id).sort((a, b) => b.at - a.at).slice(0, 5), w = inf.photo, iu = inf.iucn;
   const sexL = a => a.grp ? L('grupa', 'группа', 'group') + ' ' + grpTotal(a.grp) : ({m: L('samiec', 'самец', 'male'), f: L('samica', 'самка', 'female')})[a.sex] || L('płeć nieznana', 'пол неизвестен', 'sex unknown');
   const html = `<div class="rphead">${w && w.src ? `<figure><img src="${esc(w.thumb || w.src)}" alt=""><figcaption>${w.credit ? esc(w.credit) + ' · ' : ''}Wikimedia Commons</figcaption></figure>` : ''}<div>
-  <p class="rpkind">${L('Karta gatunku', 'Карточка вида', 'Species card')} · ${mam ? L('Ssak', 'Млекопитающее', 'Mammal') : L('Ptak', 'Птица', 'Bird')}</p><h1>${esc(spName(s))}</h1><p class="rplat">${esc(s.latin || '')}</p>
+  <p class="rpkind">${L('Karta gatunku', 'Карточка вида', 'Species card')} · ${speciesGroupLabel(s)}</p><h1>${esc(spName(s))}</h1><p class="rplat">${esc(s.latin || '')}</p>
   <p class="rpnames">${[['PL', s.name_pl], ['RU', s.name_ru], ['EN', s.name_en]].filter(x => x[1]).map(([l, v]) => `<span><em>${l}</em> ${esc(v)}</span>`).join('')}</p>
   ${iu || infoTx(s, 'cites') ? `<p class="rpnames">${iu ? `<span><b class="rpiucn" style="background:${IUCNC[iu] || '#ccc'};color:${['CR', 'EW'].includes(iu) ? '#fff' : '#13201A'}">${iu}</b> ${IUCNN()[iu] || ''}</span>` : ''}${infoTx(s, 'cites') ? `<span>CITES ${esc(infoTx(s, 'cites'))}</span>` : ''}</p>` : ''}</div></div>
   ${facts.some(f => f[1]) ? `<table class="rptab">${repRows(facts)}</table>` : ''}

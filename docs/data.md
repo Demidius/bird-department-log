@@ -20,7 +20,7 @@
  "order":{"pl":"…","en":"…","ru":"…"},"range":"tekst po polsku","photo":{"file":"Goura cristata.jpg","credit":"Autor"}}
 ```
 - Тексты (`size life order family range habitat diet_wild behaviour breeding diet_zoo husbandry health sex`): строка (= польский) или `{"pl","en","ru"}`. Пиши все три языка.
-- `group`: `bird` (по умолчанию) | `mammal`. `iucn`: LC NT VU EN CR EW DD. Дни (`incub_days`, `fledge_days`, `gest_days`) — целые 1–400, при диапазоне — нижняя граница, диапазон строкой в `incub_range`.
+- `group`: `bird` (по умолчанию) | `mammal` | `reptile` | `invertebrate`. `iucn`: LC NT VU EN CR EW DD. Дни (`incub_days`, `fledge_days`, `gest_days`) — целые 1–400, при диапазоне — нижняя граница, диапазон строкой в `incub_range`.
 - `mature_years` — половая зрелость, лет (число 0.1–100, можно дробное). Только из источника.
 - `photo`: имя файла Commons (строка) или `{"file","credit"}` — ссылки строятся сами. Только файлы, реально найденные на commons.wikimedia.org.
 - `sources`: `[{"t":"Название источника","url":"https://…"}]` (1–30). В текстах ставь после факта номер источника по порядку списка: `"Głównie owoce i jagody. (1)(2)"` — в карточке вида номер станет кнопкой к источнику. Без `replace` список заполняется только если его ещё нет.
