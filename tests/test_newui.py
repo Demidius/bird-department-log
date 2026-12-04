@@ -44,7 +44,12 @@ def page(b, w=390, h=844, pre=None):
 def shot(p, name): p.screenshot(path=str(out / (name + ".png")))
 def overflow(p): return p.evaluate("[...document.querySelectorAll('#app *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(e).position !== 'fixed' && !e.closest('.chiprow,.bl-chips.nowrap,.dlist')).map(e => e.className).slice(0, 5)")
 def recs(p): return p.evaluate("__mock.db.records.map(r => [r.type, (r.f || {}).k || '', r.bird, r.note])")
-def click(p, sel, i=0, t=180): p.locator(sel).nth(i).click(); p.wait_for_timeout(t)
+def click(p, sel, i=0, t=180):
+    # a chip hidden behind a closed drop-down (select.js) is reached by opening that drop-down first
+    if not p.locator(sel).nth(i).is_visible():
+        dd = p.evaluate("([s, i]) => { const b = document.querySelectorAll(s)[i], box = b && b.closest('.bl-chips'), w = box && box.previousElementSibling; return w && w.classList.contains('dd') ? w.dataset.dd : ''; }", [sel, i])
+        if dd: p.locator(f'.dd[data-dd="{dd}"] .dd-btn').click(); p.wait_for_timeout(120)
+    p.locator(sel).nth(i).click(); p.wait_for_timeout(t)
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(**CHROME, args=["--no-sandbox"])
@@ -107,7 +112,7 @@ with sync_playwright() as pw:
     # 7. arrival of a new animal
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); click(p, "[data-arrive]")
     p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]")
-    click(p, '[data-fv=sx0][data-s=f]'); click(p, '[data-fv=from][data-i="0"]'); click(p, "[data-fv=to]", 0); shot(p, "n12_arrive"); click(p, "[data-save]", t=600)
+    click(p, '[data-fv=sx0][data-s=f]'); click(p, '[data-fv=from][data-i="0"]'); click(p, '.arrto [data-mvopen]'); click(p, '.pltree [data-mvto]', 0); shot(p, "n12_arrive"); click(p, "[data-save]", t=600)
     print("arrived:", p.evaluate("__mock.db.collection.slice(-1).map(a => [a.name, a.sex, a.encl, a.status])"), "| screen:", p.inner_text(".ahero h1"))
 
     # 8. record card: comment and reply
@@ -211,7 +216,7 @@ with sync_playwright() as pw:
     p5.fill("#spin", "owocożer wsp"); p5.wait_for_timeout(300); click(p5, "[data-spsel]"); click(p5, '[data-fv=cnt][data-i="4"]')
     print("toggle:", p5.locator("[data-gunk]").count(), "| counters:", p5.locator(".grpin").count())
     click(p5, "[data-gunk]"); print("after toggle counters:", p5.locator(".grpin").count(), "| about:", p5.locator('[data-in="fv.gabout"]').count())
-    p5.fill('[data-in="fv.gabout"]', "ok. 20"); p5.fill('[data-in="fv.n0"]', "Owocożer wspaniały - grupa"); click(p5, '[data-fv=to]', 0); shot(p5, "n27_group_unk"); click(p5, "[data-save]", t=700)
+    p5.fill('[data-in="fv.gabout"]', "ok. 20"); p5.fill('[data-in="fv.n0"]', "Owocożer wspaniały - grupa"); click(p5, '.arrto [data-mvopen]'); click(p5, '.pltree [data-mvto]', 0); shot(p5, "n27_group_unk"); click(p5, "[data-save]", t=700)
     g = p5.evaluate("(() => { const a = __mock.db.collection.find(x => x.name === 'Owocożer wspaniały - grupa'); return a && [a.grp, a.sex]; })()"); print("saved group:", g)
     print("card:", p5.inner_text(".bl-facts").replace(chr(10), ' | ')[:120]); shot(p5, "n28_group_card")
     click(p5, "[data-edform=an]"); print("edit about:", p5.locator('[data-ein="grp.about"]').input_value())
