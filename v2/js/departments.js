@@ -4,9 +4,11 @@ const departmentName = d => d === 'cites' ? 'CITES' : L('Ptaszarnia', 'Птич�
 const departmentLabel = () => L('Dział', 'Отдел', 'Department');
 const ownDepartments = () => myProfile?.departments || [];
 let mutedDepartments = [], changingDepartments = false;
-const visibleDepartments = () => ownDepartments().filter(d => ownDepartments().length === 1 || !mutedDepartments.includes(d));
+// Hiding every granted department would empty the journal, so that state shows all of them.
+const visibleDepartments = () => { const own = ownDepartments(), shown = own.filter(d => !mutedDepartments.includes(d)); return own.length === 1 || !shown.length ? own : shown; };
+// The badge only matters while more than one department is on screen.
 function deptBadge(d) {
-  return d && ownDepartments().length > 1 ? `<span class="department-badge">${esc(departmentName(d))}</span>` : '';
+  return d && visibleDepartments().length > 1 ? `<span class="department-badge">${esc(departmentName(d))}</span>` : '';
 }
 const departmentButtons = (attr, options, selected, disabled = false) => options.map(d =>
   `<button type="button" class="bl-chip phrase" data-${attr}="${d}" aria-pressed="${selected.includes(d)}" ${disabled ? 'disabled' : ''}>${esc(departmentName(d))}</button>`).join('');
@@ -48,6 +50,7 @@ async function changeDepartmentFilter(d) {
   changingDepartments = true;
   try {
     const muted = mutedDepartments.includes(d) ? mutedDepartments.filter(x => x !== d) : [...mutedDepartments, d];
+    if (!ownDepartments().some(x => !muted.includes(x))) { changingDepartments = false; toast(L('Musi zostać widoczny co najmniej jeden dział', 'Хотя бы один отдел должен остаться видимым', 'At least one department must stay visible')); return; }
     must(await sb.from('department_preferences').upsert({user_id: me, muted}, {onConflict: 'user_id'}));
     sessionStorage.setItem('departments-return', me);
     st.gate = 'loading'; render(); location.reload();
@@ -72,12 +75,14 @@ function departmentSettings() {
   return `<div class="mline"><span>${L('Widoczne działy', 'Показывать отделы', 'Visible departments')}</span><div class="bl-chips">${departmentButtons('department-filter', ownDepartments(), visibleDepartments(), changingDepartments)}</div></div>`;
 }
 function labelDepartmentRows() {
-  if (st.gate !== 'app' || ownDepartments().length < 2) return;
+  if (st.gate !== 'app' || visibleDepartments().length < 2) return;
   const records = new Map(D.rec.map(r => [r.id,r.department]));
   for (const el of app().querySelectorAll('.bl-who,.bl-rec[data-rec],.bl-task[data-trec]')) {
     const d = el.dataset, obj = d.ani ? anById(d.ani) : d.plc || d.pickplc ? plById(d.plc || d.pickplc) : d.drug ? drBy(d.drug) : null;
     const badge = deptBadge(obj?.department || records.get(d.rec || d.trec));
     const label = el.querySelector('b,.who');
+    // A place named like its department («Ptaszarnia») needs no badge repeating the name.
+    if (badge && label && d.plc && [obj?.department, departmentName(obj?.department), obj?.department === 'ptaszarnia' ? 'ptaszarnia' : ''].some(n => n && n.toLowerCase() === label.textContent.trim().toLowerCase())) continue;
     if (badge && label && !label.querySelector('.department-badge')) label.insertAdjacentHTML('beforeend', badge);
   }
 }
