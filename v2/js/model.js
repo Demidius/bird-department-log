@@ -6,6 +6,7 @@ const spInfo = s => (s && s.info && typeof s.info === 'object') ? s.info : {};
 const isMammal = s => spInfo(s).group === 'mammal';
 const speciesGroup = s => spInfo(s).group || 'bird';
 const isBird = s => speciesGroup(s) === 'bird';
+const groupIcon = s => s && !isBird(s) ? 'paw' : 'bird';
 const speciesGroupLabel = s => ({bird: L('Ptak', 'Птица', 'Bird'), mammal: L('Ssak', 'Млекопитающее', 'Mammal'), reptile: L('Gad', 'Пресмыкающееся', 'Reptile'), invertebrate: L('Bezkręgowiec', 'Беспозвоночное', 'Invertebrate')})[speciesGroup(s)] || L('Zwierzę', 'Животное', 'Animal');
 
 // translatable info text {ru,pl,en,...} or old plain string (= Russian)
