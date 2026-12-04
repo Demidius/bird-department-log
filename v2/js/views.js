@@ -165,7 +165,7 @@ function moreScreen() {
    ${row('data-scr="animals"', 'bird', L('Zwierzęta', 'Животные', 'Animals'), L('karty zwierząt i grup', 'карточки животных и групп', 'animal and group cards'), anActive().length)}
    ${row('data-scr="places"', 'home', L('Woliery', 'Вольеры', 'Enclosures'), L('budynki, woliery, klatki', 'здания, вольеры, клетки', 'buildings, enclosures, cages'), D.pl.filter(p => p.active !== false).length)}
    ${row('data-scr="species"', 'book', L('Gatunki', 'Виды', 'Species'), L('opisy, terminy, zdjęcia', 'описания, сроки, фото', 'descriptions, periods, photos'), D.sp.size)}
-   ${row('data-scr="archive"', 'book', L('Archiwum', 'Архив', 'Archive'), L('archiwalne karty zwierząt', 'архивные карточки животных', 'archived animal cards'), D.an.filter(a => a.status === 'out').length)}</div>
+   ${row('data-scr="archive"', 'box', L('Archiwum', 'Архив', 'Archive'), L('archiwalne karty zwierząt', 'архивные карточки животных', 'archived animal cards'), D.an.filter(a => a.status === 'out').length)}</div>
   <div class="msec">${L('Praca', 'Работа', 'Work')}</div><div class="mgrp">
    ${row('data-scr="gaps"', 'pen', L('Brakujące dane', 'Пропущенные данные', 'Missing data'), '', gn, 'warn')}
    ${row('data-scr="clog"', 'clock', L('Dziennik zmian', 'Журнал изменений', 'Change log'), L('kto, co i kiedy zmienił', 'кто, что и когда изменил', 'who changed what and when'))}
@@ -248,6 +248,12 @@ function archiveScreen() {
   const body = list.length ? `<div class="stack">${list.map(a => `<button class="bl-who flat2" data-ani="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc(suffix(a) || a.name)} ${deptBadge(a.department)}</small></span><span class="sx">${ic('chev', 18)}</span></button>`).join('')}</div>` : `<p class="empty">${L('Archiwum jest puste', 'Архив пуст', 'The archive is empty')}</p>`;
   return `${head(L('Archiwum', 'Архив', 'Archive'))}<div class="scroll">${body}</div>`;
 }
+// An archived card cannot get new records: it shows its state and the restore / delete actions instead.
+function archiveBar(a) {
+  const restore = canWrite() ? `<button class="bl-btn solid" data-restore-archived="${esc(a.id)}">${ic('swap', 18)}${L('Przywróć', 'Восстановить', 'Restore')}</button>` : '';
+  const drop = isAdmin() ? `<button class="bl-btn danger" data-delete-archived="${esc(a.id)}">${ic('x', 18)}${L('Usuń kartę', 'Удалить карточку', 'Delete card')}</button>` : '';
+  return `<div class="archbar"><div class="warnbox">${ic('box', 16)}<span>${L('Karta w archiwum. Wpisy i zdjęcia są zachowane.', 'Карточка в архиве. Записи и фото сохранены.', 'This card is archived. Records and photos are kept.')}</span></div>${restore || drop ? `<div class="archacts">${restore}${drop}</div>` : ''}</div>`;
+}
 function animalCard() {
   const a = anById(st.ani); if (!a) return `${topbar(L('Zwierzęta', 'Животные', 'Animals'))}<div class="scroll"><p class="empty">${L('Karta usunięta', 'Карточка удалена', 'Card deleted')}</p></div>`;
   const s = spBy(a.species_id), plc = plByName(anEncl(a));
@@ -264,9 +270,7 @@ function animalCard() {
   <div class="scroll"><div class="ahero"><span class="bl-av big">${esc(anInit(a))}</span><div>${s ? `<button class="splink" data-sp="${s.id}"><h1>${esc(spName(s))}</h1><span class="lat"><i>${esc(s.latin || '')}</i> ${ic('chev', 14, 2.6)}</span></button>` : `<h1>${esc(a.name)}</h1>`}<p class="sfx">${esc(suffix(a) || a.name)} ${deptBadge(a.department)}</p></div></div>
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}${par.length ? `<p class="tip" style="margin:8px 2px 0">${L('Rodzice: ', 'Родители: ', 'Parents: ')}${par.map(p => `<button class="lnkb" data-ani="${p.id}">${esc(suffix(p) || p.name)}</button>`).join(', ')}</p>` : ''}
-  ${canWrite() ? `<button class="bl-btn addrec" data-add="an">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
-  ${canWrite() && a.status === 'out' ? `<button class="bl-btn wide" data-restore-archived="${esc(a.id)}">${L('Przywróć z archiwum', 'Восстановить из архива', 'Restore from archive')}</button>` : ''}
-  ${isAdmin() && a.status === 'out' ? `<button class="bl-btn wide" data-delete-archived="${esc(a.id)}">${L('Usuń kartę', 'Удалить карточку', 'Delete card')}</button>` : ''}
+  ${a.status === 'out' ? archiveBar(a) : canWrite() ? `<button class="bl-btn addrec" data-add="an">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
   ${splitAllowed(a) ? `<button class="bl-btn wide split-open" data-split-open="1">${splitLabel()}</button>` : ''}
   ${going.length ? `<div class="sec"><span>${L('Trwa teraz', 'Идёт сейчас', 'Ongoing')}</span><span>${going.length}</span></div><div class="stack">${going.map(taskHTML).join('')}</div>` : ''}
   ${mates.length ? `<div class="sec"><span>${L('W tej samej wolierze', 'В том же вольере', 'In the same enclosure')}</span><span>${mates.length}</span></div><div class="stack">${mates.map(m => `<button class="bl-who flat2" data-ani="${m.id}"><span class="bl-av">${esc(anInit(m))}</span><span><b>${esc(anTitle(m))}</b><small>${esc(suffix(m)) || '&nbsp;'}</small></span><span class="sx">${m.grp ? '' : sexSym(m.sex)}</span></button>`).join('')}</div>` : ''}
@@ -308,7 +312,7 @@ function speciesCard() {
   const recs = D.rec.filter(r => r.sp === s.id).sort((a, b) => b.at - a.at), w = inf.photo;
   const iu = inf.iucn;
   return `<div class="cardscr">${topbar(L('Gatunki', 'Виды', 'Species'), canWrite() ? `<button class="bl-x" data-edform="sp" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
-  <div class="scroll"><div class="sphero">${w && w.src ? `<img src="${esc(w.thumb || w.src)}" alt="">` : ic(mam ? 'bird' : 'bird', 40)}<span class="phn">${w && w.credit ? esc(w.credit) + ' · ' : ''}${w && w.src ? 'Wikimedia Commons' : L('brak zdjęcia', 'нет фото', 'no photo')}</span><span class="grpb">${speciesGroupLabel(s)}</span></div>
+  <div class="scroll"><div class="sphero">${w && w.src ? `<img src="${esc(w.thumb || w.src)}" alt="">` : ic(groupIcon(s), 40)}<span class="phn">${w && w.credit ? esc(w.credit) + ' · ' : ''}${w && w.src ? 'Wikimedia Commons' : L('brak zdjęcia', 'нет фото', 'no photo')}</span><span class="grpb">${speciesGroupLabel(s)}</span></div>
   <h1 class="sph1">${esc(spName(s))}</h1><p class="lat" style="margin:2px 2px 0"><i>${esc(s.latin || '')}</i></p>
   ${iu ? `<div class="spbadges"><span class="iucn"><b style="background:${IUCNC[iu] || '#ccc'};color:${['CR', 'EW'].includes(iu) ? '#fff' : '#13201A'}">${iu}</b>${IUCNN()[iu] || ''}</span>${infoTx(s, 'cites') ? `<span class="iucn">CITES ${esc(infoTx(s, 'cites'))}</span>` : ''}</div>` : ''}
   <div class="spbadges">${[['PL', s.name_pl], ['RU', s.name_ru], ['EN', s.name_en]].filter(x => x[1]).map(([l, v]) => `<span class="nm"><em>${l}</em>${esc(v)}</span>`).join('')}</div>
