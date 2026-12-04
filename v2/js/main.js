@@ -26,7 +26,7 @@ const navOf = () => Object.fromEntries(NAVK.map(k => [k, st[k]]));
 const overlayOpen = () => !!(st.add || st.ed || st.tmenu || st.wmenu || st.feedMenu || st.msheet || st.uform || st.gal || st.splitGroup || st.ph >= 0 || st.lbx || st.cf);
 const addDirty = () => { const f = st.add; return !!(f && f.step !== 'menu' && f.step !== 'kids' && (String(f.note || '').trim() || f.feedDraft?.dirty || Object.keys(f.fv).some(k => !['cnt', 'wu'].includes(k) && f.fv[k] != null && f.fv[k] !== '' && !(Array.isArray(f.fv[k]) && !f.fv[k].length)) || (f.files || []).length || (f.mv && (f.mv.to || f.mv.proc.length)))); };
 function closeTop() {
-  if (st.cf) { st.cf = ''; return; }
+  if (st.cf) { if (st.cf === 'ask') askDone(false); st.cf = ''; return; }
   if (st.lbx) { st.lbx = ''; return; }
   if (st.ph >= 0) { st.ph = -1; return; }
   if (st.gal) { st.gal = 0; return; }
@@ -58,14 +58,22 @@ window.addEventListener('popstate', e => {
 
 /* ---------- render ---------- */
 const NAV = [['now', 'now', () => L('Teraz', 'Сейчас', 'Now')], ['logs', 'list', () => L('Dziennik', 'Журнал', 'Journal')], ['', '', null], ['cal', 'cal', () => L('Kalendarz', 'Календарь', 'Calendar')], ['more', 'grid', () => L('Więcej', 'Ещё', 'More')]];
-const navKey = () => ({status: 'now', animals: 'more', places: 'more', species: 'more', card: 'more', pcard: 'more', scard: 'more', gaps: 'more', clog: 'more', users: 'more', rcard: 'logs'})[st.scr] || st.scr;
+const navKey = () => ({status: 'now', animals: 'more', places: 'more', species: 'more', card: 'more', pcard: 'more', scard: 'more', gaps: 'more', clog: 'more', users: 'more', archive: 'more', rcard: 'logs'})[st.scr] || st.scr;
 const bottomNav = () => `<nav class="bl-nav">${NAV.map(([k, i, l]) => k ? `<button data-scr="${k}" ${navKey() === k ? 'aria-current="page"' : ''}>${ic(i, 22)}${l()}</button>` : '<span></span>').join('')}${canWrite() ? `<button class="bl-fab" data-fab="1" aria-label="${L('Dodaj wpis', 'Добавить запись', 'Add record')}">${ic('plus', 26, 2.6)}</button>` : ''}</nav>`;
 function confirmBox() {
   const T = {add: [L('Odrzucić zmiany?', 'Отменить изменения?', 'Discard changes?'), L('Wpisane dane nie zostaną zapisane.', 'Введённое не сохранится.', 'What you entered will not be saved.'), L('Wróć do formularza', 'Продолжить заполнение', 'Back to the form'), L('Odrzuć', 'Отменить', 'Discard')],
     exit: [L('Zamknąć dziennik?', 'Закрыть журнал?', 'Close the journal?'), '', L('Zostań', 'Остаться', 'Stay'), L('Zamknij', 'Закрыть', 'Close')],
-    del: [L('Usunąć wpis?', 'Удалить запись?', 'Delete the record?'), L('Tego nie da się cofnąć.', 'Это нельзя отменить.', 'This cannot be undone.'), L('Anuluj', 'Отмена', 'Cancel'), L('Usuń', 'Удалить', 'Delete')]}[st.cf];
-  return `<div class="scrim top" data-cf="no"></div><div class="cfbox" role="alertdialog"><h3>${T[0]}</h3>${T[1] ? `<p>${T[1]}</p>` : ''}<div class="bl-row" style="gap:6px"><button class="bl-btn" style="flex:1" data-cf="no">${T[2]}</button><button class="bl-btn solid" style="flex:1;background:var(--health);color:var(--on-group)" data-cf="yes">${T[3]}</button></div></div>`;
+    del: [L('Usunąć wpis?', 'Удалить запись?', 'Delete the record?'), L('Tego nie da się cofnąć.', 'Это нельзя отменить.', 'This cannot be undone.'), L('Anuluj', 'Отмена', 'Cancel'), L('Usuń', 'Удалить', 'Delete')],
+    ask: st.ask ? [esc(st.ask.title), st.ask.text ? esc(st.ask.text) : '', L('Anuluj', 'Отмена', 'Cancel'), esc(st.ask.yes)] : ['', '', '', '']}[st.cf];
+  const yes = st.cf === 'ask' && st.ask && !st.ask.danger ? 'background:var(--fab);color:var(--on-fab)' : 'background:var(--health);color:var(--on-group)';
+  return `<div class="scrim top" data-cf="no"></div><div class="cfbox" role="alertdialog"><h3>${T[0]}</h3>${T[1] ? `<p>${T[1]}</p>` : ''}<div class="bl-row" style="gap:6px"><button class="bl-btn" style="flex:1" data-cf="no">${T[2]}</button><button class="bl-btn solid" style="flex:1;${yes}" data-cf="yes">${T[3]}</button></div></div>`;
 }
+// The app's own confirm window (instead of the browser's confirm()): resolves true on «yes», false on cancel / back.
+function askConfirm(title, text, yes, danger = false) {
+  if (st.ask) askDone(false);
+  return new Promise(done => { st.ask = {title, text, yes, danger, done}; st.cf = 'ask'; render(); });
+}
+function askDone(v) { const a = st.ask; st.ask = null; if (a) a.done(v); }
 function currentScreen() {
   switch (st.scr) {
     case 'logs': return logsScreen();
@@ -168,7 +176,7 @@ document.addEventListener('click', async e => {
   const d = b.dataset, f = st.add;
   if (b.closest('label') && b.tagName !== 'BUTTON') return;
   // confirm box
-  if (d.cf) { const k = st.cf; st.cf = ''; if (d.cf === 'yes') { if (k === 'add') st.add = null; if (k === 'exit') { st.gate = 'bye'; history.go(-2); setTimeout(() => { try { window.close(); } catch (x) {} st.gate = 'app'; render(); }, 400); return; } if (k === 'del') { const r = D.rec.find(x => x.id === st.rec); try { await dropRecord(r.id); toast(L('Usunięto', 'Удалено', 'Deleted')); history.back(); } catch (x) { toast(errText(x)); } } } return render(); }
+  if (d.cf) { const k = st.cf; st.cf = ''; if (k === 'ask') { render(); askDone(d.cf === 'yes'); return; } if (d.cf === 'yes') { if (k === 'add') st.add = null; if (k === 'exit') { st.gate = 'bye'; history.go(-2); setTimeout(() => { try { window.close(); } catch (x) {} st.gate = 'app'; render(); }, 400); return; } if (k === 'del') { const r = D.rec.find(x => x.id === st.rec); try { await dropRecord(r.id); toast(L('Usunięto', 'Удалено', 'Deleted')); history.back(); } catch (x) { toast(errText(x)); } } } return render(); }
   if (d.mic) return dictate(d.mic, b);
   if (d.close) { if (d.close === 'add' && addDirty()) st.cf = 'add'; else if (d.close === 'tmenu') { st.tmenu = null; st.tend = 0; st.tendv = {}; } else st[d.close] = d.close === 'msheet' ? '' : null; return render(); }
   // sign-in gate
