@@ -37,8 +37,8 @@ const FS = () => {
     mate: [['partner', 'with', L('Z kim', 'С кем', 'With whom')], ['chips', 'seen', L('Co widziano', 'Что видели', 'What was seen'), 'seen']],
     lay: [['num', 'n', L('Ile jaj', 'Сколько яиц', 'How many eggs'), '1'], ['chips', 'nest', L('Gdzie', 'Где', 'Where'), 'nest'], ['chips', 'cond', L('Stan jaj', 'Состояние', 'Condition'), 'egg', 1], ['chips', 'next', L('Co dalej', 'Что дальше', 'What next'), 'eggnext']],
     incub: [['chips', 'who', L('Kto wysiaduje', 'Кто насиживает', 'Who incubates'), 'incwho'], ['num', 'n', L('Ile jaj', 'Сколько яиц', 'How many eggs'), '1'], ['expect']],
-    hatch: [['num', 'n', L('Ile piskląt', 'Сколько птенцов', 'How many chicks'), '1'], ['chips', 'st', L('Stan', 'Состояние', 'Condition'), 'state', 1],
-      ['toggle', 'kid', L('Utwórz karty piskląt', 'Создать карточки птенцов', 'Create chick cards'), L('rodzice i woliera — automatycznie', 'родители и вольер — автоматически', 'parents and enclosure — automatic')]],
+    hatch: [['num', 'n', L('Ile piskąt', 'Сколько птенцов', 'How many chicks'), '1'], ['chips', 'st', L('Stan', 'Состояние', 'Condition'), 'state', 1],
+      ['toggle', 'kid', L('Utwórz karty piskąt', 'Создать карточки птенцов', 'Create chick cards'), L('rodzice i woliera — automatycznie', 'родители и вольер — автоматически', 'parents and enclosure — automatic')]],
     fledge: [['num', 'n', L('Ile opuściło gniazdo', 'Сколько вылетело', 'How many fledged'), '1'], ['chips', 'fly', L('Lot', 'Полёт', 'Flight'), 'fly']],
     birth: [['num', 'n', L('Ile młodych', 'Сколько детёнышей', 'How many young'), '1'], ['chips', 'st', L('Stan', 'Состояние', 'Condition'), 'state', 1], ['chips', 'care', L('Opieka matki', 'Забота матери', 'Maternal care'), 'care'],
       ['toggle', 'kid', L('Utwórz karty młodych', 'Создать карточки детёнышей', 'Create cards for the young'), L('matka i woliera — automatycznie', 'мать и вольер — автоматически', 'mother and enclosure — automatic')]],
@@ -167,8 +167,13 @@ function genericForm() {
 function arriveForm() {
   const f = F(), v = f.fv, q = key(f.spq), sp = spBy(v.sp);
   const list = [...D.sp.values()].filter(s => !q || key([s.name_pl, s.name_ru, s.name_en, s.latin].join(' ')).includes(q)).sort((a, b) => spName(a).localeCompare(spName(b))).slice(0, 8);
-  const cnt = v.cnt ?? 0, places = D.pl.filter(p => p.active !== false).sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true}));
-  return `<div class="formbody">
+  // With more than one visible department the new card is assigned explicitly; «Where to» then lists only that department's places.
+  // «Where to» is the same folded enclosure tree as in a transfer (select.js pkTree), kept in f.mv; the choice is copied to fv.to.
+  const many = visibleDepartments().length > 1, dep = many ? f.department : visibleDepartments()[0];
+  if (f.mv.to && dep && plByName(f.mv.to)?.department !== dep) f.mv.to = '';
+  v.to = f.mv.to || '';
+  const cnt = v.cnt ?? 0, to = v.to ? plByName(v.to) : null;
+  return `<div class="formbody">${departmentPicker(f)}
   ${fld(L('Gatunek', 'Вид', 'Species'), `<div class="combo"><input id="spin" data-in="spq" value="${esc(sp ? spName(sp) : f.spq || '')}" placeholder="${L('Nazwa lub łacina', 'Название или латынь', 'Name or Latin')}" autocomplete="off"><button class="cbtn" data-spopen="1">${ic('chev', 18)}</button>
   ${f.spOpen ? `<div class="clist">${list.map(s => `<button data-spsel="${s.id}"><span><b>${esc(spName(s))}</b><small><i>${esc(s.latin || '')}</i></small></span><em>${anActive().filter(a => a.species_id === s.id).length || ''}</em></button>`).join('')}<button data-edform="sp" data-new="1"><span><b>+ ${L('Nowy gatunek', 'Новый вид', 'New species')}</b><small>${L('utwórz kartę gatunku', 'создать карточку вида', 'create a species card')}</small></span></button></div>` : ''}</div>`)}
   ${fld(L('Ile osobników', 'Сколько особей', 'How many'), `<div class="seg2 big">${['1', '2', '3', '4', L('Grupa', 'Группа', 'Group')].map((x, i) => `<button data-fv="cnt" data-i="${i}" aria-pressed="${cnt === i}">${x}</button>`).join('')}</div>`)}
@@ -176,7 +181,8 @@ function arriveForm() {
     : `<div class="injl">${Array.from({length: cnt + 1}).map((_, i) => `<div class="inj"><div class="injh"><span class="bl-av sm2">${i + 1}</span>${inpt('fv.n' + i, v['n' + i], L('Imię (opcjonalnie)', 'Кличка (необязательно)', 'Name (optional)'), 'style="flex:1;min-height:40px;font-size:14px"')}<div class="seg2">${['m', 'f', ''].map(s => `<button data-fv="sx${i}" data-s="${s}" aria-pressed="${(v['sx' + i] ?? '') === s}">${sexSym(s)}</button>`).join('')}</div></div>${inpt('fv.r' + i, v['r' + i], L('Obrączka / znak', 'Кольцо / примета', 'Ring / mark'), 'style="min-height:40px;font-size:14px"')}</div>`).join('')}</div>`}
   ${fieldHTML(['chips', 'from', L('Skąd', 'Откуда', 'From'), 'from'])}
   ${fieldHTML(['text', 'org', L('Instytucja / osoba', 'Организация / человек', 'Institution / person'), L('np. ZOO Wrocław', 'напр. ZOO Wrocław', 'e.g. ZOO Wrocław')])}
-  ${fld(L('Dokąd', 'Куда', 'Where to'), `<div class="bl-chips">${places.map(p => `<button class="bl-chip phrase" data-fv="to" data-s="${esc(p.name)}" aria-pressed="${v.to === p.name}">${esc(plName(p))}</button>`).join('')}</div>`)}
+  ${fld(L('Dokąd', 'Куда', 'Where to'), many && !dep ? `<p class="tip">${L('Najpierw wybierz dział', 'Сначала выбери отдел', 'Choose the department first')}</p>`
+    : `<div class="dd arrto ${f.mv.open ? 'open' : ''}"><button type="button" class="dd-btn" data-mvopen="1" aria-expanded="${!!f.mv.open}"><span class="${to ? '' : 'dd-ph'}">${to ? esc(plName(to)) + (pkPath(to) ? `<small>${esc(pkPath(to))}</small>` : '') : L('Wybierz…', 'Выбрать…', 'Choose…')}</span>${ic('chev', 18, 2.4)}</button></div>${f.mv.open ? pkTree(f.mv, []) : ''}`)}
   ${fieldHTML(['toggle', 'quar', L('Pod obserwacją', 'На наблюдение', 'Under observation'), L('codziennie, ocena 1–5, do odwołania', 'каждый день, оценка 1–5, до отмены', 'daily, score 1–5, until cancelled')])}
   <label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label>${whenPhoto()}</div>${saveBtn(L('Zapisz i utwórz kartę', 'Сохранить и создать карточку', 'Save and create the card'))}`;
 }
@@ -282,6 +288,7 @@ function uniqName(base) { let n = base, i = 2; while (D.an.some(a => key(a.name)
 async function saveArrive() {
   const f = F(), v = f.fv, sp = spBy(v.sp), at = atMs();
   if (!sp) { f.err = L('Wybierz gatunek', 'Выбери вид', 'Pick the species'); return render(); }
+  if (visibleDepartments().length > 1 && !visibleDepartments().includes(f.department)) { f.err = L('Wybierz dział', 'Выбери отдел', 'Choose the department'); return render(); }
   if (!v.to) { f.err = L('Wybierz, dokąd', 'Выбери, куда', 'Choose where to'); return render(); }
   f.busy = 1; f.err = ''; render();
   const made = [], ans = [], base = sp.name_pl || sp.latin || spName(sp), SX = {m: 'samiec', f: 'samica', '': 'płeć nieznana'};
@@ -370,7 +377,7 @@ function openEd(k, isNew) {
   if (k === 'an') { const a = isNew ? null : anById(st.ani); if (a) { id = a.id; v = {name: a.name, species_id: a.species_id, sex: a.sex || '', ring: a.ring || '', chip: a.chip || '', born: a.born || '', arrived: a.arrived || '', origin: a.origin || '', encl: anEncl(a), note: a.note || '', parents: (a.parents || []).slice(), isg: !!a.grp, grp: Object.assign({m: 0, f: 0, u: 0, j: 0}, a.grp || {})}; locks = (a.locked || []).slice(); } }
   if (k === 'pl') { const p = isNew ? null : plById(st.plc); if (p) { id = p.id; v = {name: p.name, kind: p.kind || 'aviary', parent_id: p.parent_id || '', area: p.area || '', capacity: p.capacity ?? '', note: p.note || '', active: p.active !== false, names: Object.fromEntries((p.names || []).map(x => [x.l, x.v]))}; locks = (p.locked || []).slice(); } else v = {kind: 'aviary', parent_id: isNew && st.scr === 'pcard' ? st.plc : '', active: true, names: {}}; }
   if (k === 'sp') { const s = isNew ? null : spBy(st.sp); v = {info: {}}; if (s) { id = s.id; const inf = JSON.parse(JSON.stringify(spInfo(s))); v = {name_pl: s.name_pl || '', name_ru: s.name_ru || '', name_en: s.name_en || '', latin: s.latin || '', note: s.note || '', info: inf}; locks = (inf.locked || []).slice(); } }
-  st.ed = {k, id, isNew: !!isNew, v, locks, edLang: lang, err: ''};
+  st.ed = {k, id, isNew: !!isNew, v, locks, edLang: lang, err: ''}; st.pp = null;
 }
 function animalEdit() {
   const e = st.ed, v = e.v, sp = spBy(v.species_id), q = key(e.spq);
@@ -387,7 +394,7 @@ function animalEdit() {
   ${ein(L('Znak / obrączka', 'Примета / кольцо', 'Mark / ring'), 'ring', L('np. zielona obrączka L', 'напр. зелёное кольцо Л', 'e.g. green ring L'))}
   <div class="frow">${ein(L('Chip', 'Чип', 'Chip'), 'chip', '')}${ein(L('Urodzony / wykluty', 'Родился / вылупился', 'Born / hatched'), 'born', '', 'type="date"')}</div>
   <div class="frow">${ein(L('Przybył', 'Поступил', 'Arrived'), 'arrived', '', 'type="date"')}${ein(L('Pochodzenie', 'Происхождение', 'Origin'), 'origin', L('np. ZOO Wrocław', 'напр. ZOO Wrocław', 'e.g. ZOO Wrocław'))}</div>
-  ${efld(L('Miejsce', 'Место', 'Place'), 'encl', `<div class="bl-chips">${places.map(p => `<button class="bl-chip phrase" data-eset="encl" data-s="${esc(p.name)}" aria-pressed="${key(v.encl) === key(p.name)}" ${ro('encl') ? 'disabled' : ''}>${esc(plName(p))}</button>`).join('')}</div><small class="hint2">${L('To poprawka danych. Prawdziwe przeniesienie zapisz jako „Przeniesienie”.', 'Это исправление данных. Настоящий перевод записывай как «Перемещение».', 'This is a data fix. Record a real move as “Transfer”.')}</small>`)}
+  ${efld(L('Miejsce', 'Место', 'Place'), 'encl', `${placePick({id: 'an-encl', attr: 'encl', val: (places.find(p => key(p.name) === key(v.encl)) || {}).name || v.encl, value: p => p.name, ok: p => places.includes(p), ro: ro('encl')})}<small class="hint2">${L('To poprawka danych. Prawdziwe przeniesienie zapisz jako „Przeniesienie”.', 'Это исправление данных. Настоящий перевод записывай как «Перемещение».', 'This is a data fix. Record a real move as “Transfer”.')}</small>`)}
   ${par.length ? efld(L('Rodzice', 'Родители', 'Parents'), 'parents', `<div class="bl-chips">${par.map(x => `<button class="bl-chip phrase" data-epar="${x.id}" aria-pressed="${v.parents.includes(x.id)}" ${ro('parents') ? 'disabled' : ''}>${sexSym(x.sex)} ${esc(suffix(x) || x.name)}</button>`).join('')}</div>`) : ''}
   ${etx(L('Notatka', 'Заметка', 'Note'), 'note')}${lockTip()}</div>`;
 }
@@ -397,7 +404,7 @@ function placeEdit() {
   return `<div class="formbody">${ein(L('Nazwa', 'Название', 'Name'), 'name', L('np. Woliera 7', 'напр. Woliera 7', 'e.g. Aviary 7'))}
   <div class="names3">${['pl', 'ru', 'en'].map(l => `<label><em>${l.toUpperCase()}</em><input class="inp" data-ein="names.${l}" value="${esc(v.names[l] || '')}" placeholder="${L('tłumaczenie', 'перевод', 'translation')}" ${ro('names') ? 'disabled' : ''}></label>`).join('')}</div>
   ${efld(L('Rodzaj', 'Тип', 'Kind'), 'kind', `<div class="bl-chips">${PLKINDS.map(k => `<button class="bl-chip phrase" data-eset="kind" data-s="${k}" aria-pressed="${v.kind === k}" ${ro('kind') ? 'disabled' : ''}>${KN[k]}</button>`).join('')}</div>`)}
-  ${efld(L('Wchodzi w skład', 'Входит в', 'Part of'), 'parent_id', `<div class="bl-chips"><button class="bl-chip phrase" data-eset="parent_id" data-s="" aria-pressed="${!v.parent_id}" ${ro('parent_id') ? 'disabled' : ''}>${L('— nic (najwyższy poziom)', '— ничего (верхний уровень)', '— nothing (top level)')}</button>${parents.map(p => `<button class="bl-chip phrase" data-eset="parent_id" data-s="${p.id}" aria-pressed="${v.parent_id === p.id}" ${ro('parent_id') ? 'disabled' : ''}>${esc(plName(p))}</button>`).join('')}</div>`)}
+  ${efld(L('Wchodzi w skład', 'Входит в', 'Part of'), 'parent_id', placePick({id: 'pl-parent', attr: 'parent_id', val: v.parent_id || '', value: p => p.id, ok: p => parents.includes(p), ro: ro('parent_id'), none: L('— nic (najwyższy poziom)', '— ничего (верхний уровень)', '— nothing (top level)')}))}
   <div class="frow">${ein(L('Powierzchnia', 'Площадь', 'Area'), 'area', L('np. 24 m²', 'напр. 24 м²', 'e.g. 24 m²'))}${ein(L('Pojemność', 'Вместимость', 'Capacity'), 'capacity', L('ile zwierząt', 'сколько животных', 'how many animals'), 'inputmode="numeric"')}</div>
   ${etx(L('Notatka', 'Заметка', 'Note'), 'note')}
   ${e.isNew ? '' : `<button class="tgl2 ${v.active ? 'on' : ''}" data-eset="active" data-b="${v.active ? 0 : 1}" ${ro('active') ? 'disabled' : ''}><span class="box">${v.active ? ic('check', 14, 3) : ''}</span><span><b>${L('Aktywne', 'Активно', 'Active')}</b><small>${L('wyłącz, jeśli miejsce nie jest używane', 'выключи, если место не используется', 'turn off if the place is not used')}</small></span></button>`}${lockTip()}</div>`;
@@ -491,8 +498,8 @@ function mSheet() {
 function csvExport() {
   const per = (st.mv2 || {}).per || 0, d = new Date(), from = per === 0 ? new Date(d.getFullYear(), d.getMonth(), 1).getTime() : per === 1 ? new Date(d.getFullYear(), d.getMonth() - 2, 1).getTime() : per === 2 ? new Date(d.getFullYear(), 0, 1).getTime() : 0;
   const q = v => { const s = String(v ?? ''); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const rows = [[L('Data', 'Дата', 'Date'), L('Godzina', 'Время', 'Time'), L('Grupa', 'Группа', 'Group'), L('Wpis', 'Запись', 'Record'), L('Kto / co', 'Кто / что', 'Who / what'), L('Opis', 'Описание', 'Description'), L('Autor', 'Автор', 'Author')]];
-  for (const r of D.rec.filter(x => x.at >= from).sort((a, b) => a.at - b.at)) rows.push([ymd(r.at), fTime(r.at), GROUPS.find(g => g.id === kGroup(r.k)).n(), recTitle(r), recWho(r), r.note, nameOf(r.by)]);
+  const rows = [[L('Data', 'Дата', 'Date'), L('Godzina', 'Время', 'Time'), L('Grupa', 'Группа', 'Group'), L('Wpis', 'Запись', 'Record'), L('Kto / co', 'Кто / что', 'Who / what'), L('Opis', 'Описание', 'Description'), L('Autor', 'Автор', 'Author'), departmentLabel()]];
+  for (const r of D.rec.filter(x => x.at >= from).sort((a, b) => a.at - b.at)) rows.push([ymd(r.at), fTime(r.at), GROUPS.find(g => g.id === kGroup(r.k)).n(), recTitle(r), recWho(r), r.note, nameOf(r.by), r.department ? departmentName(r.department) : '']);
   const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dziennik-${ymd(Date.now())}.csv`; document.body.appendChild(a); a.click(); a.remove();
   st.msheet = ''; render();
@@ -556,8 +563,8 @@ document.addEventListener('click', async e => {
   e.stopImmediatePropagation();
   const a = st.add ? tgt()[0] : anById(st.ani);
   if (!a || a.status === 'out' || !canWrite()) return;
-  if (!confirm(L('Przenieść kartę zwierzęcia do archiwum?', 'Отправить карточку животного в архив?', 'Archive this animal card?'))) return;
   const button = e.target.closest('[data-archive-animal]');
+  if (!await askConfirm(L('Przenieść kartę do archiwum?', 'Отправить карточку в архив?', 'Archive this card?'), L('Zniknie z list i „Teraz”, wpisy i zdjęcia zostaną.', 'Исчезнет из списков и «Сейчас», записи и фото сохранятся.', 'It leaves the lists and “Now”, records and photos stay.'), L('Do archiwum', 'В архив', 'Archive'))) return;
   button.disabled = true;
   try {
     await putAnimal(a.id, {status: 'out'});
@@ -577,7 +584,10 @@ document.addEventListener('click', async e => {
   e.stopImmediatePropagation();
   const a = anById(button.dataset.restoreArchived);
   if (!canWrite() || !a || a.status !== 'out') return;
-  if (!confirm(L('Przywrócić kartę z archiwum?', 'Восстановить карточку из архива?', 'Restore this card from the archive?'))) return;
+  const left = recsOf(a).some(r => r.k === 'leave');
+  if (!await askConfirm(L('Przywrócić kartę z archiwum?', 'Восстановить карточку из архива?', 'Restore this card from the archive?'),
+    left ? L('Wpis „Wyjście ze stanu” zostanie w historii. Jeśli był pomyłką, usuń go osobno.', 'Запись «Выбытие» останется в истории. Если она была ошибкой, удали её отдельно.', 'The “Departure” record stays in the history. If it was a mistake, delete it separately.') : '',
+    L('Przywróć', 'Восстановить', 'Restore'))) return;
   button.disabled = true;
   try {
     await putAnimal(a.id, {status: 'active'});
@@ -596,12 +606,9 @@ document.addEventListener('click', async e => {
   e.stopImmediatePropagation();
   const a = anById(button.dataset.deleteArchived);
   if (!isAdmin() || !a || a.status !== 'out') return;
-  const question = L(
-    'Usunąć kartę z archiwum? Zdjęcia karty zostaną usunięte, a wpisy w dzienniku pozostaną.',
-    'Удалить карточку из архива? Фотографии карточки будут удалены, записи в журнале сохранятся.',
-    'Delete this archived card? Its photos will be deleted and journal records will remain.'
-  );
-  if (!confirm(question)) return;
+  if (!await askConfirm(L('Usunąć kartę?', 'Удалить карточку?', 'Delete the card?'),
+    L('Zdjęcia karty zostaną usunięte, wpisy w dzienniku pozostaną. Tego nie da się cofnąć.', 'Фото карточки удалятся, записи в журнале останутся. Это нельзя отменить.', 'The card photos are deleted, journal records stay. This cannot be undone.'),
+    L('Usuń', 'Удалить', 'Delete'), true)) return;
   button.disabled = true;
   try {
     const result = await sb.from('collection').delete().eq('id', a.id).eq('status', 'out').select('id');
