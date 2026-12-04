@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     p.evaluate("(() => { const s = [...D.sp.values()].find(x => /nikobar/i.test(x.name_pl)); const i = spInfo(s); i.life = 'do 20 lat'; i.fledge_days = 14; i.mature_years = 2; })()")
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); click(p, "[data-arrive]")
     print("from options:", p.locator('[data-fv=from]').all_inner_texts())
-    p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]"); click(p, '[data-fv=cnt][data-i="2"]'); click(p, "[data-fv=to]", 0)
+    p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]"); click(p, '[data-fv=cnt][data-i="2"]'); click(p, '.arrto [data-mvopen]'); click(p, '.pltree [data-mvto]', 0)
     click(p, '[data-fv=am0][data-s=n]'); p.fill('[data-in="fv.ag0"]', '5'); click(p, '[data-fv=am1][data-s=a]'); click(p, '[data-fv=ac1][data-s=old]'); click(p, '[data-fv=am2][data-s=d]'); p.fill('[data-in="fv.bd2"]', '2024-05-01')
     click(p, '[data-atmode=d]'); p.fill('[data-in=atd]', '2026-11-20'); n0 = p.evaluate("__mock.db.records.length"); click(p, "[data-save]", t=900)
     print("animals:", p.evaluate("__mock.db.collection.slice(-3).map(a => [a.born, a.age_class, a.age_n, a.age_at])"))
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     p.evaluate("st.ani = __mock.db.collection.slice(-2)[0].id; st.scr = 'card'; render()"); p.wait_for_timeout(150)
     print("card stage:", [t.replace(chr(10), ': ') for t in p.locator('.bl-facts div').all_inner_texts() if 'Wiek' in t])
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); click(p, "[data-arrive]")
-    p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]"); click(p, "[data-fv=to]", 0); click(p, '[data-atmode=none]')
+    p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]"); click(p, '.arrto [data-mvopen]'); click(p, '.pltree [data-mvto]', 0); click(p, '[data-atmode=none]')
     n0 = p.evaluate("__mock.db.records.length"); click(p, "[data-save]", t=800)
     print("no date → records:", p.evaluate(f"__mock.db.records.length - {n0}"), "| arrived:", p.evaluate("__mock.db.collection.slice(-1)[0].arrived"))
     # 8, 9) users: generate, sign-in details, password in the staff card, login field
