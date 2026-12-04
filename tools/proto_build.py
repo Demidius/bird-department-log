@@ -18,7 +18,11 @@ BOOT = """
   var P = window.__PROTO || {};
   try { Object.defineProperty(navigator, 'onLine', {get: function () { return !(window.__PROTO || {}).off; }}); } catch (x) {}
   var db = __mock.db, me = __mock.users[0].id;
-  db.profiles.push({id: me, login: 'demid', display_name: 'Demid', role: 'admin', active: true, created_at: new Date().toISOString()});
+  db.profiles.push({id: me, login: 'demid', display_name: 'Demid', role: 'admin', active: true, departments: ['ptaszarnia', 'cites'], created_at: new Date().toISOString()});
+  // prototype only: the account sees both departments, and CITES has a sample building so the department choice can be tried
+  var citesB = crypto.randomUUID();
+  db.enclosures.push({id: citesB, name: 'CITES (przykład)', kind: 'building', department: 'cites', active: true, names: []},
+    {id: crypto.randomUUID(), name: 'Terrarium 1 (przykład)', kind: 'aviary', parent_id: citesB, department: 'cites', active: true, names: []});
   if (!P.empty) {
     (""" + SEED_JS + """)(""" + json.dumps(json.loads((T / 'seed_v2.json').read_text()), ensure_ascii=False) + """);
     """ + SAMPLE_JS + """;
