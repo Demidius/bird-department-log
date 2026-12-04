@@ -1,5 +1,6 @@
 // select.js — v2: long lists where only one item can be chosen become a drop-down (loads after expect.js).
-// Works on the rendered screen: a row of chips with ≥ 10 single-choice options of one field (edit: data-eset; forms:
+// Works on the rendered screen: a row of chips with more single-choice options of one field than the site setting
+// «Most buttons» (default 8), or with an option longer than «Longest button» (default 25 characters), (edit: data-eset; forms:
 // data-fv + data-s, not multi-choice) is shown as one field «chosen value ▾». Tap → the list opens with a search box
 // (by words, without diacritics, every word must match); choosing an item closes it. Nothing changes in how values are
 // saved — the original chips are clicked.
@@ -7,12 +8,15 @@
 // folded at the start, arrows open the levels) with a search by name (results with their path). Each place: «N animals
 // (species, …)» on one line — more than 5 species or no room → «…». The current place is shown but cannot be chosen.
 
-const DD_MIN = 10;
+// limits come from the site settings (settings.js LOOK_N); a row needs at least 2 options to become a list
+const ddLim = () => { const v = typeof lookVal === 'function' ? lookVal() : {}; return {max: v.ddMax || 8, len: v.ddLen || 25}; };
 let DD = {open: '', q: ''};
 const ddNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l');
-const ddSig = box => { const b = [...box.children].filter(x => x.tagName === 'BUTTON'); if (b.length < DD_MIN || b.length !== box.children.length) return '';
+const ddSig = box => { const b = [...box.children].filter(x => x.tagName === 'BUTTON'), lim = ddLim(); if (b.length < 2 || b.length !== box.children.length) return '';
+  if (b.length <= lim.max && !b.some(x => x.textContent.trim().length > lim.len)) return '';
   if (b.every(x => x.dataset.eset && x.dataset.eset === b[0].dataset.eset)) return 'e:' + b[0].dataset.eset;
-  if (b.every(x => x.dataset.fv && x.dataset.fv === b[0].dataset.fv && x.dataset.s != null && x.dataset.pid == null && x.dataset.m == null)) return 'f:' + b[0].dataset.fv;
+  // form options: data-s or data-i; data-m="1" marks a multi-choice row (the list stays open, the field shows every chosen item)
+  if (b.every(x => x.dataset.fv && x.dataset.fv === b[0].dataset.fv && (x.dataset.s != null || x.dataset.i != null) && x.dataset.pid == null && (x.dataset.m || '') === (b[0].dataset.m || ''))) return (b[0].dataset.m ? 'm:' : 'f:') + b[0].dataset.fv;
   return ''; };
 const ddFilter = (list, q) => { const w = ddNorm(q).split(/\s+/).filter(Boolean); let n = 0;
   for (const b of list.querySelectorAll(':scope > button')) { const ok = !w.length || w.every(x => ddNorm(b.textContent).includes(x)); b.hidden = !ok; if (ok) n++; }
@@ -21,10 +25,11 @@ const ddSearch = () => `<label class="bl-search dd-q">${ic('search', 18)}<input 
 function ddApply() {
   const root = document.getElementById('app'); if (!root) return;
   root.querySelectorAll('.bl-chips:not(.dd-list)').forEach(box => {
-    const sig = ddSig(box); if (!sig || box.closest('.dd')) return;
-    const on = box.querySelector('[aria-pressed="true"]'), dis = [...box.children].every(b => b.disabled), open = DD.open === sig;
+    if (box.dataset.ddw) return; // already wrapped by an earlier pass over the same render
+    const sig = ddSig(box); if (!sig || box.closest('.dd')) return; box.dataset.ddw = 1;
+    const chosen = [...box.querySelectorAll('[aria-pressed="true"]')].map(b => b.textContent.trim()), on = chosen.length, dis = [...box.children].every(b => b.disabled), open = DD.open === sig;
     const wrap = document.createElement('div'); wrap.className = 'dd' + (open ? ' open' : ''); wrap.dataset.dd = sig;
-    wrap.innerHTML = `<button type="button" class="dd-btn" data-ddt="1" ${dis ? 'disabled' : ''} aria-expanded="${open}"><span class="${on ? '' : 'ph'}">${on ? esc(on.textContent.trim()) : L('Wybierz…', 'Выбрать…', 'Choose…')}</span>${ic('chev', 18, 2.4)}</button>`
+    wrap.innerHTML = `<button type="button" class="dd-btn" data-ddt="1" ${dis ? 'disabled' : ''} aria-expanded="${open}"><span class="${on ? '' : 'dd-ph'}">${on ? esc(chosen.join(', ')) : L('Wybierz…', 'Выбрать…', 'Choose…')}</span>${ic('chev', 18, 2.4)}</button>`
       + (open ? `<div class="dd-panel">${ddSearch()}<p class="dd-none" hidden>${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p></div>` : '');
     box.parentNode.insertBefore(wrap, box);
     if (open) { box.classList.add('dd-list'); wrap.querySelector('.dd-panel').appendChild(box); const i = wrap.querySelector('[data-ddq]'); i.value = DD.q; ddFilter(box, DD.q);
@@ -36,14 +41,15 @@ addEventListener('DOMContentLoaded', () => { const _r = render; render = functio
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-ddt]');
   if (t) { e.preventDefault(); e.stopImmediatePropagation(); const sig = t.closest('.dd').dataset.dd; DD = DD.open === sig ? {open: '', q: ''} : {open: sig, q: '', focus: !matchMedia('(pointer: coarse)').matches}; return render(); }
-  if (e.target.closest('.dd-list > button')) { DD = {open: '', q: ''}; return; } // chosen: the original handler saves it, the list closes
+  const item = e.target.closest('.dd-list > button');
+  if (item) { if (!String(DD.open).startsWith('m:')) DD = {open: '', q: ''}; else DD.focus = false; return; } // the original handler saves it; a single choice closes the list, a multi-choice one stays open
 }, true);
 document.addEventListener('input', e => {
   const i = e.target; if (!i.matches || !i.matches('[data-ddq]')) return;
   DD.q = i.value; DD.focus = true; const l = i.closest('.dd').querySelector('.dd-list'); if (l) ddFilter(l, i.value);
 });
 document.head.insertAdjacentHTML('beforeend', '<style>.bl-chips[hidden]{display:none}.dd{display:flex;flex-direction:column;gap:8px}.dd-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;padding:0 14px;border-radius:14px;border:1.5px solid var(--ctl-line);background:var(--card);color:var(--ink);font:600 15px/1.25 var(--font-text);text-align:left;cursor:pointer}'
-  + '.dd-btn span{flex:1;min-width:0}.dd-btn .ph{color:var(--muted);font-weight:500}.dd-btn svg{flex:none;color:var(--muted);transform:rotate(90deg);transition:transform .15s}.dd.open .dd-btn svg{transform:rotate(-90deg)}.dd-btn[disabled]{opacity:.55;cursor:default}'
+  + '.dd-btn span{flex:1;min-width:0}.dd-btn .dd-ph{color:var(--muted);font-weight:500}.dd-btn svg{flex:none;color:var(--muted);transform:rotate(90deg);transition:transform .15s}.dd.open .dd-btn svg{transform:rotate(-90deg)}.dd-btn[disabled]{opacity:.55;cursor:default}'
   + '.dd-panel{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--soft)}.dd-q{margin:0}.dd-panel .dd-list{display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;max-height:300px;overflow:auto;overscroll-behavior:contain}'
   + '.dd-list>.bl-chip{justify-content:flex-start;width:100%;border-radius:12px;text-align:left}.dd-list>.bl-chip[hidden]{display:none}.dd-none{margin:4px 6px;color:var(--muted);font:500 13.5px/1.3 var(--font-text)}</style>');
 
@@ -53,8 +59,11 @@ const pkInfo = p => { const n = anOfPlace(p), sps = [...new Set(n.map(a => anTit
 const pkDesc = p => plDesc(p.id).length;
 const pkRoots = () => plKids(null).sort((a, b) => pkDesc(b) - pkDesc(a) || (a.kind === 'building' ? -1 : 0) - (b.kind === 'building' ? -1 : 0) || plName(a).localeCompare(plName(b), undefined, {numeric: true}));
 const pkPath = p => { const out = []; let x = plById(p.parent_id), i = 0; while (x && i++ < 50) { out.unshift(plName(x)); x = plById(x.parent_id); } return out.join(' › '); };
+// the arrival form shows only the places of the department chosen for the new card
+const pkDept = () => { const f = F(); return f && f.kind === 'arrive' && !f.edit ? (visibleDepartments().length > 1 ? f.department : visibleDepartments()[0]) : ''; };
 function pkRow(p, d, from, mv, path) {
   if (tgt().some(a => a.department && a.department !== p.department)) return '';
+  const dep = pkDept(); if (dep && p.department !== dep) return '';
   const kids = plKids(p.id), open = (mv.pko || []).includes(p.id), cur = from.some(n => key(n) === key(p.name)), sel = mv.to && key(mv.to) === key(p.name);
   const tg = kids.length && d >= 0 ? `<button type="button" class="tgl" data-pkfold="${p.id}" aria-expanded="${open}">${ic('chev', 18)}</button>` : d >= 0 ? '<span class="tgl"></span>' : '';
   const row = `<div class="trow pkrow ${cur ? 'cur' : ''} ${sel ? 'sel' : ''}" style="--d:${Math.max(d, 0)}">${tg}<button type="button" class="bl-who" ${cur ? 'disabled' : `data-mvto="${esc(p.name)}"`}><span class="bl-av">${ic(p.kind === 'building' ? 'building' : 'home', 18)}</span><span><b>${esc(plName(p))}${cur ? ` <em class="pkcur">${L('aktualne miejsce', 'текущее место', 'current place')}</em>` : ''}</b>${path ? `<small class="pkpath">${esc(path)}</small>` : ''}<small class="pkinfo">${esc(pkInfo(p))}</small></span></button></div>`;
@@ -69,6 +78,41 @@ function pkTree(mv, from) {
   return `<div class="pltree"><label class="bl-search dd-q">${ic('search', 18)}<input type="search" data-pkq="1" value="${esc(mv.pkq || '')}" placeholder="${L('Szukaj miejsca…', 'Поиск места…', 'Search a place…')}" autocomplete="off"></label>
   <div class="tree pkt">${body || `<p class="dd-none">${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>`}</div></div>`;
 }
+/* Any single place field (animal «Place», place «Part of»): the same folded tree behind a closed drop-down.
+   o = {id, attr (data-eset key), val (current value), value: p => stored value, ok: p => allowed, ro, none (label of an empty choice)} */
+function placePick(o) {
+  const s = st.pp && st.pp.id === o.id ? st.pp : null, cur = o.val ? D.pl.find(p => o.value(p) === o.val) : null;
+  const shown = cur ? esc(plName(cur)) + (pkPath(cur) ? `<small>${esc(pkPath(cur))}</small>` : '') : o.none && !o.val ? esc(o.none) : L('Wybierz…', 'Выбрать…', 'Choose…');
+  const btn = `<div class="dd arrto ${s ? 'open' : ''}"><button type="button" class="dd-btn" data-ppopen="${esc(o.id)}" aria-expanded="${!!s}" ${o.ro ? 'disabled' : ''}><span class="${cur || (o.none && !o.val) ? '' : 'dd-ph'}">${shown}</span>${ic('chev', 18, 2.4)}</button></div>`;
+  if (!s || o.ro) return btn;
+  if (!s.fold) { s.fold = []; let x = cur && plById(cur.parent_id), i = 0; while (x && i++ < 50) { s.fold.push(x.id); x = plById(x.parent_id); } }
+  const pick = (val, label, sub, icon, d, tg, selected) => `<div class="trow pkrow ${selected ? 'sel' : ''}" style="--d:${Math.max(d, 0)}">${tg}<button type="button" class="bl-who" data-ppick="1" data-eset="${o.attr}" data-s="${esc(val)}"><span class="bl-av">${ic(icon, 18)}</span><span><b>${esc(label)}</b>${sub}</span></button></div>`;
+  const row = (p, d, path) => {
+    if (!o.ok(p)) return '';
+    const kids = plKids(p.id).filter(o.ok), open = s.fold.includes(p.id);
+    const tg = d < 0 ? '' : kids.length ? `<button type="button" class="tgl" data-ppfold="${p.id}" aria-expanded="${open}">${ic('chev', 18)}</button>` : '<span class="tgl"></span>';
+    const sub = (path ? `<small class="pkpath">${esc(path)}</small>` : '') + `<small class="pkinfo">${esc(pkInfo(p))}</small>`;
+    return pick(o.value(p), plName(p), sub, p.kind === 'building' ? 'building' : 'home', d, tg, cur && cur.id === p.id) + (d >= 0 && open ? kids.map(k => row(k, d + 1)).join('') : '');
+  };
+  const q = ddNorm(s.q || '').split(/\s+/).filter(Boolean);
+  const body = q.length ? D.pl.filter(p => o.ok(p) && q.every(w => ddNorm(plName(p) + ' ' + p.name + ' ' + (p.names || []).map(n => n.v).join(' ')).includes(w)))
+      .sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true})).map(p => row(p, -1, pkPath(p))).join('')
+    : (o.none ? pick('', o.none, '', 'x', 0, '<span class="tgl"></span>', !o.val) : '') + pkRoots().map(p => row(p, 0)).join('');
+  return btn + `<div class="pltree"><label class="bl-search dd-q">${ic('search', 18)}<input type="search" data-ppq="1" value="${esc(s.q || '')}" placeholder="${L('Szukaj miejsca…', 'Поиск места…', 'Search a place…')}" autocomplete="off"></label>
+  <div class="tree pkt">${body || `<p class="dd-none">${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>`}</div></div>`;
+}
+document.addEventListener('click', e => {
+  const open = e.target.closest('[data-ppopen]'), fold = e.target.closest('[data-ppfold]'), pick = e.target.closest('[data-ppick]');
+  if (pick) { st.pp = null; return; } // the main handler stores the value (data-eset) and renders
+  if (!open && !fold) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (open) st.pp = st.pp && st.pp.id === open.dataset.ppopen ? null : {id: open.dataset.ppopen, q: ''};
+  else if (st.pp) { const id = fold.dataset.ppfold, o = st.pp.fold || []; st.pp.fold = o.includes(id) ? o.filter(x => x !== id) : o.concat(id); }
+  render();
+}, true);
+let ppT = 0;
+document.addEventListener('input', e => { if (!e.target.matches || !e.target.matches('[data-ppq]') || !st.pp) return; st.pp.q = e.target.value;
+  clearTimeout(ppT); ppT = setTimeout(() => { const pos = e.target.selectionStart; render(); const i = document.querySelector('[data-ppq]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }, 120); });
 const _moveFormPk = moveForm;
 moveForm = function () {
   const h = _moveFormPk(), f = F(); if (!f || !f.mv || !f.mv.open) return h;
