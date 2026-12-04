@@ -5,6 +5,7 @@
 // Default species name colour: orange (owner's request); enclosures blue, drugs violet.
 // Names are coloured after every render: text of the screen is searched for the names of species (all languages and Latin),
 // enclosures and drugs (also drugs named only in records); not inside fields, pressed buttons, PDF / QR documents.
+// Choice lists: when a row of single-choice buttons turns into a drop-down (LOOK_N: count and label length), see select.js.
 // Per user (this device): the animal card list «In the same enclosure» folds; folded by default; one state for all cards
 // (opened once → open everywhere, closed → closed everywhere); kept under v2mates-<user id>.
 
@@ -14,11 +15,16 @@ const LOOK_F = () => [['sp', L('Nazwy gatunków', 'Названия видов',
   ['pl', L('Nazwy wolier', 'Названия вольеров', 'Enclosure names'), L('wszędzie', 'везде', 'everywhere'), 'blue'], ['dr', L('Nazwy leków', 'Названия лекарств', 'Drug names'), L('wszędzie', 'везде', 'everywhere'), 'violet'],
   ['recIcon', L('Kalendarz: ikona wpisów', 'Календарь: значок записей', 'Calendar: records icon'), '', 'teal'], ['recNum', L('Kalendarz: liczba wpisów', 'Календарь: число записей', 'Calendar: records number'), '', 'teal'],
   ['expIcon', L('Spodziewane zdarzenia (zegar i liczba)', 'Ожидаемые события (часы и число)', 'Expected events (clock and count)'), '', 'brown']];
-const LOOK_DEF = () => Object.fromEntries(LOOK_F().map(f => [f[0], f[3]]));
+// Choice lists (select.js): a row of single-choice buttons becomes a drop-down list when it has more than ddMax items
+// or any item is longer than ddLen characters. [default, min, max]
+const LOOK_N = {ddMax: [8, 3, 20], ddLen: [25, 10, 60]};
+const LOOK_DEF = () => Object.assign(Object.fromEntries(LOOK_F().map(f => [f[0], f[3]])), Object.fromEntries(Object.entries(LOOK_N).map(([k, n]) => [k, n[0]])));
 const lookOk = v => typeof v === 'string' && (LOOK_C.some(c => c[0] === v) || /^#[0-9a-f]{6}$/i.test(v));
 const lookCss = v => { const c = LOOK_C.find(x => x[0] === v); return c ? c[2] : v; };
 let LOOK = (() => { try { return JSON.parse(store.get('v2look') || 'null'); } catch (x) { return null; } })();
-const lookVal = () => { const d = LOOK_DEF(), v = LOOK && typeof LOOK === 'object' ? LOOK : {}; for (const k in d) if (lookOk(v[k])) d[k] = v[k]; return d; };
+const lookVal = () => { const d = LOOK_DEF(), v = LOOK && typeof LOOK === 'object' ? LOOK : {};
+  for (const k in d) if (LOOK_N[k] ? Number.isInteger(v[k]) && v[k] >= LOOK_N[k][1] && v[k] <= LOOK_N[k][2] : lookOk(v[k])) d[k] = v[k];
+  return d; };
 function lookApply() {
   const v = lookVal(); let el = document.getElementById('lookcss');
   if (!el) { el = document.createElement('style'); el.id = 'lookcss'; document.head.appendChild(el); }
@@ -45,7 +51,7 @@ const _moreScreenLook = moreScreen;
 moreScreen = function () {
   const h = _moreScreenLook(); if (!isAdmin()) return h;
   const i = h.indexOf('<button class="mrow " data-old="1"'); if (i < 0) return h;
-  const row = `<button class="mrow" data-msheet="look"><span class="mic2">${ic('pen', 20)}</span><span class="mt"><b>${L('Ustawienia strony', 'Настройки сайта', 'Site settings')}</b><small>${L('kolory — dla wszystkich', 'цвета — для всех', 'colours — for everyone')}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>`;
+  const row = `<button class="mrow" data-msheet="look"><span class="mic2">${ic('pen', 20)}</span><span class="mt"><b>${L('Ustawienia strony', 'Настройки сайта', 'Site settings')}</b><small>${L('kolory i listy wyboru — dla wszystkich', 'цвета и списки выбора — для всех', 'colours and choice lists — for everyone')}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>`;
   return h.slice(0, i) + row + h.slice(i);
 };
 const _mSheetLook = mSheet;
@@ -60,6 +66,9 @@ mSheet = function () {
   <p class="tip">${L('Zmiany zobaczą wszyscy użytkownicy.', 'Изменения увидят все пользователи.', 'All users will see the changes.')}</p>${prev}
   <div class="msec">${L('Kolory', 'Цвета', 'Colours')}</div>
   ${LOOK_F().map(([k, l, sub]) => `<div class="lkrow"><div class="lkh"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</div>${sw(k)}</div>`).join('')}
+  <div class="msec">${L('Listy wyboru', 'Списки выбора', 'Choice lists')}</div>
+  <p class="tip">${L(`Przyciski wyboru zamieniają się w rozwijaną listę z wyszukiwaniem, gdy jest ich więcej niż ${v.ddMax} albo któryś jest dłuższy niż ${v.ddLen} znaków.`, `Кнопки выбора превращаются в выпадающий список с поиском, если их больше ${v.ddMax} или какая-то длиннее ${v.ddLen} символов.`, `Choice buttons turn into a drop-down list with search when there are more than ${v.ddMax} of them or one is longer than ${v.ddLen} characters.`)}</p>
+  ${[['ddMax', L('Najwięcej przycisków', 'Максимум кнопок', 'Most buttons'), L('więcej — rozwijana lista', 'больше — выпадающий список', 'more — drop-down list')], ['ddLen', L('Najdłuższy przycisk, znaków', 'Самая длинная кнопка, символов', 'Longest button, characters'), L('dłuższy — rozwijana lista', 'длиннее — выпадающий список', 'longer — drop-down list')]].map(([k, l, sub]) => `<div class="lkrow lknum"><div class="lkh"><b>${l}</b><small>${sub}</small></div><div class="lkstep"><button class="bl-btn icon" data-lkn="${k}" data-step="-1" ${v[k] <= LOOK_N[k][1] ? 'disabled' : ''} aria-label="−">−</button><b>${v[k]}</b><button class="bl-btn icon" data-lkn="${k}" data-step="1" ${v[k] >= LOOK_N[k][2] ? 'disabled' : ''} aria-label="+">+</button></div></div>`).join('')}
   ${d.err ? `<p class="err">${esc(d.err)}</p>` : ''}
   <div class="bl-row" style="gap:8px;margin-top:6px"><button class="bl-btn" style="flex:1" data-lookreset="1">${L('Domyślne', 'По умолчанию', 'Defaults')}</button><button class="bl-btn solid" style="flex:2;background:var(--fab);color:var(--on-fab)" data-looksave="1" ${d.busy ? 'disabled' : ''}>${d.busy ? L('Zapisuję…', 'Сохраняю…', 'Saving…') : L('Zapisz dla wszystkich', 'Сохранить для всех', 'Save for everyone')}</button></div></div></div>`;
 };
@@ -69,6 +78,7 @@ document.addEventListener('click', async e => {
   if (st.msheet !== 'look' || !st.look) return;
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); }, d = st.look;
   const b = t.closest('[data-lk]'); if (b) { stop(); d.v[b.dataset.lk] = b.dataset.lv; return render(); }
+  const n = t.closest('[data-lkn]'); if (n) { stop(); const k = n.dataset.lkn, [, lo, hi] = LOOK_N[k]; d.v[k] = Math.min(hi, Math.max(lo, d.v[k] + +n.dataset.step)); return render(); }
   if (t.closest('[data-lookreset]')) { stop(); d.v = LOOK_DEF(); return render(); }
   if (t.closest('[data-looksave]')) { stop(); if (d.busy) return; d.busy = 1; d.err = ''; render();
     try { await lookSave(Object.assign({}, d.v)); st.msheet = ''; st.look = null; toast(L('Zapisano dla wszystkich', 'Сохранено для всех', 'Saved for everyone')); }
@@ -79,7 +89,7 @@ document.addEventListener('change', e => { const i = e.target.closest && e.targe
 document.head.insertAdjacentHTML('beforeend', '<style>.lksh .shbody{display:flex;flex-direction:column;gap:10px}.lkprev{display:flex;gap:10px;align-items:stretch}.lkrec{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:16px;border:1.5px dashed var(--breed);background:var(--card)}.lkrec b{font:700 15px/1.2 var(--font-text);color:var(--ink)}.lkrec span{font:500 13.5px/1.3 var(--font-text);color:var(--ink-2)}.lkrec em{font-style:normal;font-weight:600}.nmc{font-style:inherit}'
   + '.lkcell{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:14px;background:var(--card);border:1px solid var(--line)}.lkcell b{font:700 18px/1 var(--font-text);color:var(--ink)}.lkcell .cal-counts{font-size:13px;gap:6px}.lkcell .cal-count{gap:2px}.lkcell svg{width:12px;height:12px;display:block}'
   + '.lkrow{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}.lkh b{display:block;font:700 14px/1.25 var(--font-text);color:var(--ink)}.lkh small{font:500 12px/1.3 var(--font-text);color:var(--muted)}'
-  + '.lksw{display:flex;flex-wrap:wrap;gap:6px}.lkc{position:relative;width:30px;height:30px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}.lkc[aria-pressed=true],.lkc.own.on{box-shadow:0 0 0 2.5px var(--ink)}'
+  + '.lknum{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.lkstep{display:flex;align-items:center;gap:10px;flex:none}.lkstep b{min-width:2ch;text-align:center;font:700 17px/1 var(--font-text)}.lkstep .bl-btn{font-size:20px}.lksw{display:flex;flex-wrap:wrap;gap:6px}.lkc{position:relative;width:30px;height:30px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}.lkc[aria-pressed=true],.lkc.own.on{box-shadow:0 0 0 2.5px var(--ink)}'
   + '.lkc.own{display:flex;align-items:center;justify-content:center;background:var(--soft);color:var(--ink);font:700 18px/1 var(--font-text)}.lkc.own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}</style>');
 
 /* colouring of names after every render */
