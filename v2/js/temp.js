@@ -8,9 +8,9 @@ const tempRecs = p => D.rec.filter(r => r.k === 'temp' && key(r.f.place) === key
 stepWhat = function () {
   const f = F(), groups = f.target === 'place' ? ['health', 'obs', 'keep'] : ['health', 'obs', 'breed', 'keep'], m = tgtMammal(), b = tgtBird();
   const ok = k => !(f.target === 'place' && ['leave', 'mate', 'score'].includes(k)) && !(m && ['lay', 'incub', 'hatch', 'fledge'].includes(k)) && !(b && k === 'birth') && !(k === 'fledge' && !b) && !(f.target === 'place' && k === 'tdose');
-  const label = k => k === 'temp' ? L('Podaj temperaturę', 'Указать температуру', 'Record temperature') : kName(k);
+  const label = k => k === 'temp' ? L('Podaj temperaturę', 'Указать температуру', 'Record temperature') : k === 'incub' && tgt().length && !b ? L('Inkubacja jaj', 'Инкубация яиц', 'Egg incubation') : kName(k);
   return targetChip() + groups.map(g => { const G = GROUPS.find(x => x.id === g), list = WHAT[g].filter(ok).concat(g === 'keep' && f.target === 'place' ? ['temp'] : []);
-    return `<div class="g-${g}"><div class="bl-grouphead">${ic(G.ic, 18)}${G.n()}</div><div class="tgrid">${list.map(k => `<button class="tbtn" data-kind="${k}"><span class="bl-badge sm">${ic(kIcon(k), 18)}</span><span>${label(k)}</span></button>`).join('')}${g === 'keep' && f.target === 'animal' && tgt().length === 1 && tgt()[0].status !== 'out' ? `<button class="tbtn" data-archive-animal="1"><span class="bl-badge sm">${ic('book', 18)}</span><span>${L('Przenieś do archiwum', 'Отправить в архив', 'Archive animal')}</span></button>` : ''}</div></div>`; }).join('');
+    return `<div class="g-${g}"><div class="bl-grouphead">${ic(G.ic, 18)}${G.n()}</div><div class="tgrid">${list.map(k => `<button class="tbtn" data-kind="${k}"><span class="bl-badge sm">${ic(kIcon(k), 18)}</span><span>${label(k)}</span></button>`).join('')}${g === 'keep' && f.target === 'animal' && tgt().length === 1 && tgt()[0].status !== 'out' ? `<button class="tbtn" data-archive-animal="1"><span class="bl-badge sm">${ic('box', 18)}</span><span>${L('Przenieś do archiwum', 'Отправить в архив', 'Archive animal')}</span></button>` : ''}</div></div>`; }).join('');
 };
 
 /* ---------- the form ---------- */
