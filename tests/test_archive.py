@@ -8,10 +8,12 @@ with sync_playwright() as pw:
         animal = p.evaluate("D.an[0].id")
         p.evaluate("go({scr:'card', ani:D.an[0].id})")
         assert p.locator('[data-archive-animal]').count() == 0
-        p.on('dialog', lambda dialog: dialog.accept())
+        p.on('dialog', lambda dialog: (_ for _ in ()).throw(AssertionError('native dialog: ' + dialog.message)))
+        yes = lambda: (p.locator('.cfbox [data-cf=yes]').click())
         p.locator('[data-add=an]').click()
         assert p.locator('.tbtn[data-archive-animal]').count() == 1
         p.locator('.tbtn[data-archive-animal]').click()
+        yes()
         p.wait_for_function("st.scr === 'archive'")
         assert p.evaluate("D.an[0].status === 'out' && !anActive().some(a => a.id === D.an[0].id)")
         assert p.locator(f'[data-ani="{animal}"]').count() >= 1
@@ -19,21 +21,28 @@ with sync_playwright() as pw:
         p.wait_for_function("st.scr === 'card'")
         assert p.locator('[data-archive-animal]').count() == 0
         assert p.locator('[data-delete-archived]').count() == 1
+        assert p.locator('[data-add=an]').count() == 0 and p.locator('.archbar .warnbox').count() == 1
+        assert p.evaluate("getComputedStyle(document.querySelector('[data-delete-archived]')).color") != p.evaluate("getComputedStyle(document.querySelector('[data-restore-archived]')).color")
+        p.locator('[data-delete-archived]').click(); p.locator('.cfbox [data-cf=no]').click()
+        assert p.evaluate("D.an[0].status === 'out' && !st.cf && !st.ask")
         p.evaluate("myProfile.role = 'staff'; render()")
         assert p.locator('[data-delete-archived]').count() == 0
         assert p.locator('[data-restore-archived]').count() == 1
         records_before = p.evaluate('D.rec.length')
         p.locator('[data-restore-archived]').click()
+        yes()
         p.wait_for_function("D.an[0].status === 'active'")
         assert p.evaluate("anActive().some(a => a.id === D.an[0].id) && D.rec.length === " + str(records_before))
         assert p.locator('[data-restore-archived]').count() == 0
         p.locator('[data-add=an]').click()
         p.locator('.tbtn[data-archive-animal]').click()
+        yes()
         p.wait_for_function("st.scr === 'archive'")
         p.locator(f'[data-ani="{animal}"]').first.click()
         p.evaluate("myProfile.role = 'admin'; render()")
         records_before = p.evaluate('D.rec.length')
         p.locator('[data-delete-archived]').click()
+        yes()
         p.wait_for_function("st.scr === 'archive'")
         assert p.locator(f'[data-ani="{animal}"]').count() == 0
         assert p.evaluate('D.rec.length') == records_before
