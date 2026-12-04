@@ -42,10 +42,10 @@ function pcHero() {
   const ph = document.createElement('div'); ph.className = 'sphero';
   if (av) for (const at of av.attributes) if (at.name !== 'class') ph.setAttribute(at.name, at.value);
   const img = av && av.querySelector('img');
-  if (img) ph.appendChild(img); else ph.innerHTML = ic(st.scr === 'pcard' ? 'home' : 'bird', 40) + `<span class="phn">${L('brak zdjęcia', 'нет фото', 'no photo')}</span>`;
+  if (img) ph.appendChild(img); else ph.innerHTML = ic(st.scr === 'pcard' ? 'home' : st.scr === 'scard' ? groupIcon(spBy(st.sp)) : groupIcon(spBy(anById(st.ani)?.species_id)), 40) + `<span class="phn">${L('brak zdjęcia', 'нет фото', 'no photo')}</span>`;
   // «Add record» under the photo (right column) instead of a separate row under the facts
   const rt = document.createElement('div'); rt.className = 'pcright'; rt.appendChild(ph);
-  const add = sc.querySelector(':scope > .addrec'); if (add) rt.appendChild(add);
+  const add = sc.querySelector(':scope > .addrec, :scope > .archbar'); if (add) rt.appendChild(add);
   top.append(left, rt); hero.replaceWith(top);
 }
 function pcCalItems(k, EV) { return (EV.get(k) || []).sort((a, b) => (a.exp ? 1 : 0) - (b.exp ? 1 : 0) || a.r.at - b.r.at); }
@@ -87,7 +87,7 @@ addEventListener('DOMContentLoaded', () => {
       detH = s0 === 'cal' ? pcDay() : `<div class="pc-ehead"></div><div class="pc-empty">${ic('list', 34)}<p>${L('Wybierz wpis, zwierzę lub kartę z listy', 'Выбери запись, животное или карточку в списке', 'Pick a record, animal or card from the list')}</p></div>`;
     }
     const cur = st.pcList || s0;
-    const rail = `<nav class="bl-rail pc-rail"><span class="logo">${ic('bird', 22)}</span>${canWrite() ? `<button class="add" data-fab="1" aria-label="${L('Dodaj wpis', 'Добавить запись', 'Add record')}">${ic('plus', 24, 2.6)}</button>` : ''}${PC_NAV.map(([k, i, l]) => `<button class="ni" data-scr="${k}" ${(cur === 'status' ? 'now' : cur) === k ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${l()}</span></button>`).join('')}</nav>`;
+    const rail = `<nav class="bl-rail pc-rail"><span class="logo">${ic('bird', 22)}</span>${canWrite() ? `<button class="add" data-fab="1" aria-label="${L('Dodaj wpis', 'Добавить запись', 'Add record')}">${ic('plus', 24, 2.6)}</button>` : ''}${PC_NAV.map(([k, i, l]) => `<button class="ni" data-scr="${k}" ${(({status: 'now', archive: 'animals'})[cur] || cur) === k ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${l()}</span></button>`).join('')}</nav>`;
     const wide = cur === 'cal';
     return `${rail}<section class="pc-list ${wide ? 'pc-wide' : ''}">${listH}</section><section class="pc-det ${wide ? 'pc-side' : ''}">${detH}</section>`;
   };
@@ -145,7 +145,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) 
   + '.pc-det .bl-row:has(> [data-editrec]){justify-content:flex-start}.pc-det .bl-row:has(> [data-editrec]) .bl-btn{flex:none!important;padding:0 18px;min-height:42px}'
   + '.pc-list .scroll > .bl-btn.wide{width:auto;margin-left:auto;padding:0 22px;min-height:46px;border-radius:12px}'
   + '.bl-sheet .bl-row:has(> [data-looksave]){justify-content:flex-end}.bl-sheet .bl-row:has(> [data-looksave]) .bl-btn{flex:none!important;padding:0 22px;min-height:46px;border-radius:12px}'
-  + '.pchero .pcright{display:flex;flex-direction:column;gap:12px;min-width:0}.pchero .pcright .addrec{width:100%;margin:0}'
+  + '.pchero .pcright{display:flex;flex-direction:column;gap:12px;min-width:0}.pchero .pcright .addrec{width:100%;margin:0}.pchero .pcright .archbar{margin:0}.pc-det .archacts .bl-btn{min-height:46px;border-radius:12px}'
   // card top: the facts sit at the bottom of the left column, level with «Add record»; every tile the same height
   // (value up to 2 lines, then «…»), the name up to 2 lines — a long name or place does not move anything
   + '.pchero{align-items:stretch}.pchero .sptxt{display:flex;flex-direction:column;min-width:0}.pchero .pcah{min-width:0}.pchero .pcah .splink{max-width:100%}'
