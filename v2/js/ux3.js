@@ -215,6 +215,7 @@ saveArrive = async function () { // replaces the whole chain; keeps the group «
 async function arrSave() {
   const f = F(), v = f.fv, sp = spBy(v.sp), mode = f.atMode || 'dt', at = arrAt(f);
   if (!sp) { f.err = L('Wybierz gatunek', 'Выбери вид', 'Pick the species'); return render(); }
+  if (visibleDepartments().length > 1 && !visibleDepartments().includes(f.department)) { f.err = L('Wybierz dział', 'Выбери отдел', 'Choose the department'); return render(); }
   if (!v.to) { f.err = L('Wybierz, dokąd', 'Выбери, куда', 'Choose where to'); return render(); }
   if (at > Date.now() + DAY) { f.err = L('Data z przyszłości', 'Дата из будущего', 'Date in the future'); return render(); }
   f.busy = 1; f.err = ''; render();
