@@ -1,4 +1,5 @@
-# qrcard.js: QR code of the animal card — button, window, PNG, share fallback, link ?a=<id> opens the card after sign-in.
+# qrcard.js: QR code of the animal card — button, window, PNG, share fallback, link ?a=<id> opens the card after sign-in;
+# print options (whole page / size in cm, copies) and «More» → «QR codes to print» (list of cards, + picker, copies per card).
 import pathlib, sys, re as _re
 HERE = pathlib.Path(__file__).resolve().parent
 exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
@@ -20,11 +21,35 @@ with sync_playwright() as pw:
     print("download:", dl.value.suggested_filename)
     p.go_back(); p.wait_for_timeout(300); print("back closes sheet:", p.locator('.qrsh').count(), "| still card:", p.evaluate("st.scr"))
     click(p, '[data-qr]', t=200); click(p, '.qrsh [data-qrclose]', t=200); print("x closes:", p.locator('.qrsh').count())
+    # print options: size in cm and copies
+    p.evaluate("window.print = () => { window.__printed = (window.__printed || 0) + 1; }; 0")
+    click(p, '[data-qr]', t=200); click(p, '[data-qrdo=pr]', t=200)
+    print("print options:", p.locator('.qrsh [data-qrmode]').count(), p.locator('.qrsh .qrstep').count())
+    click(p, '.qrsh [data-qrmode=cm]', t=200); p.fill('#qrcm', '4'); p.wait_for_timeout(100)
+    click(p, '.qrsh [data-qrn=one][data-d="1"]', t=150); click(p, '.qrsh [data-qrn=one][data-d="1"]', t=150); click(p, '.qrsh [data-qrn=one][data-d="1"]', t=150)
+    shot(p, 'qr_print_opts')
+    click(p, '.qrsh [data-qrgo=one]', t=300)
+    print("cm print:", p.evaluate("[window.__printed, document.querySelectorAll('#qrprint .qrcut').length, document.querySelector('#qrprint').className, document.querySelector('#qrprint img').style.width]"))
+    click(p, '.qrsh [data-qrpo="0"]', t=150); click(p, '.qrsh [data-qradd]', t=200); print("added to list:", p.evaluate("QRL.map(x => x.id)").__len__(), "|", p.locator('#toast').inner_text())
+    click(p, '.qrsh [data-qrclose]', t=150)
+    # More → QR codes to print
+    p.evaluate("go({scr: 'more'})"); p.wait_for_timeout(200); print("more row:", p.locator('[data-scr=qrlist]').count())
+    click(p, '[data-scr=qrlist]', t=300); print("list screen:", p.evaluate("st.scr"), p.locator('.qrrow').count(), "| nav more lit:", p.locator('.bl-nav [data-scr=more][aria-current=page]').count())
+    click(p, '[data-qrpick="1"]', t=300); p.fill('#qrq', ''); p.locator('.qrpk [data-qrtog]').nth(5).click(); p.wait_for_timeout(150); p.locator('.qrpk [data-qrtog]').nth(6).click(); p.wait_for_timeout(150)
+    shot(p, 'qr_picker'); click(p, '.qrpk button.save', t=200)
+    click(p, '.qrrow [data-qrn="1"][data-d="1"]', t=150)
+    shot(p, 'qr_list')
+    print("rows / total:", p.locator('.qrrow').count(), p.evaluate("QRL.reduce((s, x) => s + x.n, 0)"))
+    click(p, '[data-qrmode=page]', t=150); click(p, '[data-qrgo=list]', t=300)
+    print("page print:", p.evaluate("[document.querySelectorAll('#qrprint .qrpg').length, document.querySelector('#qrprint').className]"))
+    p.go_back(); p.wait_for_timeout(300); print("back from list:", p.evaluate("st.scr"))
+    p.evaluate("QRL = []; qrSave(); QRS.mode = 'page'; QRS.n = 1; qrSave(); go({scr: 'card', ani: '%s'})" % a0); p.wait_for_timeout(200)
     # dark theme and computer
     p.evaluate("store.set('v2theme', 'dark'); applyTheme(); st.qr = st.ani; render()"); p.wait_for_timeout(200); shot(p, 'qr_dark')
     q = page(b, 1360, 800)
     q.evaluate("go({scr: 'card', ani: D.an[3].id})"); q.wait_for_timeout(300); click(q, '.pc-det [data-qr]', t=300); shot(q, 'qr_pc')
     print("pc sheet:", q.locator('.qrsh .qrsvg').count())
+    q.evaluate("go({scr: 'qrlist'})"); q.wait_for_timeout(300); shot(q, 'qr_list_pc'); print("pc list screen:", q.locator('.pc-list .qrbox').count(), "| rail more lit:", q.locator('.pc-rail [data-scr=more][aria-current=page]').count())
     # deep link: fresh page with ?a=<id>, sign in → the card opens
     r = b.new_page(viewport={"width": 390, "height": 844}, locale="pl-PL")
     r.on("pageerror", lambda e: errors.append(str(e)))
