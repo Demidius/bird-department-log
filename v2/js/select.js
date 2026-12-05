@@ -1,7 +1,8 @@
 // select.js — v2: long lists where only one item can be chosen become a drop-down (loads after expect.js).
 // Works on the rendered screen: a row of chips with more single-choice options of one field than the site setting
-// «Most buttons» (default 8), or with an option longer than «Longest button» (default 25 characters), (edit: data-eset; forms:
-// data-fv + data-s, not multi-choice) is shown as one field «chosen value ▾». Tap → the list opens with a search box
+// «Most buttons» (default 10), or with an option longer than «Longest button» (default 25 characters), (edit: data-eset; forms:
+// data-fv + data-s; the animal switcher of the card edit; parents, «who carried», staff — those several-choice lists stay open)
+// is shown as one field «chosen value ▾». Tap → the list opens with a search box
 // (by words, without diacritics, every word must match); choosing an item closes it. Nothing changes in how values are
 // saved — the original chips are clicked.
 // Move form «Where to»: the places as the tree of the «Enclosures» tab (buildings with the most places first, everything
@@ -9,7 +10,7 @@
 // (species, …)» on one line — more than 5 species or no room → «…». The current place is shown but cannot be chosen.
 
 // limits come from the site settings (settings.js LOOK_N); a row needs at least 2 options to become a list
-const ddLim = () => { const v = typeof lookVal === 'function' ? lookVal() : {}; return {max: v.ddMax || 8, len: v.ddLen || 25}; };
+const ddLim = () => { const v = typeof lookVal === 'function' ? lookVal() : {}; return {max: v.ddMax || 10, len: v.ddLen || 25}; };
 let DD = {open: '', q: ''};
 const ddNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l');
 const ddSig = box => { const b = [...box.children].filter(x => x.tagName === 'BUTTON'), lim = ddLim(); if (b.length < 2 || b.length !== box.children.length) return '';
@@ -17,6 +18,12 @@ const ddSig = box => { const b = [...box.children].filter(x => x.tagName === 'BU
   if (b.every(x => x.dataset.eset && x.dataset.eset === b[0].dataset.eset)) return 'e:' + b[0].dataset.eset;
   // form options: data-s or data-i; data-m="1" marks a multi-choice row (the list stays open, the field shows every chosen item)
   if (b.every(x => x.dataset.fv && x.dataset.fv === b[0].dataset.fv && (x.dataset.s != null || x.dataset.i != null) && x.dataset.pid == null && (x.dataset.m || '') === (b[0].dataset.m || ''))) return (b[0].dataset.m ? 'm:' : 'f:') + b[0].dataset.fv;
+  // other rows of animals / people: the animal switcher in the card edit (one choice); parents, «who carried», staff (several)
+  const has = k => b.every(x => x.dataset[k] != null), same = k => has(k) && b.every(x => x.dataset[k] === b[0].dataset[k]);
+  if (has('edani')) return 'a:edani';
+  for (const k of ['epar', 'kpar', 'mvby']) if (has(k)) return 'm:' + k;
+  if (same('brd')) return 'm:brd-' + b[0].dataset.brd;
+  if (same('fv') && has('pid')) return 'm:pid-' + b[0].dataset.fv;
   return ''; };
 const ddFilter = (list, q) => { const w = ddNorm(q).split(/\s+/).filter(Boolean); let n = 0;
   for (const b of list.querySelectorAll(':scope > button')) { const ok = !w.length || w.every(x => ddNorm(b.textContent).includes(x)); b.hidden = !ok; if (ok) n++; }
@@ -38,7 +45,8 @@ function ddApply() {
   });
 }
 addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { _r(); queueMicrotask(ddApply); }; });
-document.addEventListener('click', e => {
+// on window, so it runs before the click handlers of other modules on document (they may stop the event)
+window.addEventListener('click', e => {
   const t = e.target.closest('[data-ddt]');
   if (t) { e.preventDefault(); e.stopImmediatePropagation(); const sig = t.closest('.dd').dataset.dd; DD = DD.open === sig ? {open: '', q: ''} : {open: sig, q: '', focus: !matchMedia('(pointer: coarse)').matches}; return render(); }
   const item = e.target.closest('.dd-list > button');

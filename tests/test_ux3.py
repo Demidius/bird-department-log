@@ -1,6 +1,6 @@
 # ux3.js: breeding timings and forecast; expected events in the calendar; resize re-render only on phone ↔ computer;
 # «until cancelled»; arrival «from», age (stage / number / birth date) and «when» (date only / no date); users: sign-in details,
-# passwords for the admin, login change; computer card label; age in the card edit. Reuses test_newui.py helpers.
+# passwords for the admin, login change; computer card label; age in the card edit; list scroll kept after a card. Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
 exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
@@ -66,5 +66,14 @@ with sync_playwright() as pw:
     q = page(b, 1360, 800)
     q.evaluate("go({scr: 'status', nowStatus: 'treatment', nowStatusTab: 'animals'})"); q.wait_for_timeout(200); q.locator('.pc-list [data-ani]').first.click(); q.wait_for_timeout(300)
     print("pc card label:", q.locator('.pc-det .topbar .tbcat').all_inner_texts(), "| middle back hidden:", not q.locator('.pc-list>.topbar>[data-back]').is_visible())
+    # 18) list scroll kept after a card: phone (history back) and portrait tablet (card back button)
+    for w, h, sel in ((390, 844, '.app .scroll'), (820, 1180, '.pc-list .scroll')):
+        r = page(b, w, h); r.evaluate("go({scr: 'animals'}); 0"); r.wait_for_timeout(200)
+        r.evaluate(f"document.querySelector('{sel}').scrollTop = 600"); r.wait_for_timeout(200)
+        r.locator('[data-ani]').nth(12).click(); r.wait_for_timeout(300)
+        if w < 700: r.go_back()
+        else: r.locator('.topbar button').first.click()
+        r.wait_for_timeout(400)
+        print(f"{w}px list place kept after card:", r.evaluate(f"[st.scr, document.querySelector('{sel}').scrollTop]"))
     print("ERRORS:", [e for e in errors if 'fetching the script' not in e])
     b.close()
