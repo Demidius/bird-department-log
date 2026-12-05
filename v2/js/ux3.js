@@ -31,7 +31,13 @@
 // 12) Age also for groups (arrival) and in the animal card edit: unknown / birth date / years / stage — under the
 //     «Born» lock; changing the stage or the years sets a new assessment date.
 // 13) Phone bottom bar: the open tab also gets a soft dark patch with blurred edges and a thin frame behind it (besides the green icon).
-// 14) Computer, Species: the tile list takes about 60 % of the width and the species card about 40 % (4 smaller columns).
+// 14) Computer, Species: the tile list takes about 60 % of the width and the species card about 40 % (4 smaller columns);
+//     narrower screens (1000–1399px, e.g. a landscape tablet) — 3 columns, list and card half and half.
+// 15) Species list: filter by animal group (birds, mammals, reptiles, invertebrates; only groups that exist, with counts)
+//     and a switch tiles / list (rows with a round photo, as the animals list); the view is kept on the device (store v2spview).
+// 16) Computer / tablet calendar: the month grid is no taller than about square days (a portrait tablet stretched the cells).
+// 17) Portrait tablet: one panel at a time — the list on the whole screen, a chosen record / animal / species card opens on the whole screen (back returns to the list); the calendar keeps the month on top and the day under it.
+// 18) Lists keep their scroll place: opening a card from a list (Animals, Journal, Species…) and coming back puts the list where it was left (phone, tablet, computer).
 
 /* 1) breeding timings */
 const brdUniq = l => l.filter((m, i) => m && l.findIndex(x => x && x.id === m.id) === i);
@@ -424,4 +430,64 @@ document.head.insertAdjacentHTML('beforeend', '<style>.edage{display:flex}.edage
 document.head.insertAdjacentHTML('beforeend', '<style>.bl-nav button[data-scr]{position:relative;isolation:isolate}.bl-nav button[data-scr][aria-current=page]::before{content:"";position:absolute;inset:-6px 6px 2px;z-index:-1;border-radius:20px;background:color-mix(in srgb,var(--ink) 14%,transparent);filter:blur(4px)}.bl-nav button[data-scr][aria-current=page]::after{content:"";position:absolute;inset:-5px 8px 3px;z-index:-1;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);pointer-events:none}</style>');
 
 /* 14) computer, Species: list ~60 %, card ~40 % */
-document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 1000px) and (min-height: 500px){.pc-list.pc-spw{flex:3 1 0;min-width:0;width:auto}.pc-det.pc-spd{flex:2 1 0;width:auto;min-width:380px}.pc-spw .stack:has(> [data-sp]){gap:10px}}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 1000px) and (min-height: 500px){.pc-list.pc-spw{flex:3 1 0;min-width:0;width:auto}.pc-det.pc-spd{flex:2 1 0;width:auto;min-width:380px}.pc-spw .stack:has(> [data-sp]){gap:10px}}'
+  + '@media (min-width: 1000px) and (max-width: 1399px) and (min-height: 500px){.pc-list.pc-spw{flex:1 1 0}.pc-det.pc-spd{flex:1 1 0}.pc-spw .stack:has(> [data-sp]){grid-template-columns:repeat(3,minmax(0,1fr))}}</style>');
+
+/* 15) species list: group filter and tiles / list */
+const SPG = () => [['bird', L('Ptaki', 'Птицы', 'Birds')], ['mammal', L('Ssaki', 'Млекопитающие', 'Mammals')], ['reptile', L('Gady', 'Пресмыкающиеся', 'Reptiles')], ['invertebrate', L('Bezkręgowce', 'Беспозвоночные', 'Invertebrates')]];
+const spView = () => store.get('v2spview') === 'list' ? 'list' : 'tiles';
+const _listScreenSp = listScreen;
+listScreen = function (kind) {
+  let h = _listScreenSp(kind); if (kind !== 'species') return h;
+  const all = [...D.sp.values()], cnt = {}; all.forEach(s => { const g = speciesGroup(s); cnt[g] = (cnt[g] || 0) + 1; });
+  const groups = SPG().filter(([g]) => cnt[g]), f = groups.some(([g]) => g === st.spf) ? st.spf : '';
+  if (f) h = h.replace(/<button class="bl-who flat2" data-sp="([^"]+)">[\s\S]*?<\/button>/g, (m, id) => speciesGroup(spBy(id)) === f ? m : '');
+  const chip = (g, t, n) => `<button class="bl-chip phrase" data-spgrp="${g}" aria-pressed="${f === g}">${t}<span class="cn">${n}</span></button>`;
+  const tool = `<div class="sptool">${groups.length > 1 ? `<div class="bl-chips nowrap sptypes">${chip('', L('Wszystkie', 'Все', 'All'), all.length)}${groups.map(([g, t]) => chip(g, t, cnt[g])).join('')}</div>` : '<span></span>'}`
+    + `<div class="seg2 spview"><button data-spview="tiles" aria-pressed="${spView() === 'tiles'}" aria-label="${L('Kafelki', 'Плитки', 'Tiles')}">${ic('grid', 17)}</button><button data-spview="list" aria-pressed="${spView() === 'list'}" aria-label="${L('Lista', 'Список', 'List')}">${ic('list', 17)}</button></div></div>`;
+  const i = h.indexOf('<div class="stack">'); if (i < 0) return h;
+  return h.slice(0, i) + tool + `<div class="stack${spView() === 'list' ? ' splist' : ''}">` + h.slice(i + 19);
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-spgrp],[data-spview]'); if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (b.dataset.spview) store.set('v2spview', b.dataset.spview); else st.spf = b.dataset.spgrp;
+  render();
+}, true);
+document.head.insertAdjacentHTML('beforeend', '<style>.sptool{display:flex;align-items:center;gap:10px;margin:0 0 10px}.sptypes{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.sptypes .bl-chip{flex:none;min-height:36px}.sptypes .cn{margin-left:2px}.spview{flex:none}.spview button{min-width:40px;display:flex;align-items:center;justify-content:center}'
+  + '.stack.splist:has(> [data-sp]){display:flex!important;flex-direction:column;gap:6px}.stack.splist>.bl-who[data-sp]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:8px 10px;border:0;border-radius:14px;box-shadow:var(--shadow-card);overflow:visible}'
+  + '.stack.splist>.bl-who[data-sp] .bl-av{width:46px;height:46px;aspect-ratio:auto;border-radius:50%;font-size:12px}.stack.splist>.bl-who[data-sp]>span:nth-child(2){padding:0}.stack.splist>.bl-who[data-sp] .sx{position:static;padding:0;background:none}</style>');
+
+/* 16) calendar month grid: days about square, not stretched to the whole column height */
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px){.pccal .pcgrid{max-height:calc((100cqw - 40px) / 7 * 6.3 + 40px)}}</style>');
+
+/* 17) portrait tablet: list or card on the whole screen; calendar: month on top, day below */
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px) and (orientation: portrait){'
+  + '.app:has(> .pc-list){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}'
+  + '.app:has(> .pc-list) > .pc-rail{grid-column:1;grid-row:1 / 3}'
+  + '.app > .pc-list,.app > .pc-list.pc-wide,.app > .pc-list.pc-spw{grid-column:2;grid-row:1;width:auto;min-width:0;max-width:none;min-height:0;border-right:0;border-bottom:1px solid var(--line)}'
+  + '.app > .pc-det,.app > .pc-det.pc-side,.app > .pc-det.pc-spd{grid-column:2;grid-row:2;width:auto;min-width:0;min-height:0}'
+  + '.app:has(> .pc-det > .pc-empty){grid-template-rows:minmax(0,1fr) 0}.app > .pc-det:has(> .pc-empty){display:none}'
+  + '.app:has(> .pc-list.pc-wide:not(.pc-spw)){grid-template-rows:minmax(0,11fr) minmax(0,9fr)}'
+  + '.app:has(> .pc-det > .cardscr){grid-template-rows:0 minmax(0,1fr)}.app:has(> .pc-det > .cardscr) > .pc-list{display:none}.app > .pc-det:not(.pc-side:not(.pc-spd)){grid-row:1 / 3}'
+  + '.pc-spw .stack:has(> [data-sp]){grid-template-columns:repeat(4,minmax(0,1fr))}.pc-det.pc-spd .sptop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pc-det.pc-spd .sptop .sphero{order:0}}</style>');
+
+/* 18) list scroll kept when coming back from a card opened from it */
+(() => {
+  const POS = {}; let prevK = null, lastK = null;
+  const listEl = () => {
+    if (typeof isPC === 'function' && isPC()) { const e = document.querySelector('.pc-list .scroll'); return e && e.offsetParent ? [st.pcList && PC_DET.includes(st.scr) ? st.pcList : st.scr, e] : null; }
+    if (PC_DET.includes(st.scr)) return null;
+    const e = document.querySelector('.app .scroll'); return e ? [st.scr, e] : null;
+  };
+  document.addEventListener('scroll', e => { const l = listEl(); if (l && e.target === l[1]) POS[l[0]] = l[1].scrollTop; }, true);
+  const fix = () => {
+    const l = listEl(), k = l ? l[0] : null;
+    if (l && prevK === null && lastK === k && POS[k]) l[1].scrollTop = POS[k];
+    prevK = k; if (k) lastK = k;
+  };
+  addEventListener('DOMContentLoaded', () => {
+    const _r = render; render = function () { const x = _r.apply(this, arguments); fix(); return x; };
+    const _g = go; go = function () { const p0 = prevK, x = _g.apply(this, arguments); prevK = p0; fix(); return x; };
+  });
+})();
