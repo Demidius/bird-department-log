@@ -30,7 +30,7 @@
 //     so that both counters stay on one line inside the day cell.
 // 12) Age also for groups (arrival) and in the animal card edit: unknown / birth date / years / stage — under the
 //     «Born» lock; changing the stage or the years sets a new assessment date.
-// 13) Phone bottom bar: the open tab also gets a soft light patch with blurred edges behind it (besides the green icon).
+// 13) Phone bottom bar: the open tab also gets a soft dark patch with blurred edges and a thin frame behind it (besides the green icon).
 // 14) Computer, Species: the tile list takes about 60 % of the width and the species card about 40 % (4 smaller columns).
 
 /* 1) breeding timings */
@@ -420,8 +420,8 @@ saveEd = async function () {
 };
 document.head.insertAdjacentHTML('beforeend', '<style>.edage{display:flex}.edage button{flex:1;font-size:12.5px;white-space:nowrap;padding:0 6px}.edagew .ageap{margin-top:8px}</style>');
 
-/* 13) bottom bar: soft light patch behind the open tab */
-document.head.insertAdjacentHTML('beforeend', '<style>.bl-nav button[data-scr]{position:relative;isolation:isolate}.bl-nav button[data-scr][aria-current=page]::before{content:"";position:absolute;inset:0 6px;z-index:-1;border-radius:20px;background:var(--nav-hi);filter:blur(5px)}:root,[data-theme=light]{--nav-hi:#fff}[data-theme=dark]{--nav-hi:color-mix(in srgb,var(--ink) 16%,transparent)}</style>');
+/* 13) bottom bar: soft dark patch with a frame behind the open tab */
+document.head.insertAdjacentHTML('beforeend', '<style>.bl-nav button[data-scr]{position:relative;isolation:isolate}.bl-nav button[data-scr][aria-current=page]::before{content:"";position:absolute;inset:0 6px;z-index:-1;border-radius:20px;background:color-mix(in srgb,var(--ink) 14%,transparent);filter:blur(4px)}.bl-nav button[data-scr][aria-current=page]::after{content:"";position:absolute;inset:2px 8px;z-index:-1;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);pointer-events:none}</style>');
 
 /* 14) computer, Species: list ~60 %, card ~40 % */
 document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 1000px) and (min-height: 500px){.pc-list.pc-spw{flex:3 1 0;min-width:0;width:auto}.pc-det.pc-spd{flex:2 1 0;width:auto;min-width:380px}.pc-spw .stack:has(> [data-sp]){gap:10px}}</style>');
