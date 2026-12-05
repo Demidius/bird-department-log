@@ -5,6 +5,8 @@
 // Print options (owner's request): code size — whole page, or the side of the code square in cm (1,5–18); number of copies.
 // «More» → «QR codes to print»: a list of cards (+ adds, copies per card, remove), printed together on A4 sheets; the card's
 // QR window can also add the card to that list. Size, copies and the list are kept on this device (store v2qrprint, v2qrlist).
+// Scan: «+» menu → «Scan QR code» → full-screen camera; a code of this journal (…?a=<id>) opens that card at once, other codes
+// get a short note. BarcodeDetector where the browser has it (Chrome, Android), otherwise jsQR 1.4.0 from the CDN (with SRI, first use).
 
 BirdLog.icons.qr = '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM19 14h1M14 19v1M18 18h2v2h-2z"/>';
 const QR_SITE = 'https://demidius.github.io/bird-department-log/v2/';
@@ -169,3 +171,63 @@ document.head.insertAdjacentHTML('beforeend', '<style>.qrlab{display:flex;flex-d
   + '#qrprint{display:none}@media print{@page{size:A4;margin:1cm}body.qrp>*:not(#qrprint){display:none!important}html,body.qrp{height:auto!important;overflow:visible!important}body.qrp #qrprint{display:block!important}'
   + '#qrprint.qrpage .qrpg{height:26.5cm;display:flex;align-items:center;justify-content:center;break-after:page;page-break-after:always}#qrprint.qrpage .qrpg:last-child{break-after:auto;page-break-after:auto}#qrprint.qrpage img{max-width:18cm;max-height:25cm;width:18cm;height:auto;object-fit:contain}'
   + 'body.qrp #qrprint.qrcm{display:flex!important;flex-wrap:wrap;align-content:flex-start;gap:0}#qrprint.qrcm .qrcut{padding:2mm;border:0.2mm dashed #bbb;break-inside:avoid;page-break-inside:avoid}#qrprint.qrcm img{display:block;height:auto}}</style>');
+
+/* scan a card's QR code */
+const JSQR_SRC = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', JSQR_SRI = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx';
+let SCAN = null;
+const scanLib = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = JSQR_SRC; s.integrity = JSQR_SRI; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+const scanId = t => { const m = String(t || '').match(/[?&]a=([0-9a-f-]{36})(?![0-9a-f-])/i); return m ? m[1].toLowerCase() : null; };
+const scanMsg = (t, bad) => { if (!SCAN) return; const p = SCAN.el.querySelector('.scmsg'); p.textContent = t; p.classList.toggle('bad', !!bad); };
+function scanStop() { if (!SCAN) return; clearTimeout(SCAN.timer); if (SCAN.stream) SCAN.stream.getTracks().forEach(t => t.stop()); SCAN.el.remove(); SCAN = null; }
+function scanFound(txt) {
+  const id = scanId(txt), a = id && anById(id);
+  if (a) { scanStop(); go({scr: 'card', ani: a.id}); return true; }
+  if (txt !== SCAN.last) { SCAN.last = txt; scanMsg(id ? L('Nie znaleziono tej karty (inny dział lub usunięta)', 'Карточка не найдена (другой отдел или удалена)', 'Card not found (another department or deleted)') : L('To nie jest kod karty z dziennika', 'Это не код карточки из журнала', 'This is not a journal card code'), true); }
+  return false;
+}
+async function scanOpen() {
+  if (SCAN) return;
+  const el = document.createElement('div'); el.className = 'scanbox'; el.setAttribute('role', 'dialog');
+  el.innerHTML = `<video playsinline muted autoplay></video><div class="scframe"></div><div class="sctop"><b>${L('Skanuj kod QR', 'Сканировать QR-код', 'Scan QR code')}</b><button class="bl-x" data-scanx="1" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 20)}</button></div><p class="scmsg">${L('Skieruj aparat na kod QR karty', 'Наведи камеру на QR-код карточки', 'Point the camera at a card QR code')}</p>`;
+  el.querySelector('[data-scanx]').addEventListener('click', scanStop);
+  document.body.appendChild(el); SCAN = {el, stream: null, timer: 0, last: ''};
+  const v = el.querySelector('video'), mine = () => SCAN && SCAN.el === el;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
+    const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}}, audio: false});
+    if (!mine()) { stream.getTracks().forEach(t => t.stop()); return; }
+    SCAN.stream = stream; v.srcObject = stream; await v.play().catch(() => {});
+  } catch (x) { return scanMsg(L('Brak dostępu do aparatu — zezwól na aparat w ustawieniach przeglądarki', 'Нет доступа к камере — разреши камеру в настройках браузера', 'No camera access — allow the camera in the browser settings'), true); }
+  let det = null;
+  try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) det = new BarcodeDetector({formats: ['qr_code']}); } catch (x) {}
+  if (!det) { try { await scanLib(); } catch (x) { return scanMsg(L('Nie udało się wczytać skanera — sprawdź internet', 'Не удалось загрузить сканер — проверь интернет', 'Could not load the scanner — check the internet'), true); } }
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', {willReadFrequently: true});
+  const tick = async () => {
+    if (!mine()) return;
+    let txt = null;
+    try {
+      if (v.readyState >= 2 && v.videoWidth) {
+        if (det) { const r = await det.detect(v); txt = r && r[0] && r[0].rawValue; }
+        else { const k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight)); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k); g.drawImage(v, 0, 0, cv.width, cv.height);
+          const d = g.getImageData(0, 0, cv.width, cv.height), r = jsQR(d.data, d.width, d.height, {inversionAttempts: 'dontInvert'}); txt = r && r.data; }
+      }
+    } catch (x) {}
+    if (!mine() || (txt && scanFound(txt))) return;
+    SCAN.timer = setTimeout(tick, 200);
+  };
+  tick();
+}
+// phone «back» closes the camera first (like the other windows: the history entry is put back)
+addEventListener('popstate', e => { if (!SCAN) return; e.stopImmediatePropagation(); scanStop(); history.pushState({v2: 1, nav: navOf()}, ''); });
+addEventListener('keydown', e => { if (SCAN && e.key === 'Escape') scanStop(); });
+// fourth button of the «+» menu
+const _stepMenuQr = stepMenu;
+stepMenu = function () {
+  const h = _stepMenuQr(), t = '</div><button class="bl-fab dialx"', i = h.lastIndexOf(t); if (i < 0) return h;
+  return h.slice(0, i) + `<button class="dialbtn" data-scan="1"><span class="dic">${ic('qr', 22)}</span><span><b>${L('Skanuj kod QR', 'Сканировать QR-код', 'Scan QR code')}</b><small>${L('otwiera kartę zwierzęcia z kodu', 'открывает карточку животного по коду', 'opens the animal card from the code')}</small></span></button>` + h.slice(i);
+};
+document.addEventListener('click', e => { if (!e.target.closest('[data-scan]')) return; e.preventDefault(); e.stopImmediatePropagation(); st.add = null; render(); scanOpen(); }, true);
+document.head.insertAdjacentHTML('beforeend', '<style>.scanbox{position:fixed;inset:0;z-index:200;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}.scanbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}'
+  + '.scframe{position:relative;width:min(70vw,70vh,320px);aspect-ratio:1;border:3px solid #fff;border-radius:24px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}'
+  + '.sctop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;color:#fff}.sctop b{font:800 19px/1.2 var(--font-display)}.sctop .bl-x{width:44px;height:44px;background:rgba(255,255,255,.2);color:#fff}'
+  + '.scmsg{position:absolute;left:16px;right:16px;bottom:calc(36px + env(safe-area-inset-bottom));margin:0;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.62);color:#fff;text-align:center;font:600 15px/1.35 var(--font-text)}.scmsg.bad{background:rgba(170,45,28,.9)}</style>');
