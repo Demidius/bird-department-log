@@ -1,5 +1,5 @@
 # pc.js: computer layout (≥1000px) — menu, list, card; one header line; calendar month + day; cards with photo on the right;
-# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar month half the width; tablet upright (820px, touch): menu + list + card, card top in one column, touch targets ≥ 44px, calendar month on top and the day under it, windows (QR) centred; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species four in a row with search + «New species» in one row.
+# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar month half the width; tablet upright (820px, touch): menu + list on the whole screen, a chosen card on the whole screen, card top in two columns, touch targets ≥ 44px, calendar month on top and the day under it, windows (QR) centred; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species three in a row with search + «New species» in one row.
 # ux2.js 5: enclosure card residents first, temperature folded; 7: enclosures folded; 8: add / take out animals. Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     p.evaluate("st.add = null; render()")
     click(p, '.pc-rail [data-scr=places]'); print("places folded:", p.evaluate("D.pl.every(x => st.folded.has(x.id))"))
     click(p, '.pc-rail [data-scr=species]')
-    print("species 4 in a row:", p.evaluate("getComputedStyle(document.querySelector('.pc-spw .stack:has(> [data-sp])')).gridTemplateColumns.split(' ').length"), "| tool row:", p.locator('.pctool .bl-search').count(), p.locator('.pctool .newani').count())
+    print("species 3 in a row:", p.evaluate("getComputedStyle(document.querySelector('.pc-spw .stack:has(> [data-sp])')).gridTemplateColumns.split(' ').length"), "| tool row:", p.locator('.pctool .bl-search').count(), p.locator('.pctool .newani').count())
     shot(p, "pc3_species")
     # choosing a row keeps the list scroll; the card starts from the top
     p = page(b, 1360, 700)
@@ -64,12 +64,16 @@ with sync_playwright() as pw:
     print("facts level with «Add record», tiles one height:", w.evaluate("(() => { const f = document.querySelector('.pchero .bl-facts').getBoundingClientRect(), a = document.querySelector('.pchero .addrec').getBoundingClientRect(), h = new Set([...document.querySelectorAll('.pchero .bl-facts > div')].map(e => Math.round(e.getBoundingClientRect().height))); return Math.abs(f.bottom - a.bottom) < 2 && h.size === 1; })()"))
     w.evaluate("go({scr: 'animals'}); 0"); w.wait_for_timeout(200); print("animals: search + new in one row:", w.locator('.pc-list .pctool .bl-search').count(), w.locator('.pc-list .pctool .newani').count())
     w.evaluate("go({scr: 'more'}); st.msheet = 'pass'; render(); 0"); w.wait_for_timeout(200); print("window main button compact:", w.evaluate("document.querySelector('.bl-sheet .bl-btn.solid.wide').getBoundingClientRect().width < 320"))
-    # tablet upright: the same menu + list + card, the card top in one column, touch targets not smaller than 44px
+    # tablet upright: list on the whole screen, a chosen card on the whole screen, the card top in two columns, touch targets not smaller than 44px
     c = b.new_context(viewport={"width": 820, "height": 1180}, has_touch=True, is_mobile=True, device_scale_factor=1, locale="pl-PL")
     t = page(type('B', (), {'new_page': lambda self, **k: c.new_page()})())
     print("tablet: rail / list / card:", t.locator('.pc-rail').count(), t.locator('.pc-list').count(), t.locator('.pc-det').count(), "| bottom nav hidden:", t.evaluate("!document.querySelector('.bl-nav') || getComputedStyle(document.querySelector('.bl-nav')).display === 'none'"))
     t.evaluate("go({scr: 'animals'}); go({scr: 'card', ani: D.an[5].id}); 0"); t.wait_for_timeout(250)
-    print("tablet: card top in one column (photo first):", t.evaluate("(() => { const p = document.querySelector('.pchero .pcright').getBoundingClientRect(), x = document.querySelector('.pchero .sptxt').getBoundingClientRect(); return p.bottom <= x.top + 1; })()"))
+    print("tablet: card on the whole screen, list hidden:", t.evaluate("[getComputedStyle(document.querySelector('.pc-list')).display, Math.round(document.querySelector('.pc-det').getBoundingClientRect().height)]"))
+    print("tablet: card top in two columns:", t.evaluate("(() => { const p = document.querySelector('.pchero .pcright').getBoundingClientRect(), x = document.querySelector('.pchero .sptxt').getBoundingClientRect(); return p.left >= x.right - 1; })()"))
+    t.evaluate("go({scr: 'logs'}); 0"); t.wait_for_timeout(200)
+    print("tablet: nothing chosen, list full height:", t.evaluate("[Math.round(document.querySelector('.pc-list').getBoundingClientRect().height), getComputedStyle(document.querySelector('.pc-det')).display]"))
+    t.evaluate("go({scr: 'animals'}); go({scr: 'card', ani: D.an[5].id}); 0"); t.wait_for_timeout(250)
     t.locator('[data-qr]').click(); t.wait_for_timeout(300)
     print("tablet: QR window centred:", t.evaluate("(() => { const r = document.querySelector('.qrsh').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 3 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 3; })()"))
     t.evaluate("st.qr = null; render(); 0")
