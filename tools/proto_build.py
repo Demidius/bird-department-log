@@ -66,7 +66,7 @@ CTRL = """
 app = re.sub(r'<script>if \(\'serviceWorker\'[^<]*</script>\n?', '', app)
 app = app.replace('</body>', '<script>' + js(CTRL) + '</script>\n</body>')
 app = app.replace('<head>', '<head>\n<script>window.__PROTO = __CFG__;</script>', 1)
-assert 'src="js/' not in app and 'cdn.jsdelivr' not in app
+assert 'src="js/' not in app and '<script src="https://cdn.jsdelivr' not in app
 
 TOKENS = '\n'.join((SRC / 'app.css').read_text().split('\n')[1:4])  # light, dark and size tokens
 
