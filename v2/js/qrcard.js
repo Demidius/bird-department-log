@@ -2,6 +2,9 @@
 // Button next to the pencil → a window with the code of the link to this card (…/v2/?a=<id>), name, species, mark / ring;
 // Download (PNG label), Print (label only), Share (picture + link; or the link is copied).
 // Opening such a link (phone camera) shows this card; without a session — after signing in. Access is still by account.
+// Print options (owner's request): code size — whole page, or the side of the code square in cm (1,5–18); number of copies.
+// «More» → «QR codes to print»: a list of cards (+ adds, copies per card, remove), printed together on A4 sheets; the card's
+// QR window can also add the card to that list. Size, copies and the list are kept on this device (store v2qrprint, v2qrlist).
 
 BirdLog.icons.qr = '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM19 14h1M14 19v1M18 18h2v2h-2z"/>';
 const QR_SITE = 'https://demidius.github.io/bird-department-log/v2/';
@@ -22,7 +25,7 @@ addEventListener('DOMContentLoaded', () => {
   const _r = render; render = function () { _r(); if (QR_OPEN && st.gate === 'app' && !qrWait) { qrWait = 1; setTimeout(qrOpen, 0); } };
   const _g = go; go = function (o) { if (o && o.scr) st.qr = null; return _g(o); };
 });
-addEventListener('popstate', e => { if (!st.qr) return; e.stopImmediatePropagation(); st.qr = null; history.pushState({v2: 1, nav: navOf()}, ''); render(); });
+addEventListener('popstate', e => { if (!st.qr && !st.qrpick) return; e.stopImmediatePropagation(); st.qr = null; st.qrpick = 0; st.qrpo = 0; history.pushState({v2: 1, nav: navOf()}, ''); render(); });
 const qrMake = a => { const q = qrcode(0, 'M'); q.addData(qrUrl(a)); q.make(); return q; };
 function qrSvg(q) {
   const n = q.getModuleCount(); let d = '';
@@ -50,12 +53,49 @@ async function qrDownload(a) {
   const b = await qrBlob(a), u = URL.createObjectURL(b), l = document.createElement('a');
   l.href = u; l.download = `QR ${qrFile(a)}.png`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
-function qrPrint(a) {
+// print: each code `n` times; whole page (one code per A4 sheet) or the code square `cm` wide, labels side by side with a thin cutting line
+const QRS_K = 'v2qrprint', QRL_K = 'v2qrlist';
+const qrLoad = (k, d) => { try { const v = JSON.parse(store.get(k) || 'null'); return v == null ? d : v; } catch (x) { return d; } };
+const QRS = Object.assign({mode: 'page', cm: 5, n: 1}, qrLoad(QRS_K, {}));
+let QRL = (qrLoad(QRL_K, []) || []).filter(x => x && x.id).map(x => ({id: x.id, n: Math.min(60, Math.max(1, +x.n || 1))}));
+const qrSave = () => { store.set(QRS_K, JSON.stringify(QRS)); store.set(QRL_K, JSON.stringify(QRL)); };
+function qrPrintMany(items) {
+  items = items.filter(x => x.a && x.n > 0); if (!items.length) return;
+  const page = QRS.mode !== 'cm', cm = +QRS.cm;
+  if (!page && !(cm >= 1.5 && cm <= 18)) return toast(L('Rozmiar kodu: od 1,5 do 18 cm', 'Размер кода: от 1,5 до 18 см', 'Code size: from 1.5 to 18 cm'));
   let el = document.getElementById('qrprint'); if (!el) { el = document.createElement('div'); el.id = 'qrprint'; document.body.appendChild(el); }
-  el.innerHTML = `<img alt="QR" src="${qrCanvas(a).toDataURL('image/png')}">`;
+  el.className = page ? 'qrpage' : 'qrcm';
+  el.innerHTML = items.map(({a, n}) => {
+    const src = qrCanvas(a).toDataURL('image/png'), m = qrMake(a).getModuleCount(), k = Math.floor(640 / (m + 8)), w = cm * 640 / (m * k);
+    return Array.from({length: n}, () => page ? `<div class="qrpg"><img alt="QR" src="${src}"></div>` : `<div class="qrcut"><img alt="QR" src="${src}" style="width:${w.toFixed(2)}cm"></div>`).join('');
+  }).join('');
   document.body.classList.add('qrp'); const done = () => { document.body.classList.remove('qrp'); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
 }
+const qrPrint = a => qrPrintMany([{a, n: QRS.n}]);
+const qrStep = (id, n) => `<div class="qrstep"><button class="bl-btn icon" data-qrn="${id}" data-d="-1" aria-label="−">−</button><b>${n}</b><button class="bl-btn icon" data-qrn="${id}" data-d="1" aria-label="+">+</button></div>`;
+const qrOpts = copies => `<div class="qropt"><div class="bl-field"><span>${L('Rozmiar kodu', 'Размер кода', 'Code size')}</span><div class="seg2 qrseg"><button data-qrmode="page" aria-pressed="${QRS.mode !== 'cm'}">${L('Cała strona', 'На весь лист', 'Whole page')}</button><button data-qrmode="cm" aria-pressed="${QRS.mode === 'cm'}">${L('W centymetrach', 'В сантиметрах', 'In centimetres')}</button></div>`
+  + (QRS.mode === 'cm' ? `<div class="numrow qrcmrow"><input class="inp" id="qrcm" inputmode="decimal" value="${esc(String(QRS.cm).replace('.', ','))}"><em>${L('cm — bok kwadratu kodu', 'см — сторона квадрата кода', 'cm — side of the code square')}</em></div>` : '') + '</div>'
+  + (copies ? `<div class="bl-field"><span>${L('Ile kopii', 'Сколько копий', 'Copies')}</span>${qrStep('one', QRS.n)}</div>` : '') + '</div>';
+function qrListScreen() {
+  const rows = QRL.map((x, i) => { const a = anById(x.id); if (!a) return '';
+    return `<div class="qrrow"><span class="bl-av">${esc(anInit(a))}</span><span class="mt"><b>${esc(anTitle(a))}</b><small>${esc(suffix(a) || a.name)}</small></span>${qrStep(i, x.n)}<button class="bl-x sm" data-qrdel="${i}" aria-label="${L('Usuń z listy', 'Убрать из списка', 'Remove from the list')}">${ic('x', 14, 2.4)}</button></div>`; }).join('');
+  const total = QRL.reduce((s, x) => s + (anById(x.id) ? x.n : 0), 0);
+  return `${head(L('Kody QR do druku', 'QR-коды для печати', 'QR codes to print'))}<div class="scroll">
+  <div class="mgrp qrbox">${qrOpts(false)}</div>
+  <div class="sec"><span>${L('Karty', 'Карточки', 'Cards')} · ${QRL.filter(x => anById(x.id)).length}</span><button class="secadd" data-qrpick="1">${ic('plus', 14, 2.6)}${L('Dodaj', 'Добавить', 'Add')}</button></div>
+  ${rows ? `<div class="mgrp qrlist">${rows}</div>` : `<p class="empty">${L('Lista jest pusta — dodaj karty przyciskiem +', 'Список пуст — добавь карточки кнопкой +', 'The list is empty — add cards with +')}</p>`}
+  ${total ? `<button class="bl-btn solid save wide qrgo" data-qrgo="list">${ic('print', 18)}${L(`Drukuj (${total})`, `Распечатать (${total})`, `Print (${total})`)}</button><button class="bl-btn wide qrclr" data-qrclear="1">${L('Wyczyść listę', 'Очистить список', 'Clear the list')}</button>` : ''}</div>${st.qrpick ? qrPicker() : ''}`;
+}
+function qrPicker() {
+  const q = key(st.qrq || ''), sel = new Set(QRL.map(x => x.id));
+  const list = anActive().filter(a => !q || key([anTitle(a), a.name, a.ring || ''].join(' ')).includes(q)).sort((a, b) => anTitle(a).localeCompare(anTitle(b), LOC(), {numeric: true})).slice(0, 300);
+  return `<div class="scrim" data-qrpick="0"></div><div class="bl-sheet full qrpk"><div class="grip"></div><div class="head"><h3>${ic('qr', 20)}${L('Dodaj karty', 'Добавить карточки', 'Add cards')}</h3><button class="bl-x" data-qrpick="0">${ic('x', 18)}</button></div>
+  <label class="bl-search">${ic('search', 18)}<input id="qrq" type="search" value="${esc(st.qrq || '')}" placeholder="${L('Gatunek, imię, obrączka…', 'Вид, кличка, кольцо…', 'Species, name, ring…')}" autocomplete="off"></label>
+  <div class="shbody">${list.map(a => `<button class="bl-who qrpkrow" data-qrtog="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc(suffix(a) || a.name)}</small></span><span class="ck ${sel.has(a.id) ? 'on' : ''}">${sel.has(a.id) ? ic('check', 14, 3) : ''}</span></button>`).join('') || `<p class="empty">${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>`}</div>
+  <button class="bl-btn solid save wide" data-qrpick="0" style="background:var(--fab);color:var(--on-fab)">${L('Gotowe', 'Готово', 'Done')} · ${QRL.length}</button></div>`;
+}
+const qrAdd = id => { if (QRL.some(x => x.id === id)) return false; QRL.push({id, n: 1}); qrSave(); return true; };
 async function qrShare(a) {
   const url = qrUrl(a), title = a.name, copied = () => toast(L('Link skopiowany', 'Ссылка скопирована', 'Link copied'));
   try {
@@ -75,7 +115,9 @@ animalCard = function () {
   const sheet = `<div class="scrim" data-qrclose="1"></div><div class="bl-sheet qrsh"><div class="grip"></div><div class="head"><h3>${ic('qr', 20)}${L('Kod QR karty', 'QR-код карточки', 'Card QR code')}</h3><button class="bl-x" data-qrclose="1">${ic('x', 18)}</button></div>
   <div class="qrlab">${qrSvg(qrMake(a))}${qrLines(a).map(([t, k]) => `<div class="qrl qrl-${k || 'n'}">${esc(t)}</div>`).join('')}</div>
   <p class="tip">${L('Zeskanuj aparatem telefonu — otworzy się ta karta (po zalogowaniu).', 'Наведи камеру телефона — откроется эта карточка (после входа).', 'Scan with a phone camera — this card opens (after signing in).')}</p>
-  <div class="qrbtns"><button class="bl-btn" data-qrdo="dl">${ic('download', 18)}${L('Pobierz', 'Скачать', 'Download')}</button><button class="bl-btn" data-qrdo="pr">${ic('print', 18)}${L('Drukuj', 'Распечатать', 'Print')}</button><button class="bl-btn solid" data-qrdo="sh">${ic('share', 18)}${L('Wyślij', 'Отправить', 'Share')}</button></div></div>`;
+  ${st.qrpo ? qrOpts(true) + `<div class="qrbtns"><button class="bl-btn" data-qrpo="0">${ic('back', 18)}${L('Wstecz', 'Назад', 'Back')}</button><button class="bl-btn solid" data-qrgo="one">${ic('print', 18)}${L('Drukuj', 'Распечатать', 'Print')}</button></div>`
+    : `<div class="qrbtns"><button class="bl-btn" data-qrdo="dl">${ic('download', 18)}${L('Pobierz', 'Скачать', 'Download')}</button><button class="bl-btn" data-qrdo="pr">${ic('print', 18)}${L('Drukuj', 'Распечатать', 'Print')}</button><button class="bl-btn solid" data-qrdo="sh">${ic('share', 18)}${L('Wyślij', 'Отправить', 'Share')}</button></div>
+  <button class="bl-btn wide qrtolist" data-qradd="${esc(a.id)}">${ic('list', 17)}${QRL.some(x => x.id === a.id) ? L('Na liście do druku', 'В списке для печати', 'In the print list') : L('Dodaj do listy druku', 'Добавить в список для печати', 'Add to the print list')}</button>`}</div>`;
   const e = h.lastIndexOf('</div>'); return e < 0 ? h + sheet : h.slice(0, e) + sheet + h.slice(e);
 };
 BirdLog.icons.download = BirdLog.icons.download || '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>';
@@ -83,12 +125,47 @@ BirdLog.icons.print = BirdLog.icons.print || '<path d="M7 9V4h10v5"/><rect x="4"
 BirdLog.icons.share = BirdLog.icons.share || '<path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M6 12v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-7"/>';
 document.addEventListener('click', e => {
   const t = e.target;
-  if (t.closest('[data-qr]')) { e.preventDefault(); e.stopImmediatePropagation(); st.qr = st.ani; return render(); }
-  if (t.closest('[data-qrclose]')) { e.preventDefault(); e.stopImmediatePropagation(); st.qr = null; return render(); }
+  if (t.closest('[data-qr]')) { e.preventDefault(); e.stopImmediatePropagation(); st.qr = st.ani; st.qrpo = 0; return render(); }
+  if (t.closest('[data-qrclose]')) { e.preventDefault(); e.stopImmediatePropagation(); st.qr = null; st.qrpo = 0; return render(); }
   const d = t.closest('[data-qrdo]'); if (!d) return; e.preventDefault(); e.stopImmediatePropagation();
   const a = anById(st.qr); if (!a) return;
-  if (d.dataset.qrdo === 'dl') qrDownload(a); else if (d.dataset.qrdo === 'pr') qrPrint(a); else qrShare(a);
+  if (d.dataset.qrdo === 'dl') qrDownload(a); else if (d.dataset.qrdo === 'pr') { st.qrpo = 1; render(); } else qrShare(a);
 }, true);
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-qrmode],[data-qrn],[data-qrdel],[data-qrpick],[data-qrtog],[data-qrgo],[data-qrpo],[data-qradd],[data-qrclear]'); if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation(); const x = b.dataset;
+  if (x.qrmode) { QRS.mode = x.qrmode; qrSave(); }
+  else if (x.qrn != null) { const o = x.qrn === 'one' ? QRS : QRL[+x.qrn]; if (o) { o.n = Math.min(60, Math.max(1, (+o.n || 1) + +x.d)); qrSave(); } }
+  else if (x.qrdel != null) { QRL.splice(+x.qrdel, 1); qrSave(); }
+  else if (x.qrpick != null) { st.qrpick = x.qrpick === '1' ? 1 : 0; st.qrq = ''; }
+  else if (x.qrtog) { const i = QRL.findIndex(y => y.id === x.qrtog); if (i >= 0) QRL.splice(i, 1); else QRL.push({id: x.qrtog, n: 1}); qrSave(); }
+  else if (x.qrpo != null) st.qrpo = +x.qrpo;
+  else if (x.qradd) { if (qrAdd(x.qradd)) toast(L('Dodano do listy druku (Więcej → Kody QR)', 'Добавлено в список печати (Ещё → QR-коды)', 'Added to the print list (More → QR codes)')); else toast(L('Karta jest już na liście', 'Карточка уже в списке', 'The card is already in the list')); }
+  else if (x.qrclear) { if (await askConfirm(L('Wyczyścić listę?', 'Очистить список?', 'Clear the list?'), '', L('Wyczyść', 'Очистить', 'Clear'), true)) { QRL = []; qrSave(); } }
+  else if (x.qrgo === 'one') { const a = anById(st.qr); if (a) qrPrint(a); return; }
+  else if (x.qrgo === 'list') return qrPrintMany(QRL.map(y => ({a: anById(y.id), n: y.n})));
+  render();
+}, true);
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'qrcm') { const v = parseFloat(String(t.value).replace(',', '.')); if (v > 0) { QRS.cm = v; qrSave(); } }
+  if (t.id === 'qrq') { st.qrq = t.value; render(); }
+});
+// «More» → «QR codes to print» (a screen of its own, scr 'qrlist'; main.js sends unknown screens to nowScreen)
+const _nowQr = nowScreen;
+nowScreen = function () { return st.scr === 'qrlist' ? qrListScreen() : _nowQr(); };
+const _moreQr = moreScreen;
+moreScreen = function () {
+  const h = _moreQr(), i = h.indexOf('data-msheet="csv"'), j = i < 0 ? -1 : h.indexOf('</button>', i); if (j < 0) return h;
+  const n = QRL.filter(x => anById(x.id)).length;
+  return h.slice(0, j + 9) + `<button class="mrow" data-scr="qrlist"><span class="mic2">${ic('qr', 20)}</span><span class="mt"><b>${L('Kody QR do druku', 'QR-коды для печати', 'QR codes to print')}</b><small>${L('lista kart, rozmiar, kopie', 'список карточек, размер, копии', 'card list, size, copies')}</small></span>${n ? `<em>${n}</em>` : ''}<span class="chev">${ic('chev', 16, 2.4)}</span></button>` + h.slice(j + 9);
+};
+addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { _r(); if (st.scr === 'qrlist') document.querySelectorAll('.bl-nav [data-scr=more], .pc-rail [data-scr=more]').forEach(b => b.setAttribute('aria-current', 'page')); }; });
 document.head.insertAdjacentHTML('beforeend', '<style>.qrlab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px 14px 14px;border-radius:18px;background:#fff;color:#000;border:1px solid var(--line)}.qrsvg{width:min(240px,62vw);height:auto;margin-bottom:8px}.qrl{text-align:center;word-break:break-word}.qrl-b{font:800 18px/1.25 var(--font-display,Manrope),sans-serif}.qrl-n{font:600 14px/1.3 var(--font-text);color:#333}.qrl-i{font:italic 500 13px/1.3 var(--font-text);color:#333}'
   + '.qrbtns{display:flex;gap:8px}.qrbtns .bl-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:0 8px;font-size:14px;white-space:nowrap}.qrbtns .bl-btn.solid{background:var(--fab);color:var(--on-fab)}'
-  + '#qrprint{display:none}@media print{body.qrp>*:not(#qrprint){display:none!important}body.qrp #qrprint{display:flex!important;justify-content:center;padding-top:1.5cm}#qrprint img{width:9cm;height:auto}}</style>');
+  + '.qrtolist{min-height:44px;font-size:14px;gap:6px}.qropt{display:flex;flex-direction:column;gap:12px}.qrseg{display:flex}.qrseg button{flex:1;font-size:13px}.qrcmrow{margin-top:8px}.qrcmrow .inp{max-width:110px}.qrcmrow .clrw{flex:none;width:140px}.qrcmrow em{flex:1}'
+  + '.qrstep{display:flex;align-items:center;gap:4px;flex:none}.qrstep .bl-btn.icon{width:38px;min-height:38px;font-size:20px;background:var(--soft)}.qrstep b{min-width:24px;text-align:center;font:800 17px/1 var(--font-display)}'
+  + '.qrbox{padding:14px}.qrrow{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border-top:1px solid var(--line)}.qrrow:first-child{border-top:0}.qrrow .bl-av{width:40px;height:40px;font-size:12px}.qrrow .mt{min-width:0}.qrrow .mt b,.qrrow .mt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qrgo{margin-top:16px;background:var(--fab);color:var(--on-fab);gap:8px}.qrclr{margin-top:8px}.qrpk .shbody{margin-top:4px}.qrpkrow .ck{pointer-events:none}'
+  + '#qrprint{display:none}@media print{@page{size:A4;margin:1cm}body.qrp>*:not(#qrprint){display:none!important}html,body.qrp{height:auto!important;overflow:visible!important}body.qrp #qrprint{display:block!important}'
+  + '#qrprint.qrpage .qrpg{height:26.5cm;display:flex;align-items:center;justify-content:center;break-after:page;page-break-after:always}#qrprint.qrpage .qrpg:last-child{break-after:auto;page-break-after:auto}#qrprint.qrpage img{max-width:18cm;max-height:25cm;width:18cm;height:auto;object-fit:contain}'
+  + 'body.qrp #qrprint.qrcm{display:flex!important;flex-wrap:wrap;align-content:flex-start;gap:0}#qrprint.qrcm .qrcut{padding:2mm;border:0.2mm dashed #bbb;break-inside:avoid;page-break-inside:avoid}#qrprint.qrcm img{display:block;height:auto}}</style>');
