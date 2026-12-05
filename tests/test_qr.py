@@ -1,5 +1,6 @@
 # qrcard.js: QR code of the animal card — button, window, PNG, share fallback, link ?a=<id> opens the card after sign-in;
-# print options (whole page / size in cm, copies) and «More» → «QR codes to print» (list of cards, + picker, copies per card).
+# print options (whole page / size in cm, copies) and «More» → «QR codes to print» (list of cards, + picker, copies per card);
+# «+» menu → «Scan QR code»: camera (faked with a canvas showing a card code), jsQR from the CDN (served from /tmp/jq if present).
 import pathlib, sys, re as _re
 HERE = pathlib.Path(__file__).resolve().parent
 exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
@@ -44,6 +45,18 @@ with sync_playwright() as pw:
     print("page print:", p.evaluate("[document.querySelectorAll('#qrprint .qrpg').length, document.querySelector('#qrprint').className]"))
     p.go_back(); p.wait_for_timeout(300); print("back from list:", p.evaluate("st.scr"))
     p.evaluate("QRL = []; qrSave(); QRS.mode = 'page'; QRS.n = 1; qrSave(); go({scr: 'card', ani: '%s'})" % a0); p.wait_for_timeout(200)
+    # scan: «+» → 4th button → camera; a canvas stream with the code of another card stands in for the camera
+    jq = pathlib.Path('/tmp/jq/package/dist/jsQR.js')
+    if jq.exists(): p.route("https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js", lambda x: x.fulfill(status=200, content_type="application/javascript", headers={"Access-Control-Allow-Origin": "*"}, body=jq.read_text()))
+    a1 = p.evaluate("D.an.filter(a => a.status !== 'out')[9].id")
+    p.evaluate("(id) => { const c = qrCanvas(anById(id)), s = c.captureStream(5); setInterval(() => { const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); }, 100); navigator.mediaDevices.getUserMedia = async () => s; window.BarcodeDetector = undefined; delete window.BarcodeDetector; }", a1)
+    click(p, '[data-fab]', t=200); print("menu buttons:", p.locator('.dialbtn').count(), "| 4th is scan:", p.locator('.dial .dialbtn').nth(3).get_attribute('data-scan'))
+    shot(p, 'qr_menu')
+    click(p, '[data-scan]', t=50)
+    p.wait_for_timeout(2500); print("scan opened card:", p.evaluate("[st.scr, st.ani === '%s', !!document.querySelector('.scanbox')]" % a1))
+    p.evaluate("() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); g.fillStyle = '#7a8'; g.fillRect(0, 0, 320, 240); const s = c.captureStream(5); setInterval(() => g.fillRect(0, 0, 1, 1), 100); navigator.mediaDevices.getUserMedia = async () => s; }")
+    click(p, '[data-fab]', t=200); click(p, '[data-scan]', t=600); print("scanner open (no code):", p.locator('.scanbox video').count(), "|", p.locator('.scmsg').inner_text()); shot(p, 'qr_scanner'); p.go_back(); p.wait_for_timeout(300); print("back closes scanner:", p.locator('.scanbox').count(), "| screen:", p.evaluate("st.scr"))
+    p.evaluate("go({scr: 'card', ani: '%s'})" % a0); p.wait_for_timeout(200)
     # dark theme and computer
     p.evaluate("store.set('v2theme', 'dark'); applyTheme(); st.qr = st.ani; render()"); p.wait_for_timeout(200); shot(p, 'qr_dark')
     q = page(b, 1360, 800)
