@@ -17,7 +17,7 @@ const LOOK_F = () => [['sp', L('Nazwy gatunków', 'Названия видов',
   ['expIcon', L('Spodziewane zdarzenia (zegar i liczba)', 'Ожидаемые события (часы и число)', 'Expected events (clock and count)'), '', 'brown']];
 // Choice lists (select.js): a row of single-choice buttons becomes a drop-down list when it has more than ddMax items
 // or any item is longer than ddLen characters. [default, min, max]
-const LOOK_N = {ddMax: [8, 3, 20], ddLen: [25, 10, 60]};
+const LOOK_N = {ddMax: [10, 3, 20], ddLen: [25, 10, 60]};
 const LOOK_DEF = () => Object.assign(Object.fromEntries(LOOK_F().map(f => [f[0], f[3]])), Object.fromEntries(Object.entries(LOOK_N).map(([k, n]) => [k, n[0]])));
 const lookOk = v => typeof v === 'string' && (LOOK_C.some(c => c[0] === v) || /^#[0-9a-f]{6}$/i.test(v));
 const lookCss = v => { const c = LOOK_C.find(x => x[0] === v); return c ? c[2] : v; };
