@@ -421,7 +421,7 @@ saveEd = async function () {
 document.head.insertAdjacentHTML('beforeend', '<style>.edage{display:flex}.edage button{flex:1;font-size:12.5px;white-space:nowrap;padding:0 6px}.edagew .ageap{margin-top:8px}</style>');
 
 /* 13) bottom bar: soft dark patch with a frame behind the open tab */
-document.head.insertAdjacentHTML('beforeend', '<style>.bl-nav button[data-scr]{position:relative;isolation:isolate}.bl-nav button[data-scr][aria-current=page]::before{content:"";position:absolute;inset:0 6px;z-index:-1;border-radius:20px;background:color-mix(in srgb,var(--ink) 14%,transparent);filter:blur(4px)}.bl-nav button[data-scr][aria-current=page]::after{content:"";position:absolute;inset:2px 8px;z-index:-1;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);pointer-events:none}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>.bl-nav button[data-scr]{position:relative;isolation:isolate}.bl-nav button[data-scr][aria-current=page]::before{content:"";position:absolute;inset:-6px 6px 2px;z-index:-1;border-radius:20px;background:color-mix(in srgb,var(--ink) 14%,transparent);filter:blur(4px)}.bl-nav button[data-scr][aria-current=page]::after{content:"";position:absolute;inset:-5px 8px 3px;z-index:-1;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);pointer-events:none}</style>');
 
 /* 14) computer, Species: list ~60 %, card ~40 % */
 document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 1000px) and (min-height: 500px){.pc-list.pc-spw{flex:3 1 0;min-width:0;width:auto}.pc-det.pc-spd{flex:2 1 0;width:auto;min-width:380px}.pc-spw .stack:has(> [data-sp]){gap:10px}}</style>');
