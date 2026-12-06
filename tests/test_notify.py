@@ -1,0 +1,64 @@
+# notify.js: task «⋯» menu → «Remind me» (lead time), card bell → events + one-time reminder, «More» → «Notifications»
+# (this device on / off, test notification, subscriptions listed, opened, deleted), back button closes the bell sheet.
+# Only own rows (user_id); pushes go only to the user's enabled devices. Reuses test_newui.py helpers.
+import pathlib, sys
+HERE = pathlib.Path(__file__).resolve().parent
+exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
+
+subs = lambda p: p.evaluate("__mock.db.notify_subs.map(s => [s.kind, s.opts])")
+with sync_playwright() as pw:
+    b = pw.chromium.launch(**CHROME, args=["--no-sandbox"])
+    p = page(b, 390, 844); p.context.grant_permissions(['notifications'], origin='https://zoo.test')
+    p.evaluate("window.__PROTO = {}")  # like the prototype: no service worker / push service in the test browser
+    click(p, '[data-scr=more]'); assert p.locator('[data-scr=ntf]').count() == 1
+    click(p, '[data-scr=ntf]'); assert p.locator('[data-ntf-dev][aria-checked=false]').count() == 1 and p.locator('[data-ntf-test]').count() == 0
+    # task menu
+    click(p, '[data-scr=now]'); assert p.locator('[data-tmenu]').count() > 0
+    click(p, '[data-tmenu]'); assert p.locator('[data-ntf-task][aria-checked=false]').count() == 1
+    click(p, '[data-ntf-task]', t=400)
+    assert subs(p) in ([['task', {'lead': 15}]], [['task', {'at': '09:00'}]]), subs(p)
+    assert p.evaluate("__mock.db.push_devices.length") == 1 and p.evaluate("__mock.db.push_devices[0].enabled")
+    if subs(p)[0][1].get('lead'): click(p, '[data-ntf-lead="30"]', t=300); assert subs(p) == [['task', {'lead': 30}]], subs(p)
+    else:
+        p.fill('[data-ntf-at]', '07:30'); p.locator('[data-ntf-at]').dispatch_event('change'); p.wait_for_timeout(300)
+        assert subs(p) == [['task', {'at': '07:30'}]], subs(p)
+    shot(p, 'notify_menu')
+    click(p, '.bl-x[data-close=tmenu]')
+    # animal card bell
+    click(p, '[data-scr=more]'); click(p, '[data-scr=animals]'); click(p, '.scroll [data-ani]')
+    assert p.locator('.ntbell[aria-pressed=false]').count() == 1
+    click(p, '.ntbell'); assert p.locator('.ntsheet [data-ntf-ev]').count() == 3
+    click(p, '[data-ntf-ev=rec]', t=300); assert ['an', {'ev': ['rec']}] in subs(p)
+    click(p, '[data-ntf-ev=edit]', t=300); assert ['an', {'ev': ['rec', 'edit']}] in subs(p)
+    click(p, '[data-ntf-once]'); assert p.locator('#toast').inner_text().strip(), 'empty text must be refused'
+    p.fill('#ntftext', 'Zważyć'); click(p, '[data-ntf-once]', t=300)
+    assert sum(1 for s in subs(p) if s[0] == 'once') == 1 and p.locator('.ntsheet .ntsub').count() == 1
+    shot(p, 'notify_sheet')
+    p.go_back(); p.wait_for_timeout(300)
+    assert p.locator('.ntsheet').count() == 0 and p.evaluate("st.scr") == 'card'
+    assert p.locator('.ntbell.on').count() == 1
+    # the list
+    click(p, '[data-scr=more]'); assert p.locator('[data-scr=ntf] em').inner_text() == '3'
+    click(p, '[data-scr=ntf]')
+    assert p.locator('.ntsub [data-ntf-del]').count() == 3, p.locator('.ntsub [data-ntf-del]').count()
+    click(p, '[data-ntf-test]'); p.wait_for_timeout(3400); assert p.locator('.ntpush.on').count() == 1
+    shot(p, 'notify_screen')
+    p.locator('.ntpush button').click(); p.wait_for_timeout(250); assert p.evaluate("st.scr") in ('rcard', 'card'), p.evaluate("st.scr")
+    p.go_back(); p.wait_for_timeout(300); assert p.evaluate("st.scr") == 'ntf'
+    click(p, '.ntsub [data-ntf-del]', 2, t=300); assert len(subs(p)) == 2
+    click(p, '[data-ntf-open]', 1); assert p.evaluate("st.scr") == 'card'
+    click(p, '[data-scr=more]'); click(p, '[data-scr=ntf]')
+    click(p, '[data-ntf-dev]', t=300); assert not p.evaluate("__mock.db.push_devices[0].enabled")
+    assert p.locator('[data-ntf-test]').count() == 0
+    # opened from a notification (?n=an:<id>)
+    aid = p.evaluate("D.an.find(a => a.status !== 'out').id")
+    p.evaluate("id => { NTF_OPEN = ['an', id]; render(); }", aid); p.wait_for_timeout(300)
+    assert p.evaluate("st.scr") == 'card' and p.evaluate("st.ani") == aid
+    assert p.evaluate("ntfLink('https://x/v2/?n=rec:' + 'a'.repeat(8) + '-aaaa-aaaa-aaaa-' + 'a'.repeat(12))") and not p.evaluate("ntfLink('https://x/v2/?n=evil:1')")
+    # only own rows
+    p.evaluate("__mock.db.notify_subs.push({id: crypto.randomUUID(), user_id: 'someone-else', kind: 'an', target: 'x', opts: {ev: ['rec']}})")
+    p.evaluate("LOAD.ntf().then(render)"); p.wait_for_timeout(200); assert p.evaluate("NTF.subs.length") == 2
+    assert not overflow(p), overflow(p)
+    b.close()
+assert not [e for e in errors if 'fetching the script' not in e], errors
+print('Notifications passed: task reminder, card bell, one-time reminder, list, test push, delete, device off, own rows only.')

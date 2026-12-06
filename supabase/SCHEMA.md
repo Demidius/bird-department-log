@@ -27,6 +27,9 @@ account_passwords (user_id → profiles on delete cascade, password, updated_at)
            читает только admin (RLS app.is_admin()), пишет только Edge Function; старые пароли неизвестны
 app_settings (key PK a-z0-9_, value jsonb ≤ 4000 байт, updated_by, updated_at — ставит триггер app.settings_stamp) — настройки сайта для всех; ключ look = цвета {sp, pl, dr, recIcon, recNum, expIcon} (expIcon задаёт цвет часов и числа ожидаемых событий): имя готового цвета или #rrggbb; и пределы списков выбора {ddMax 3–20 (по умолчанию 10), ddLen 10–60 (25)} — больше кнопок или длиннее пункт → выпадающий список; читают все с доступом (can_read), пишет только admin
 change_log (id bigint, at, actor → profiles, kind user|ai|dev, entity, entity_id, action insert|update|delete|note, label, fields[], extra, summary ≤1000, ver)
+notify_subs (id, user_id → profiles cascade, kind task|an|pl|sp|rec|once, target uuid, opts jsonb, created_at) — подписки на уведомления; только свои строки
+push_devices (id = id устройства, user_id, label, endpoint, keys, lang, enabled, last_seen) — устройства для пушей; только свои строки
+notify_events (очередь изменений от триггеров app.notify_queue на records/comments/collection/enclosures/species), notify_sent (уже отправленные напоминания) — только для Edge Function notify; pg_cron 'notify-tick' раз в минуту → app.notify_tick()
 ```
 Связи по **имени** (не по id): `collection.encl` → `enclosures.name`, `records.bird` → `collection.name`, `records.f.from/to` и `records.f.place` → `enclosures.name` (переименование места обновляет их триггером).
 Переименование поддерживают триггеры `*_sync`. Поэтому имена мест и животных уникальны по всей базе.
