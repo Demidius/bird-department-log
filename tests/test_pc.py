@@ -1,5 +1,5 @@
 # pc.js: computer layout (≥1000px) — menu, list, card; one header line; calendar month + day; cards with photo on the right;
-# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar month half the width; tablet upright (820px, touch): menu + list on the whole screen, a chosen card on the whole screen, card top in two columns, touch targets ≥ 44px, calendar month on top and the day under it, windows (QR) centred; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species three in a row with search + «New species» in one row.
+# forms centred; list and card columns about the same width; choosing a row keeps the list scroll; «Now» task buttons in the row on the right; dialogs and buttons in computer style (not stretched); «Add record» under the card photo, card facts aligned; bigger calendar numbers, calendar: compact month with the day list under it, the chosen record on the right; tablet upright (820px, touch): menu + list on the whole screen, a chosen card on the whole screen, card top in two columns, touch targets ≥ 44px, calendar month on top and the day under it, windows (QR) centred; orient.js: a phone on its side stays upright with the phone layout; phone width unchanged; species three in a row with search + «New species» in one row.
 # ux2.js 5: enclosure card residents first, temperature folded; 7: enclosures folded; 8: add / take out animals. Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -19,6 +19,8 @@ with sync_playwright() as pw:
     print("calendar: bigger numbers and counters:", p.evaluate("parseFloat(getComputedStyle(document.querySelector('.pcd .n')).fontSize) >= 15"))
     cw = p.evaluate("['.pc-list', '.pc-det'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().width))"); print("calendar month and day list half and half:", abs(cw[0] - cw[1]) <= 2)
     print("calendar month cells:", p.locator('.pcgrid .pcd').count() >= 28, "| day panel:", p.locator('.pcdayh').count())
+    print("calendar: day list under the month:", p.locator('.pc-list .pccalday .pcdayl').count(), "| record opens on the right:", p.evaluate("(() => { st.dk = [...calEvents().keys()].sort().reverse().find(k => calEvents().get(k).some(e => !e.exp)); render(); const r = document.querySelector('.pccalday [data-rec]'); if (!r) return 'no records'; r.click(); return [st.scr, st.pcList, !!document.querySelector('.pc-det .cardscr'), !!document.querySelector('.pc-list .pccal')]; })()"))
+    p.evaluate("go({scr: 'cal'}); 0"); p.wait_for_timeout(150)
     p.locator('.pcd:not(.out)').nth(4).click(); p.wait_for_timeout(200); print("day click stays on calendar:", p.evaluate("st.scr"))
     shot(p, "pc2_calendar")
     click(p, '.pc-rail [data-scr=animals]'); p.locator('.pc-list [data-ani]').first.click(); p.wait_for_timeout(300)
@@ -79,7 +81,7 @@ with sync_playwright() as pw:
     t.evaluate("st.qr = null; render(); 0")
     print("tablet: no small buttons:", t.evaluate("[...document.querySelectorAll('#app button')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 36; }).length === 0"), "| overflow:", overflow(t))
     t.evaluate("go({scr: 'cal'}); 0"); t.wait_for_timeout(250)
-    print("tablet: calendar month on top, day under it:", t.evaluate("(() => { const a = document.querySelector('.pc-list').getBoundingClientRect(), d = document.querySelector('.pc-det').getBoundingClientRect(); return Math.abs(a.left - d.left) < 2 && Math.abs(a.width - d.width) < 2 && d.top >= a.bottom - 1; })()"))
+    print("tablet: calendar month on top, day under it:", t.evaluate("(() => { const a = document.querySelector('.pc-list .pccal').getBoundingClientRect(), d = document.querySelector('.pc-list .pccalday').getBoundingClientRect(); return Math.abs(a.left - d.left) < 2 && d.top >= a.bottom - 1; })()"))
     # orient.js: a phone on its side keeps the phone layout, turned against the screen; taps still reach the buttons; tablets not turned
     def dev(w, h):
         c = b.new_context(viewport={"width": w, "height": h}, screen={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=1, locale="pl-PL")
