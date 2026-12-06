@@ -42,6 +42,8 @@
 //     on the right (portrait tablet: on the whole screen, as other cards).
 // 20) Computer / tablet: the colour of an opened card (record, animal, species, enclosure) tints only the card on the right; the menu and
 //     the list keep their usual header.
+// 21) Phone bottom bar: icons and labels 1.2× larger (the open-tab frame fitted to them), the bar sits lower (less empty space under the buttons). The manifests' theme colour
+//     is the light background, so the installed app on Android no longer paints a green strip under the bar.
 
 /* 1) breeding timings */
 const brdUniq = l => l.filter((m, i) => m && l.findIndex(x => x && x.id === m.id) === i);
@@ -515,3 +517,6 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) 
 
 /* 20) computer / tablet: card colour only on the right */
 document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px){#app[data-wt] .pc-list,#app[data-wt] .pc-rail{--hdbg:var(--bg);--hdline:var(--line)}}</style>');
+
+/* 21) phone bottom bar: buttons 1.2× larger, lower */
+document.head.insertAdjacentHTML('beforeend', '<style>.app>.bl-nav{padding:6px 4px calc(6px + env(safe-area-inset-bottom))}.bl-nav button[data-scr]{min-height:58px;gap:3px;font-size:13px;padding:6px 0 5px}.bl-nav button[data-scr] svg{width:26px;height:26px}.bl-nav button[data-scr][aria-current=page]::before{inset:0 0 1px}.bl-nav button[data-scr][aria-current=page]::after{inset:2px 2px 3px;border-radius:14px}@media (max-width: 380px){.bl-nav button[data-scr]{font-size:12px}}</style>');
