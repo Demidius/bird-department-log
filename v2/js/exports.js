@@ -1,17 +1,15 @@
 // exports.js — v2: «More» → «Print and export» (a screen of its own, scr 'exp'; like «QR codes to print»).
 // PDF: journal report (period window of report.js), collection, a species card (chosen from a list).
 // Tables: journal (period: day, week, this month, this year, everything or own dates), collection, species, enclosures — a preview of the rows, then
-//   «Download (Excel)» — CSV file (separator «;», UTF-8, opens in Excel / Google Sheets);
+//   «Download Excel» — an .xlsx file (opens in Excel, Google Sheets, LibreOffice);
 //   «Copy» — the table as tab-separated text: pasted into a Google sheet or Excel it fills the cells;
 //   «Table as PDF» — the table in the PDF preview of report.js (print / save as PDF);
-//   «Google sheet» — the link of the user's sheet is kept on the device; «Open the sheet» opens it to paste the copied table.
-//   Writing straight into the sheet needs a one-time Google sign-in set up for the site (Google Cloud project) — not done yet,
-//   so the button says so instead of pretending.
 // All date / time fields of the app (here and elsewhere): a tap anywhere on the field opens the browser's calendar / clock
 // (showPicker), not only the small icon.
 // Loads after feeding.js (uses pkPath of select.js, repOpen / collectionDoc / spDoc of report.js).
 
-const EXP = (() => { try { return Object.assign({set: 'log', per: 'm0', gs: ''}, JSON.parse(store.get('v2exp') || '{}')); } catch (x) { return {set: 'log', per: 'm0', gs: ''}; } })();
+const EXP = (() => { try { return Object.assign({set: 'log', per: 'm0'}, JSON.parse(store.get('v2exp') || '{}')); } catch (x) { return {set: 'log', per: 'm0'}; } })();
+delete EXP.gs;
 if (typeof EXP.per !== 'string' || EXP.per === 'm3' || EXP.per === 'd3') EXP.per = 'm0';
 const expSave = () => store.set('v2exp', JSON.stringify(EXP));
 const EXP_SETS = () => [['log', L('Dziennik', 'Журнал', 'Journal')], ['an', L('Kolekcja', 'Коллекция', 'Collection')], ['sp', L('Gatunki', 'Виды', 'Species')], ['pl', L('Woliery', 'Вольеры', 'Enclosures')]];
@@ -41,14 +39,52 @@ function expRows() {
     ...D.rec.filter(x => x.at >= from && x.at < to).sort((a, b) => a.at - b.at).map(r => [ymd(r.at), r.f.nt ? '' : fTime(r.at), GROUPS.find(g => g.id === kGroup(r.k)).n(), recTitle(r), recWho(r), r.note || '', nameOf(r.by), ...dval(r)])];
 }
 const expName = () => ({log: L('dziennik', 'журнал', 'journal'), an: L('kolekcja', 'коллекция', 'collection'), sp: L('gatunki', 'виды', 'species'), pl: L('woliery', 'вольеры', 'enclosures')})[EXP.set] + '-' + ymd(Date.now());
-function expCsv(rows) {
-  const q = v => { const s = String(v ?? ''); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = expName() + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+// XLSX without libraries: a ZIP (stored, no compression) of the few XML parts Excel needs; one sheet, bold shaded header,
+// first row frozen, column widths from the content; dates (yyyy-mm-dd) and times (hh:mm) become real dates / times,
+// counts become numbers; everything else stays text (rings like «01» keep their zero).
+const XL_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const xlCrc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = XL_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function xlZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), data = enc.encode(text), crc = xlCrc(data);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, data);
+    cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += head.length + nb.length + data.length;
+  }
+  const cs = cen.reduce((n, x) => n + x.length, 0);
+  return new Blob([...parts, ...cen, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), ...u16(0)])], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xlEsc = v => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const xlCol = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+function xlCell(v, ref, numCol) {
+  const t = String(v ?? '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { const [y, m, d] = t.split('-').map(Number); return `<c r="${ref}" s="2"><v>${(Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000}</v></c>`; }
+  if (/^\d{1,2}:\d{2}$/.test(t)) { const [h, mi] = t.split(':').map(Number); return `<c r="${ref}" s="3"><v>${(h * 60 + mi) / 1440}</v></c>`; }
+  if (numCol && /^(0|[1-9]\d{0,14})$/.test(t)) return `<c r="${ref}"><v>${t}</v></c>`;
+  return t === '' ? '' : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xlEsc(t)}</t></is></c>`;
+}
+function expXlsx(rows, sheet, numCols = []) {
+  const w = rows[0].map((_, i) => Math.min(50, Math.max(8, ...rows.slice(0, 500).map(r => String(r[i] ?? '').length + 2))));
+  const body = rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => ri ? xlCell(v, xlCol(ci) + (ri + 1), numCols.includes(ci)) : `<c r="${xlCol(ci)}1" s="1" t="inlineStr"><is><t xml:space="preserve">${xlEsc(v)}</t></is></c>`).join('')}</row>`).join('');
+  const ws = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((x, i) => `<col min="${i + 1}" max="${i + 1}" width="${x}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:${xlCol(rows[0].length - 1)}${rows.length}"/></worksheet>`;
+  const st = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/><numFmt numFmtId="165" formatCode="hh:mm;@"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3ECE6"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const name = xlEsc(String(sheet).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1');
+  return xlZip([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${name.replace(/'/g, "''")}'!$A$1:$${xlCol(rows[0].length - 1)}$${rows.length}</definedName></definedNames></workbook>`],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', st], ['xl/worksheets/sheet1.xml', ws]]);
+}
+function expDownload(rows) {
+  const blob = expXlsx(rows, EXP_SETS().find(x => x[0] === EXP.set)[1], ({sp: [4], pl: [2]})[EXP.set] || []);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = expName() + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
 const expTsv = rows => rows.map(r => r.map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
 const expTable = (rows, max) => `<table class="exptab"><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1, max ? max + 1 : undefined).map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-const expGsOk = u => /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(String(u || ''));
 
 function expScreen() {
   const rows = expRows(), n = rows.length - 1, row = (attr, icon, t, s) => `<button class="mrow" ${attr}><span class="mic2">${ic(icon, 20)}</span><span class="mt"><b>${t}</b><small>${s}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>`;
@@ -65,12 +101,8 @@ function expScreen() {
     + (EXP.per === 'own' ? `<div class="frow exown"><label class="bl-field"><span>${L('Od', 'С', 'From')}</span><input class="inp" type="date" data-exd="from" value="${esc(EXP.from || '')}" max="${ymd(Date.now())}"></label><label class="bl-field"><span>${L('Do', 'По', 'To')}</span><input class="inp" type="date" data-exd="to" value="${esc(EXP.to || '')}" max="${ymd(Date.now())}"></label></div>${EXP.from && EXP.to && EXP.from > EXP.to ? `<p class="err">${L('Data początku jest późniejsza niż końca', 'Дата начала позже даты окончания', 'The start date is after the end date')}</p>` : ''}` : '') : ''}
   <p class="excnt">${L('Wierszy', 'Строк', 'Rows')}: <b>${n}</b>${n > 30 ? ` · ${L('podgląd pierwszych 30', 'показаны первые 30', 'first 30 shown')}` : ''}</p>
   <div class="exwrap">${n ? expTable(rows, 30) : `<p class="empty">${L('Brak danych', 'Нет данных', 'No data')}</p>`}</div>
-  <div class="exbtns"><button class="bl-btn solid" data-excsv="1" ${n ? '' : 'disabled'}>${ic('list', 17)}${L('Pobierz (Excel)', 'Скачать (Excel)', 'Download (Excel)')}</button><button class="bl-btn" data-excopy="1" ${n ? '' : 'disabled'}>${ic('copy', 17)}${L('Kopiuj', 'Копировать', 'Copy')}</button><button class="bl-btn" data-expdf="1" ${n ? '' : 'disabled'}>${ic('pdf', 17)}PDF</button></div></div>
-  <div class="sec"><span>${L('Arkusz Google', 'Google-таблица', 'Google sheet')}</span></div>
-  <div class="mgrp exbox"><label class="bl-field"><span>${L('Link do arkusza', 'Ссылка на таблицу', 'Sheet link')}</span><input class="inp" id="exgs" value="${esc(EXP.gs)}" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" spellcheck="false"></label>
-  ${EXP.gs && !expGsOk(EXP.gs) ? `<p class="err">${L('To nie jest link do arkusza Google', 'Это не ссылка на Google-таблицу', 'This is not a Google sheet link')}</p>` : ''}
-  <p class="tip">${L('Teraz: „Kopiuj” → „Otwórz arkusz” → wklej w komórkę A1. Bezpośredni zapis do arkusza wymaga jednorazowej konfiguracji logowania Google dla strony.', 'Сейчас: «Копировать» → «Открыть таблицу» → вставить в ячейку A1. Прямая запись в таблицу требует один раз настроить вход Google для сайта.', 'Now: “Copy” → “Open the sheet” → paste into cell A1. Writing straight into the sheet needs a one-time Google sign-in setup for the site.')}</p>
-  <div class="exbtns"><button class="bl-btn" data-exgsopen="1" ${expGsOk(EXP.gs) ? '' : 'disabled'}>${ic('link', 17)}${L('Otwórz arkusz', 'Открыть таблицу', 'Open the sheet')}</button><button class="bl-btn" data-exgssend="1" disabled>${L('Wyślij do arkusza — wymaga konfiguracji', 'Отправить в таблицу — нужна настройка', 'Send to the sheet — needs setup')}</button></div></div></div>`;
+  <div class="exbtns"><button class="bl-btn solid" data-excsv="1" ${n ? '' : 'disabled'}>${ic('list', 17)}${L('Pobierz Excel', 'Скачать Excel', 'Download Excel')}</button><button class="bl-btn" data-excopy="1" ${n ? '' : 'disabled'}>${ic('copy', 17)}${L('Kopiuj', 'Копировать', 'Copy')}</button><button class="bl-btn" data-expdf="1" ${n ? '' : 'disabled'}>${ic('pdf', 17)}PDF</button></div></div>
+</div>`;
 }
 const _nowExp = nowScreen;
 nowScreen = function () { return st.scr === 'exp' ? expScreen() : _nowExp(); };
@@ -79,7 +111,7 @@ const _moreExp = moreScreen;
 moreScreen = function () {
   const h = _moreExp(), i = h.indexOf('data-msheet="csv"'); if (i < 0) return h;
   const a = h.lastIndexOf('<button', i), b = h.indexOf('</button>', i) + 9;
-  return h.slice(0, a) + `<button class="mrow" data-scr="exp"><span class="mic2">${ic('pdf', 20)}</span><span class="mt"><b>${L('Druk i eksport', 'Печать и экспорт', 'Print and export')}</b><small>${L('PDF, tabele, Excel, arkusz Google', 'PDF, таблицы, Excel, Google-таблица', 'PDF, tables, Excel, Google sheet')}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>` + h.slice(b);
+  return h.slice(0, a) + `<button class="mrow" data-scr="exp"><span class="mic2">${ic('pdf', 20)}</span><span class="mt"><b>${L('Druk i eksport', 'Печать и экспорт', 'Print and export')}</b><small>${L('PDF, tabele, Excel', 'PDF, таблицы, Excel', 'PDF, tables, Excel')}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>` + h.slice(b);
 };
 addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { _r(); if (st.scr === 'exp') document.querySelectorAll('.bl-nav [data-scr=more], .pc-rail [data-scr=more]').forEach(b => b.setAttribute('aria-current', 'page')); }; });
 document.addEventListener('click', e => {
@@ -87,17 +119,15 @@ document.addEventListener('click', e => {
   const t = e.target, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   const s = t.closest('[data-exset]'); if (s) { stop(); EXP.set = s.dataset.exset; expSave(); return render(); }
   const p = t.closest('[data-exper]'); if (p) { stop(); EXP.per = p.dataset.exper; if (EXP.per === 'own' && !EXP.from) { EXP.from = ymd(today0() - 6 * DAY); EXP.to = ymd(Date.now()); } expSave(); return render(); }
-  if (t.closest('[data-excsv]')) { stop(); return expCsv(expRows()); }
+  if (t.closest('[data-excsv]')) { stop(); return expDownload(expRows()); }
   if (t.closest('[data-excopy]')) { stop(); const txt = expTsv(expRows());
     return (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(L('Tabela skopiowana — wklej w arkuszu', 'Таблица скопирована — вставь в таблицу', 'Table copied — paste it into the sheet')), () => toast(L('Nie udało się skopiować', 'Не удалось скопировать', 'Could not copy'))); }
   if (t.closest('[data-expdf]')) { stop(); const rows = expRows(), title = EXP_SETS().find(x => x[0] === EXP.set)[1] + (EXP.set === 'log' ? ' · ' + expPerLabel() : '');
     st.rep = {title: title + ' — ' + fDateY(Date.now()), html: `<div class="rphead"><div><p class="rpkind">${L('Tabela', 'Таблица', 'Table')}</p><h1>${esc(title)}</h1><p class="rpmuted">${rows.length - 1} ${L('wierszy', 'строк', 'rows')}</p></div></div>${expTable(rows)}${repFoot()}`}; return render(); }
   if (t.closest('[data-exsp]')) { stop(); const sel = document.getElementById('exsp'), sp = sel && spBy(sel.value); if (sp) { EXP.sp = sp.id; expSave(); repOpen(spDoc, sp); } return; }
-  if (t.closest('[data-exgsopen]')) { stop(); if (expGsOk(EXP.gs)) window.open(EXP.gs, '_blank', 'noopener'); }
 }, true);
-document.addEventListener('change', e => { const dt = e.target.closest && e.target.closest('[data-exd]'); if (dt && st.scr === 'exp') { EXP[dt.dataset.exd] = dt.value; expSave(); setTimeout(render, 0); return; } if (e.target.id === 'exgs' && st.scr === 'exp') { EXP.gs = e.target.value.trim(); expSave(); setTimeout(render, 0); } });
+document.addEventListener('change', e => { const dt = e.target.closest && e.target.closest('[data-exd]'); if (dt && st.scr === 'exp') { EXP[dt.dataset.exd] = dt.value; expSave(); setTimeout(render, 0); return; } });
 if (!BirdLog.icons.copy) BirdLog.icons.copy = '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>';
-if (!BirdLog.icons.link) BirdLog.icons.link = '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>';
 document.head.insertAdjacentHTML('beforeend', '<style>.exbox{display:flex;flex-direction:column;gap:10px;padding:12px}.exset{display:flex}.exset button{flex:1;font-size:13px;padding:0 4px}.excnt{margin:0;font:600 13px/1.3 var(--font-text);color:var(--muted)}.excnt b{color:var(--ink)}'
   + '.exwrap{overflow:auto;max-height:320px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.exptab,.repdoc .exptab{border-collapse:collapse;font:500 12.5px/1.3 var(--font-text);min-width:100%}.exptab th,.exptab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}.exptab th{position:sticky;top:0;background:var(--soft);font-weight:700;color:var(--ink)}'
   + '.repdoc .exptab th,.repdoc .exptab td{white-space:normal;border:1px solid #ccc;color:#000;background:#fff;font-size:10.5px}.repdoc .exptab th{background:#eee}'
