@@ -44,6 +44,10 @@
 //     the list keep their usual header.
 // 21) Phone bottom bar: icons and labels 1.2× larger (the open-tab frame fitted to them), the bar sits lower (less empty space under the buttons). The manifests' theme colour
 //     is the light background, so the installed app on Android no longer paints a green strip under the bar.
+// 22) «Now»: a task finished for today (treatment: every dose of the day given; supplemental feeding: that time given; observation:
+//     scored today and nothing more due) moves to the bottom section «Finished tasks» (still with «Undo» and «⋯»).
+//     Sections: «Current» (needs action now), «In progress», «Finished tasks» — each on its own background colour, blending
+//     smoothly into the next one.
 
 /* 1) breeding timings */
 const brdUniq = l => l.filter((m, i) => m && l.findIndex(x => x && x.id === m.id) === i);
@@ -520,3 +524,31 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) 
 
 /* 21) phone bottom bar: buttons 1.2× larger, lower */
 document.head.insertAdjacentHTML('beforeend', '<style>.app>.bl-nav{padding:6px 4px calc(6px + env(safe-area-inset-bottom))}.bl-nav button[data-scr]{min-height:58px;gap:3px;font-size:13px;padding:6px 0 5px}.bl-nav button[data-scr] svg{width:26px;height:26px}.bl-nav button[data-scr][aria-current=page]::before{inset:0 0 1px}.bl-nav button[data-scr][aria-current=page]::after{inset:2px 2px 3px;border-radius:14px}@media (max-width: 380px){.bl-nav button[data-scr]{font-size:12px}}</style>');
+
+/* 22) «Now»: tasks finished for today at the bottom */
+const _taskCardsDone = taskCards;
+taskCards = function () {
+  const T = _taskCardsDone(), t0 = today0();
+  for (const x of T) {
+    if (x.rx) x.doneToday = x.act === 'dosed';
+    else if (x.rec && x.actions) x.doneToday = !x.need && x.actions.includes('class="doneln"');
+    else if (x.watch) x.doneToday = x.act !== 'score' && D.rec.some(d => d.k === 'score' && key(d.bird) === key(x.watch.bird) && d.at >= t0 && d.at >= x.watch.at);
+    if (x.doneToday) { x.need = false; x.when = ''; }
+  }
+  return T;
+};
+addEventListener('DOMContentLoaded', () => {
+  const _nowDone = nowScreen;
+  nowScreen = function () {
+    if (st.scr !== 'now') return _nowDone();
+    const h = _nowDone(), T = taskCards(), a = h.indexOf('<div class="scroll">'); if (!T.length || a < 0) return h;
+    const parts = [['need', L('Aktualne', 'Актуальное', 'Current'), T.filter(x => x.need)], ['going', L('W toku', 'В процессе', 'In progress'), T.filter(x => !x.need && !x.doneToday)],
+      ['done', L('Zakończone zadania', 'Законченные задачи', 'Finished tasks'), T.filter(x => x.doneToday)]].filter(p => p[2].length);
+    const body = parts.map(([k, t, l], n) => `<section class="nowsec ns-${k}" style="--prev:var(--ns-${n ? parts[n - 1][0] : 'top'})"><div class="sec"><span>${t}</span><span>${l.length}</span></div><div class="stack${k === 'done' ? ' donest' : ''}">${l.map(taskHTML).join('')}</div></section>`).join('');
+    return h.slice(0, a) + '<div class="scroll nowscroll">' + body + '</div>' + h.slice(h.lastIndexOf('</div>') + 6);
+  };
+});
+document.head.insertAdjacentHTML('beforeend', '<style>.app{--ns-top:var(--bg);--ns-need:color-mix(in srgb, var(--health) 13%, var(--bg));--ns-going:color-mix(in srgb, var(--keep) 16%, var(--bg));--ns-done:color-mix(in srgb, var(--ink) 9%, var(--bg))}'
+  + '.nowscroll{padding-left:0;padding-right:0}.nowsec{--c:var(--ns-top);padding:6px 12px 16px;background:linear-gradient(to bottom, var(--prev) 0, var(--c) 44px, var(--c) 100%)}.nowsec:last-child{background:linear-gradient(to bottom, var(--prev) 0, var(--c) 44px, var(--c) calc(100% - 50px), var(--bg) 100%);padding-bottom:40px}'
+  + '.nowsec.ns-need{--c:var(--ns-need)}.nowsec.ns-going{--c:var(--ns-going)}.nowsec.ns-done{--c:var(--ns-done)}.nowsec .sec{margin-top:6px}'
+  + '.donest .bl-task{opacity:.72}.donest .bl-task .meta,.donest .bl-task .what{color:var(--muted)}</style>');

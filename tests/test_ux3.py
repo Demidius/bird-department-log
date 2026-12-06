@@ -1,6 +1,6 @@
 # ux3.js: breeding timings and forecast; expected events in the calendar; resize re-render only on phone ↔ computer;
 # «until cancelled»; arrival «from», age (stage / number / birth date) and «when» (date only / no date); users: sign-in details,
-# passwords for the admin, login change; computer card label; age in the card edit; list scroll kept after a card. Reuses test_newui.py helpers.
+# passwords for the admin, login change; computer card label; age in the card edit; list scroll kept after a card; finished tasks at the bottom of «Now». Reuses test_newui.py helpers.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
 exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
@@ -75,5 +75,8 @@ with sync_playwright() as pw:
         else: r.locator('.topbar button').first.click()
         r.wait_for_timeout(400)
         print(f"{w}px list place kept after card:", r.evaluate(f"[st.scr, document.querySelector('{sel}').scrollTop]"))
+    # 22) «Now»: a treatment given for today moves to «Finished tasks» at the bottom
+    n = page(b); click(n, '[data-scr=now]'); click(n, '[data-dose]', t=800)
+    print("finished tasks at the bottom:", n.evaluate("(() => { const s = [...document.querySelectorAll('.scroll .sec')]; return [s.at(-1).innerText.split('\\n')[0], document.querySelectorAll('.donest .bl-task [data-undorec]').length]; })()"))
     print("ERRORS:", [e for e in errors if 'fetching the script' not in e])
     b.close()
