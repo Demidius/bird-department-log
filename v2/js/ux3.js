@@ -38,6 +38,10 @@
 // 16) Computer / tablet calendar: the month grid is no taller than about square days (a portrait tablet stretched the cells).
 // 17) Portrait tablet: one panel at a time — the list on the whole screen, a chosen record / animal / species card opens on the whole screen (back returns to the list); the calendar keeps the month on top and the day under it.
 // 18) Lists keep their scroll place: opening a card from a list (Animals, Journal, Species…) and coming back puts the list where it was left (phone, tablet, computer).
+// 19) Computer / tablet calendar: the left column holds a compact month and, under it, the list of the chosen day (no day heading — the day is marked in the month); a record from that list opens
+//     on the right (portrait tablet: on the whole screen, as other cards).
+// 20) Computer / tablet: the colour of an opened card (record, animal, species, enclosure) tints only the card on the right; the menu and
+//     the list keep their usual header.
 
 /* 1) breeding timings */
 const brdUniq = l => l.filter((m, i) => m && l.findIndex(x => x && x.id === m.id) === i);
@@ -491,3 +495,23 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) 
     const _g = go; go = function () { const p0 = prevK, x = _g.apply(this, arguments); prevK = p0; fix(); return x; };
   });
 })();
+
+/* 19) computer / tablet calendar: month + day list on the left, the chosen record on the right */
+addEventListener('DOMContentLoaded', () => {
+  const _scrCal = currentScreen;
+  currentScreen = function () {
+    const h = _scrCal(); if (!isPC()) return h;
+    const inCal = st.scr === 'cal' || (PC_DET.includes(st.scr) && st.pcList === 'cal'); if (!inCal) return h;
+    const a = h.indexOf('<section class="pc-list'), b = h.indexOf('</section><section class="pc-det'); if (a < 0 || b < 0) return h;
+    const la = h.indexOf('>', a) + 1, list = h.slice(la, b), det = h.slice(h.indexOf('>', b + 10) + 1, h.lastIndexOf('</section>'));
+    const right = st.scr === 'cal' ? `<div class="pc-ehead"></div><div class="pc-empty">${ic('cal', 34)}<p>${L('Wybierz wpis z kalendarza', 'Выбери запись в календаре', 'Pick a record in the calendar')}</p></div>` : det;
+    return h.slice(0, a) + `<section class="pc-list pccalcol">${list}<div class="pccalday">${pcDay()}</div></section><section class="pc-det">${right}</section>`;
+  };
+});
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px){'
+  + '.pc-list.pccalcol{display:flex;flex-direction:column}.pccalcol .pccal{flex:none;padding-bottom:10px}.pccalcol .pcgrid{flex:none;max-height:none;grid-template-rows:auto!important;grid-auto-rows:60px}'
+  + '.pccalcol .pcd{padding:5px 7px;gap:3px}.pccalcol .pcd .n{width:28px;height:28px;font-size:15px}'
+  + '.pccalday{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}.pccalday .pcdayh{display:none!important}.pccalday .pcdayl{flex:1;min-height:0;padding:10px 16px 30px}}</style>');
+
+/* 20) computer / tablet: card colour only on the right */
+document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) and (min-height: 500px){#app[data-wt] .pc-list,#app[data-wt] .pc-rail{--hdbg:var(--bg);--hdline:var(--line)}}</style>');
