@@ -67,7 +67,8 @@ with sync_playwright() as pw:
     groups = ongoing.locator('.bl-task').evaluate_all(
         "cards => cards.map(card => ['g-health', 'g-keep', 'g-breed'].find(g => card.classList.contains(g)))"
     )
-    assert groups == ['g-health', 'g-keep', 'g-keep', 'g-keep', 'g-breed']
+    assert groups == ['g-health', 'g-keep', 'g-keep', 'g-breed']  # the given 12:00 feeding moved to «Finished tasks»
+    assert p.locator('.donest .bl-task[data-feed-card]').filter(has_text='dziś podano').count() == 1
     plan = p.evaluate("D.rec.find(r => r.k === 'incub')")
     p.locator('.bl-task[data-feed-card]').filter(has_text='Podać o 16:00').locator('.who').click()
     assert p.locator('.rhero h1').inner_text() == 'Dodatkowe karmienie'
