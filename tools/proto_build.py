@@ -26,6 +26,14 @@ BOOT = """
   if (!P.empty) {
     (""" + SEED_JS + """)(""" + json.dumps(json.loads((T / 'seed_v2.json').read_text()), ensure_ascii=False) + """);
     """ + SAMPLE_JS + """;
+    // notifications (notify.js): another device of the account and a few subscriptions
+    var nowI = new Date().toISOString(), tx = db.records.filter(function (r) { return r.type === 'tstart'; }).sort(function (x, y) { return y.event_at < x.event_at ? -1 : 1; })[0];
+    var an0 = db.collection.find(function (a) { return a.status === 'active' && tx && a.name === tx.bird; }) || db.collection[1];
+    db.push_devices.push({id: crypto.randomUUID(), user_id: me, label: 'Windows · Chrome', endpoint: null, keys: null, enabled: true, last_seen: new Date(Date.now() - 2 * 864e5).toISOString(), created_at: nowI});
+    if (tx) db.notify_subs.push({id: crypto.randomUUID(), user_id: me, kind: 'task', target: tx.id, opts: {lead: 15}, created_at: nowI});
+    db.notify_subs.push({id: crypto.randomUUID(), user_id: me, kind: 'an', target: an0.id, opts: {ev: ['rec', 'task']}, created_at: nowI});
+    var tm = new Date(); tm.setDate(tm.getDate() + 1); tm.setHours(9, 0, 0, 0);
+    db.notify_subs.push({id: crypto.randomUUID(), user_id: me, kind: 'once', target: an0.id, opts: {text: 'Zważyć pisklęta', at: tm.toISOString(), link: {k: 'an', id: an0.id}}, created_at: nowI});
   }
   try { localStorage.setItem('zoo-log-lang2', P.lang || 'pl'); localStorage.setItem('v2theme', P.theme || 'light'); } catch (x) {}
   var cl = supabase.createClient(), gs = cl.auth.getSession, ready = cl.auth.signInWithPassword({email: 'diomid13a@gmail.com', password: 'secret123'});
