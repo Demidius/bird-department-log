@@ -171,8 +171,31 @@ function recTitle(r) {
     default: return n;
   }
 }
-const recsOf = animal => { const shared = new Set(animal.shared_history_ids || []); return D.rec.filter(r => r.department === animal.department && !r.f.place && (key(r.bird) === key(animal.name) || shared.has(r.id))); };
-const recsOfPlace = p => { const names = new Set(anOfPlace(p).map(a => key(a.name))); return D.rec.filter(r => r.department === p.department && (r.f.place ? key(r.f.place) === key(p.name) : names.has(key(r.bird)))); };
+// where the animal was at time t: its transfers (expo from → to), else the enclosure of its card; null before arrival, after leaving or when unknown
+function placeAt(a, t, mv) {
+  const n = key(a.name), arr = a.arrived ? new Date(a.arrived + 'T00:00').getTime() : NaN;
+  if (t < arr || (a.status === 'out' && D.rec.some(r => r.k === 'leave' && key(r.bird) === n && r.at <= t))) return null;
+  mv = mv || D.rec.filter(r => r.k === 'expo' && key(r.bird) === n).sort((x, y) => x.at - y.at);
+  let p = null, pAt = -Infinity; for (const r of mv) if (r.at <= t && r.f.to) { p = r.f.to; pAt = r.at; }
+  const ea = a.encl_at ? new Date(a.encl_at).getTime() : null;
+  if (ea != null && ea <= t && ea > pAt) p = a.encl;
+  if (p == null) { const nx = mv.find(r => r.at > t); p = nx ? nx.f.from || null : ea == null ? a.encl || null : null; }
+  return p;
+}
+// a record made for a place (f.place) belongs to the animals ticked in it (f.ani; f.noani — nobody) or, older records without that list,
+// to the animals that were in the place or in a place inside it at that time; temperature stays with the place (place.js makes the list)
+function placeRecFor(a, r, mv) {
+  if (r.k === 'temp' || r.f.noani || r.department !== a.department) return false;
+  if (Array.isArray(r.f.ani)) return r.f.ani.some(x => key(x) === key(a.name));
+  const at = placeAt(a, r.at, mv), pl = plByName(r.f.place); if (!at) return false;
+  return key(at) === key(r.f.place) || (!!pl && plDesc(pl.id).some(d => key(d.name) === key(at)));
+}
+const recsOf = animal => {
+  const shared = new Set(animal.shared_history_ids || []), n = key(animal.name), mv = D.rec.filter(r => r.k === 'expo' && key(r.bird) === n).sort((x, y) => x.at - y.at);
+  return D.rec.filter(r => r.department === animal.department && (r.f.place ? placeRecFor(animal, r, mv) : key(r.bird) === n || shared.has(r.id)));
+};
+// f.via: a record of one animal made from the place form — stays in the place journal after the animal moves out
+const recsOfPlace = p => { const names = new Set(anOfPlace(p).map(a => key(a.name))); return D.rec.filter(r => r.department === p.department && (r.f.place ? key(r.f.place) === key(p.name) : names.has(key(r.bird)) || key(r.f.via) === key(p.name))); };
 
 /* ---------- what is going on now ---------- */
 const gone = name => { const a = anByName(name); return !!(a && a.status === 'out'); };
