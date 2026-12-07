@@ -1,18 +1,20 @@
 // schedule.js — v2: «Now» and timed doses.
 // Tapping a task card (not its buttons) opens the record card of that event.
-// Treatment 2×/3× a day and observation «several times a day» get a time for each dose / check (f.times = ['08:00', …]).
+// Treatment 2×/3× a day and observation «several times a day» get a time for each dose / check (f.times = ['08:00', …]);
+// every other frequency (1× a day, every 2 days, once, morning, once a day, every 2–3 days, weekly…) — one optional time. Empty fields are fine.
+// A task due only on some days (every 2 days, every 2–3 days, weekly) uses its time only on the days it is due.
 // In «Now» the «Give» (score) button shows from 30 min before the time on; earlier — «Give at 14:00». «Now» re-renders once a minute.
 document.addEventListener('click', e => {
   if (e.target.closest('button,a,input,textarea,label')) return;
   const t = e.target.closest('.bl-task[data-trec]'); if (!t || !D.rec.some(r => r.id === t.dataset.trec)) return;
   st.tmenu = null; st.wmenu = null; go({scr: 'rcard', rec: t.dataset.trec, recFeeding: !!t.dataset.feedCard});
 });
-const SLOTS = f => f.kind === 'tstart' ? ({1: 2, 2: 3})[f.fv.freq] || 0 : f.kind === 'watch' ? (f.fv.freq === 0 ? 3 : 0) : 0;
-const timesLbl = k => k === 'tstart' ? L('Godziny podania', 'Время подачи', 'Dose times') : L('Godziny oceny', 'Время оценки', 'Check times');
+const SLOTS = f => f.kind === 'tstart' ? ({1: 2, 2: 3})[f.fv.freq] || 1 : f.kind === 'watch' ? (f.fv.freq === 0 ? 3 : 1) : 0;
+const timesLbl = (k, one) => k === 'tstart' ? (one ? L('Godzina podania', 'Время подачи', 'Dose time') : L('Godziny podania', 'Время подачи', 'Dose times')) : (one ? L('Godzina oceny', 'Время оценки', 'Check time') : L('Godziny oceny', 'Время оценки', 'Check times'));
 function timesBlock(f) {
   const n = SLOTS(f); if (!n) return '';
   if (Array.isArray(f.fv.times) && f.fv.tm0 == null) f.fv.times.forEach((t, i) => { f.fv['tm' + i] = t; });
-  return fld(timesLbl(f.kind), `<div class="tmrow">${[...Array(n)].map((_, i) => `<label class="tmi"><em>${i + 1}</em><input type="time" class="inp" data-in="fv.tm${i}" value="${esc(f.fv['tm' + i] || '')}"></label>`).join('')}</div>`);
+  return fld(timesLbl(f.kind, n === 1), `<div class="tmrow${n === 1 ? ' one' : ''}">${[...Array(n)].map((_, i) => `<label class="tmi">${n > 1 ? `<em>${i + 1}</em>` : ''}<input type="time" class="inp" data-in="fv.tm${i}" value="${esc(f.fv['tm' + i] || '')}"></label>`).join('')}</div>`);
 }
 const _medFormS = medForm;
 medForm = function () {
@@ -39,7 +41,7 @@ saveForm = function () {
 const _recDetailsS = recDetails;
 recDetails = function (r) {
   const out = _recDetailsS(r);
-  if ((r.k === 'tstart' || r.k === 'watch') && Array.isArray(r.f.times) && r.f.times.length) out.push([timesLbl(r.k), r.f.times.join(', ')]);
+  if ((r.k === 'tstart' || r.k === 'watch') && Array.isArray(r.f.times) && r.f.times.length) out.push([timesLbl(r.k, r.f.times.length === 1), r.f.times.join(', ')]);
   return out;
 };
 const slotAt = t => { const [h, m] = t.split(':').map(Number); return today0() + (h * 60 + m) * 60000; };
@@ -48,7 +50,8 @@ taskCards = function () {
   const T = _taskCardsS(), ends = new Map(activeTreatments().map(x => [x.r.id, x.end]));
   for (const x of T) {
     const r = x.rx || x.watch, tm = r && r.f.times; if (!tm || !tm.length) continue;
-    const per = x.rx ? (r.f.freq != null ? FREQ_N[r.f.freq] : 1) : ((r.f.freq ?? 3) === 0 ? 3 : 1); if (tm.length < per) continue;
+    const per = x.rx ? (r.f.freq != null ? FREQ_N[r.f.freq] : 1) : ((r.f.freq ?? 3) === 0 ? 3 : 1); if (tm.length < Math.max(1, per)) continue;
+    const daily = x.rx ? per >= 1 : ![4, 5].includes(r.f.freq ?? 3); if (!daily && !x.need) continue; // not due today: no time today
     const n = x.rx ? D.rec.filter(d => d.k === 'tdose' && key(d.bird) === key(r.bird) && d.at > r.at && d.at >= today0() && (!r.f.drug || !d.f.drug || key(d.f.drug) === key(r.f.drug))).length
       : D.rec.filter(d => d.k === 'score' && key(d.bird) === key(r.bird) && d.at >= r.at && d.at >= today0()).length;
     const end = x.rx && ends.get(r.id);

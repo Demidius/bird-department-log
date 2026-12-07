@@ -8,6 +8,7 @@
 // 3) «⋯» menu of an observation: «Edit observation» (reason, how often, how long, check times) for the author / admin.
 // 4) Record card of a running task (treatment, observation, feeding): the same buttons as its card in «Now» — Give / 1–5 / ⋯ —
 //    so it can be done from the card too (the buttons are taken from taskHTML, their handlers are the usual global ones).
+// 5) Record card: «Edit record» and «Delete» as clear buttons — card background and a frame (they were lost on the tinted window).
 
 /* 1) score buttons to the right of the text */
 const ux4Size = () => { const l = document.querySelector('.pc-list'); if (l) l.classList.toggle('cw440', l.clientWidth >= 500); };
@@ -23,7 +24,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 700px) 
 /* 2) time fields */
 document.head.insertAdjacentHTML('beforeend', '<style>.clrw:has(> input[type=time]) > .clrx{display:none!important}.clrw > input[type=time]{padding-right:10px!important}'
   + 'input[type=time]::-webkit-calendar-picker-indicator{display:none}input[type=time]{font-variant-numeric:tabular-nums}'
-  + '.tmrow{gap:6px}.tmi{gap:4px}.tmi .clrw{flex:1;min-width:0}.tmi input{width:100%;padding:0 6px!important;text-align:center}</style>');
+  + '.tmrow{gap:6px}.tmrow.one .tmi{flex:0 0 auto;width:150px}.tmi{gap:4px}.tmi .clrw{flex:1;min-width:0}.tmi input{width:100%;padding:0 6px!important;text-align:center}</style>');
 
 /* 3) edit an observation from its «⋯» menu */
 const _watchMenuE = watchMenu;
@@ -58,3 +59,7 @@ recCard = function () {
 };
 document.head.insertAdjacentHTML('beforeend', '<style>.rcact{margin-top:12px;padding:12px;border-radius:16px;background:var(--card);box-shadow:var(--shadow-card)}.rcact .acts{display:flex;gap:var(--space-2)}.rcact .acts .grow{flex:1}'
   + '.rcwhen{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:600 13px/1.2 var(--font-text);color:var(--muted)}.rcwhen b{color:var(--ink)}</style>');
+
+/* 5) Edit / Delete buttons of the record card */
+document.head.insertAdjacentHTML('beforeend', '<style>.cardscr .bl-btn[data-editrec],.cardscr .bl-btn[data-delrec]{background:var(--card);border:1.5px solid var(--ctl-line);box-shadow:var(--shadow-card)}'
+  + '.cardscr .bl-btn[data-delrec]{border-color:color-mix(in srgb, var(--health) 55%, var(--line))}</style>');
