@@ -27,6 +27,22 @@ with sync_playwright() as pw:
     rid = p.evaluate("taskCards().find(x => x.rx).rx.id")
     p.evaluate("id => go({scr: 'rcard', rec: id})", rid); p.wait_for_timeout(250)
     assert p.locator('.rcact [data-dose], .rcact .slotw, .rcact [data-tmenu]').count() >= 1
+    # 5) one optional time for every other frequency (observation «once a day», treatment «1× a day»)
+    p = page(b, 390, 844)
+    p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
+    click(p, '[data-add=an]'); click(p, '[data-kind=watch]'); click(p, '[data-fv=freq][data-i="3"]')
+    assert p.locator('.tmrow.one input[type=time]').count() == 1
+    shot(p, 'ux4_one_time')
+    p.fill('[data-in="fv.tm0"]', '07:30'); click(p, '[data-save]', t=600)
+    p.wait_for_function("__mock.db.records.some(r => (r.f || {}).k === 'watch' && (r.f.times || []).join() === '07:30')")
+    wid = p.evaluate("__mock.db.records.find(r => (r.f || {}).k === 'watch' && (r.f.times || []).join() === '07:30').id")
+    p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(250)
+    assert p.evaluate("id => taskCards().find(x => x.watch && x.watch.id === id).meta.includes('07:30')", wid)
+    p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
+    click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
+    assert p.locator('.tmrow.one input[type=time]').count() == 1, 'treatment 1x a day: one time field'
+    p.fill('#medin', 'One time'); click(p, '[data-save]', t=600)
+    p.wait_for_function("__mock.db.records.some(r => r.type === 'tstart' && r.f.drug === 'One time' && !r.f.times)")
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
-print('ux4 passed: score buttons to the right of the text on computer / tablet, time fields, edit observation, task buttons in the record card.')
+print('ux4 passed: score buttons to the right of the text on computer / tablet, time fields, edit observation, task buttons in the record card, one optional time.')

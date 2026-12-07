@@ -298,7 +298,7 @@ recCard = function () {
   const k = h.indexOf('</div><div class="cbar">'); return k >= 0 ? h.slice(0, k) + b + h.slice(k) : h;
 };
 const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
-const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || SLOTS(f) > 0;
+const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
 function ntfFormBlock() {
   const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';
   const o = f.ntf || {}, on = !!o.on, timed = ntfFormTimed(f), lead = o.lead ?? 15, each = ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check')})[f.kind] || L('każdego karmienia', 'каждого кормления', 'each feeding');
@@ -326,6 +326,7 @@ document.addEventListener('click', e => {
   if (b.dataset.ntfForm) f.ntf.on = !f.ntf.on; else f.ntf.lead = +b.dataset.ntfFlead;
   render();
 }, true);
+document.addEventListener('change', e => { const t = e.target, f = F(); if (f && f.ntf && f.ntf.on && t.dataset && /^fv\.tm\d$/.test(t.dataset.in || '')) setTimeout(render, 0); });
 document.addEventListener('change', e => { const t = e.target, f = F(); if (f && t.dataset && t.dataset.ntfFat && /^\d\d:\d\d$/.test(t.value)) { f.ntf = Object.assign(f.ntf || {}, {at: t.value}); setTimeout(render, 0); } });
 // a bell next to the time of a task in «Now» while its reminders are on (the task itself, or «tasks» of the animal's card)
 const _taskHTMLN = taskHTML;
