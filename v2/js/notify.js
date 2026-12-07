@@ -10,7 +10,7 @@
 //   Pushes go only to the user's enabled devices. The Edge Function «notify» sends them (every minute from pg_cron) and the
 //   service worker (sw.js) shows them; a tap opens the app at ?n=<kind>:<id>.
 // Prototype (window.__PROTO): no browser prompt and no push address; «Test notification» shows a preview banner in the app.
-// Where: «⋯» menus of a task (treatment, observation, feeding) — «Remind me»; a bell in the top bar of animal / enclosure /
+// Where: «⋯» menus of a task (treatment, observation, feeding), its record card and the forms that create one — «Remind me»; a bell in the top bar of animal / enclosure /
 //   species / record cards — what to be told about + one-time reminders; «More» → «Notifications» (scr 'ntf') — this device
 //   (on / off, test), other devices, all subscriptions (open, delete).
 // The tables missing (site before the migration) — everything here stays hidden.
@@ -289,8 +289,55 @@ document.addEventListener('change', async e => {
   if (t.dataset && t.dataset.ntfd) { NTD[t.dataset.ntfd] = t.value; return; }
   if (t.dataset && t.dataset.ntfAt) { const s = ntfSub('task', t.dataset.ntfAt); if (s && /^\d\d:\d\d$/.test(t.value)) { try { await ntfPut('task', s.target, Object.assign({}, s.opts, {at: t.value})); } catch (x) { toast(errText(x)); } setTimeout(render, 0); } }
 });
+// the same «Remind me» inside a task's record card and in the forms that create a task (treatment, observation, feeding)
+const _recCardT = recCard;
+recCard = function () {
+  const h = _recCardT(), id = st.rec; if (!NTF.on || !ntfRec(id) || !ntfLive(id)) return h;
+  const i = h.indexOf('<div class="scroll">'), j = i < 0 ? -1 : h.indexOf('<div class="sec">', i), b = `<div class="ntcard">${ntfTaskBlock(id)}</div>`;
+  if (j >= 0) return h.slice(0, j) + b + h.slice(j);
+  const k = h.indexOf('</div><div class="cbar">'); return k >= 0 ? h.slice(0, k) + b + h.slice(k) : h;
+};
+const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
+const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || SLOTS(f) > 0;
+function ntfFormBlock() {
+  const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';
+  const o = f.ntf || {}, on = !!o.on, timed = ntfFormTimed(f), lead = o.lead ?? 15, each = ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check')})[f.kind] || L('każdego karmienia', 'каждого кормления', 'each feeding');
+  const sub = !on ? L('powiadomienie tylko na twoje urządzenia', 'пуш только на твои устройства', 'a push to your devices only')
+    : timed ? (lead ? L(`${lead} min przed `, `за ${lead} мин до `, `${lead} min before `) : L('w chwili ', 'в момент ', 'at ')) + each : L('codziennie o ', 'каждый день в ', 'daily at ') + (o.at || '09:00');
+  return `<div class="ntfbox ntform"><button type="button" class="ntrow" data-ntf-form="1" role="switch" aria-checked="${on}">${ic('bell', 18)}<span><b>${L('Przypominaj mi', 'Напоминать мне', 'Remind me')}</b><small>${sub}</small></span><i class="ntsw"></i></button>
+  ${on ? (timed ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button type="button" class="bl-chip phrase" data-ntf-flead="${v}" aria-pressed="${lead === v}">${t}</button>`).join('')}</div>`
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) : ''}</div>`;
+}
+const ntfIntoForm = h => { const b = ntfFormBlock(), i = h.indexOf('<p class="err" id="ferr"'); return b && i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; };
+const _medFormN = medForm; medForm = function () { return ntfIntoForm(_medFormN()); };
+const _genericFormN = genericForm; genericForm = function () { return ntfIntoForm(_genericFormN()); };
+// after saving: a subscription for each task record the form created (one per animal)
+const _addRecordN = addRecord;
+addRecord = async function (kind) {
+  const f = st.add, o = f && f.ntf, want = !!(o && o.on && ntfFormKind(f) && kind === f.kind), timed = want && ntfFormTimed(f);
+  const r = await _addRecordN.apply(this, arguments);
+  if (want && (kind !== 'incub' || ntfTimes(r).length)) { try { await ntfPut('task', r.id, timed ? {lead: o.lead ?? 15} : {at: o.at || '09:00'}); } catch (x) {} }
+  return r;
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ntf-form],[data-ntf-flead]'), f = F(); if (!b || !f) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  f.ntf = f.ntf || {lead: 15, at: '09:00'};
+  if (b.dataset.ntfForm) f.ntf.on = !f.ntf.on; else f.ntf.lead = +b.dataset.ntfFlead;
+  render();
+}, true);
+document.addEventListener('change', e => { const t = e.target, f = F(); if (f && t.dataset && t.dataset.ntfFat && /^\d\d:\d\d$/.test(t.value)) { f.ntf = Object.assign(f.ntf || {}, {at: t.value}); setTimeout(render, 0); } });
+// a bell next to the time of a task in «Now» while its reminders are on (the task itself, or «tasks» of the animal's card)
+const _taskHTMLN = taskHTML;
+taskHTML = function (x) {
+  const h = _taskHTMLN(x); if (!NTF.on) return h;
+  const m = h.match(/data-trec="([^"]+)"/), id = m && m[1], ca = x.a && ntfSub('an', x.a.id);
+  if (!(id && ntfSub('task', id)) && !(ca && (ca.opts.ev || []).includes('task'))) return h;
+  return h.replace('<span class="when">', `<span class="when"><i class="ntmark" title="${L('Przypomnienia włączone', 'Напоминания включены', 'Reminders on')}">${ic('bell', 14, 2.4)}</i>`);
+};
 document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.ntfbox{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}'
+  + '.ntcard{margin-top:10px}.ntcard .ntfbox,.ntfbox.ntform{margin-top:0;padding-top:0;border-top:0}.ntcard .ntrow{background:var(--card);box-shadow:var(--shadow-card)}.ntfbox.ntform{margin:4px 0 8px}.ntfbox.ntform .ntrow{background:var(--card);box-shadow:var(--shadow-card)}'
   + '.ntrow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer}.ntrow>.bl-ico{color:var(--accent);flex:none}.ntrow>span{flex:1;min-width:0}'
   + '.ntrow b{display:block;font:700 15px/1.2 var(--font-text)}.ntrow small{display:block;margin-top:2px;font:500 12.5px/1.3 var(--font-text);color:var(--muted)}'
   + '.ntsw{flex:none;position:relative;display:block;width:44px;height:26px;border-radius:13px;background:var(--ctl-line);transition:background .15s}.ntsw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}'
@@ -299,6 +346,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.ntlead{padding:0 2px}.ntat{display:flex;align-items:center;gap:10px;padding:0 10px}.ntat>span:first-child{font:600 13px/1 var(--font-text);color:var(--muted)}.ntat .clrw{flex:none}.ntat .clrx{display:none!important}.ntat .inp{width:170px;padding-right:12px!important}'
   + '.topbar:has(.ntbell){gap:6px}.topbar:has(.ntbell)>span{min-width:0}.topbar:has(.ntbell) .tbcat{max-width:100%;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:37px}'
   + '.ntwarn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--health-soft);color:var(--ink);font:600 13px/1.3 var(--font-text)}.ntwarn>.bl-ico{color:var(--health);flex:none}.ntwarn span{flex:1}.ntwarn .bl-btn{flex:none;min-height:38px;padding:0 14px}'
+  + '.ntmark{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--accent)}.ntmark svg path:first-child{fill:currentColor}'
   + '.ntbell.on{color:var(--accent)}.ntbell.on svg path:first-child{fill:currentColor}'
   + '.app>.bl-sheet.ntsheet{z-index:30;overflow-y:auto}.app>.scrim.ntscrim{z-index:29}.ntevs{display:flex;flex-direction:column;gap:6px}.ntsheet .sec{margin:4px 2px 0}.ntsheet .mgrp{margin:0}'
   + '.ntonce{display:flex;flex-direction:column;gap:8px}.ntonce .frow{display:flex;gap:8px;margin:0}.ntonce .frow .inp{flex:1;min-width:0}.ntonce .bl-btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px}'
