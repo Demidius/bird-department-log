@@ -18,6 +18,13 @@ with sync_playwright() as pw:
       D.ph.push({id: crypto.randomUUID(), owner_type: 'bird', owner_id: a.id, path, created_at: new Date().toISOString()}); urls.set(thumbOf(path), 'data:image/gif;base64,R0lGODlhAQABAAAAACw='); render(); return r.id; })()""")
     src = p.evaluate("id => document.querySelector(`[data-rec='${id}'] .phw img`).getAttribute('src')", rid)
     assert src.startswith('data:image/gif'), src[:40]
+    # a form open over a scrolled journal: re-renders do not move the journal (no scroll anchoring drift — ux4 8)
+    p.evaluate("""(async () => { const a = D.an[3]; for (let i = 0; i < 30; i++) await addRecord('obs', a.name, a.species_id, {}, 'x' + i, Date.now() - i * 36e5); render(); })()"""); p.wait_for_timeout(600)
+    p.evaluate("document.querySelector('.app .scroll').scrollTop = 600"); p.wait_for_timeout(200)
+    y0 = p.evaluate("document.querySelector('.app .scroll').scrollTop")
+    p.evaluate("newAdd({step: 'form', kind: 'proc', target: 'animal', ani: D.an[1].id, from: 'direct'}); render()"); p.wait_for_timeout(300)
+    for i in range(3): p.locator('.bl-sheet [data-fv=res]').nth(i).click(); p.wait_for_timeout(250)
+    assert p.evaluate("document.querySelector('.app .scroll').scrollTop") == y0
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
 print('journal photo passed: a zoomed frame stays inside the badge.')

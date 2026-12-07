@@ -19,7 +19,7 @@ with sync_playwright() as pw:
 
     # 1) weighing: the list with weight boxes, one animal ticked off
     p.evaluate("id => go({scr: 'pcard', plc: id})", pid); p.wait_for_timeout(200)
-    click(p, '[data-add=pl]'); click(p, '[data-kind=proc]')
+    click(p, '[data-add=pl]'); click(p, '[data-kind=weigh]')
     assert p.locator('.pll .plk').count() == len(res), p.locator('.pll .plk').count()
     assert p.locator('.pll .plk input[data-in$=".w"]').count() == len(res)
     click(p, f'[data-plk="{res[0]}"]')
@@ -28,15 +28,18 @@ with sync_playwright() as pw:
     shot(p, 'pl1_weigh_list')
     for i, aid in enumerate(res[1:]): p.fill(f'[data-in="pa.{aid}.w"]', f'0,{i + 3}')
     click(p, '[data-save]', t=700)
-    rows = p.evaluate("n => __mock.db.records.filter(r => ((r.f || {}).k || r.type) === 'proc' && (r.f || {}).via === n).map(r => [r.bird, r.f.w, r.f.batch])", pname)
+    rows = p.evaluate("n => __mock.db.records.filter(r => ((r.f || {}).k || r.type) === 'weigh' && (r.f || {}).via === n).map(r => [r.bird, r.f.w, r.f.batch])", pname)
     assert len(rows) == len(res) - 1, rows
     assert len({r[2] for r in rows}) == 1 and rows[0][2], rows
     assert sorted(r[1] for r in rows) == [round(0.3 + 0.1 * i, 1) for i in range(len(res) - 1)], rows
     # place journal: one grouped row; the card of a weighed animal has its record, the ticked-off one not
     p.evaluate("id => go({scr: 'pcard', plc: id})", pid); p.wait_for_timeout(250)
-    assert p.locator('.cardscr .bl-rec .bgrp').count() == 1
-    p.locator('.cardscr .bl-rec .bgrp').scroll_into_view_if_needed(); p.wait_for_timeout(100); shot(p, 'pl2_place_journal')
-    has = lambda aid: p.evaluate("id => recsOf(anById(id)).some(r => r.k === 'proc' && r.f.via)", aid)
+    row = p.locator('.cardscr .bl-rec', has_text=f'· {len(res) - 1} zwierz')  # one row: «Ważenie · N zwierząt», details on the record page
+    assert row.count() == 1, p.inner_text('.cardscr')
+    row.scroll_into_view_if_needed(); p.wait_for_timeout(100); shot(p, 'pl2_place_journal')
+    row.click(); p.wait_for_timeout(300); assert p.locator('.plbatch .plrow').count() == len(res) - 1
+    p.evaluate("id => go({scr: 'pcard', plc: id})", pid); p.wait_for_timeout(250)
+    has = lambda aid: p.evaluate("id => recsOf(anById(id)).some(r => r.k === 'weigh' && r.f.via)", aid)
     assert has(res[1]) and not has(res[0])
     # 2) nobody ticked → one record of the place, f.noani
     click(p, '[data-add=pl]'); click(p, '[data-kind=env]')
