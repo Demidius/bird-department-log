@@ -6,6 +6,8 @@
 // action 'test'  — a signed-in user (JWT) sends a test notification to one of their own devices.
 // The task rules mirror the app (model.js activeTreatments / activeWatches, feeding.js feedingPlans, schedule.js times — one time
 // for every frequency except 2× / 3× a day and «several times a day»; a task due only on some days uses it only then).
+// Regular procedures (plans.js plOccs / plTasks): one reminder at the chosen time on a one-day task's day, on the first and the last day
+// of a period, and every day while overdue (the last 3 overdue occurrences), while some of its animals are still to do.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import webpush from "npm:web-push@3.6.7";
 
@@ -64,7 +66,7 @@ const FREQ_N = [1, 2, 3, 0.5, 0];
 const sameSubject = (w: World, r: Rec) => w.recs.filter((x) => x.dep === r.dep && key(x.bird) === key(r.bird));
 const gone = (w: World, name: string) => { const a = w.an.find((x) => key(x.name) === key(name)); return !!(a && a.status === "out"); };
 type Slot = { t: string; done: boolean };
-type Task = { r: Rec; kind: "tstart" | "watch" | "feed"; slots: Slot[] | null; dueToday: boolean; daily: boolean }; // slots null: no set times; daily false: due only on some days
+type Task = { r: Rec; kind: "tstart" | "watch" | "feed" | "plan"; slots: Slot[] | null; dueToday: boolean; daily: boolean; note?: (lang: Lang) => string }; // slots null: no set times; daily false: due only on some days
 
 function treatment(w: World, r: Rec): Task | null {
   if (gone(w, r.bird)) return null;
@@ -115,10 +117,56 @@ function feeding(w: World, r: Rec): Task {
   const day = ymd(w.now), given = new Set(w.recs.filter((x) => x.k === "feed_given" && x.f.feedPlan === r.id && x.f.feedDay === day).map((x) => x.f.feedTime));
   return { r, kind: "feed", slots: feedTimes(r).map((t) => ({ t, done: given.has(t) || atTime(w.t0, t) + 60000 <= r.at })), dueToday: true, daily: true };
 }
+/* regular procedures: dates are 'YYYY-MM-DD' (Warsaw days), counted here as day numbers */
+const dn = (s: unknown) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(s ?? "")); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY : NaN; };
+const ds = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
+const wdOf = (n: number) => (new Date(n * DAY).getUTCDay() + 6) % 7; // 0 = Monday
+const monthStart = (n: number, add = 0) => { const d = new Date(n * DAY); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + add, 1) / DAY; };
+type Occ = { key: string; from: number; to: number; day: boolean; skip: boolean };
+function planOccs(w: World, p: Rec, today: number): Occ[] {
+  const f = p.f, out: Occ[] = [], s0 = dn(f.s), start = Number.isFinite(s0) ? s0 : dn(ymd(p.at)), until = dn(f.until), last = Math.min(today, Number.isFinite(until) ? until : Infinity), lo = today - 60;
+  if (f.pm === 0) { const d = dn(f.d); if (d <= today) out.push({ key: f.d, from: d, to: d, day: true, skip: false }); }
+  else if (f.pm === 1) { const a = dn(f.from), b = dn(f.to); if (a <= today) out.push({ key: f.from, from: a, to: b, day: false, skip: false }); }
+  else if (f.pm === 2 || f.pm === 3) {
+    for (let t = Math.max(start, lo); t <= last; t++) {
+      const d = new Date(t * DAY), dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      if (f.pm === 2 ? (Array.isArray(f.wd) ? f.wd : []).includes(wdOf(t)) : d.getUTCDate() === Math.min(+f.md || 1, dim)) out.push({ key: ds(t), from: t, to: t, day: true, skip: false });
+    }
+  } else if (f.pm === 4) {
+    const n = Math.max(1, +f.n || 1), mon = +f.unit === 1, w0 = start - wdOf(start), m0 = monthStart(start);
+    for (let k = 0; k < 500; k++) {
+      const a = mon ? monthStart(m0, k * n) : w0 + k * n * 7, b = mon ? monthStart(m0, (k + 1) * n) - 1 : a + n * 7 - 1;
+      if (a > last) break; if (b < lo) continue;
+      out.push({ key: ds(a), from: Math.max(a, start), to: b, day: false, skip: false });
+    }
+  }
+  const xs = w.recs.filter((r) => r.k === "plan_x" && r.f.plan === p.id);
+  for (const o of out) {
+    const mv = xs.filter((r) => r.f.occ === o.key && r.f.act === "move").sort((a, b) => a.at - b.at).pop(); if (mv && Number.isFinite(dn(mv.f.to))) o.to = dn(mv.f.to);
+    o.skip = xs.some((r) => r.f.occ === o.key && r.f.act === "skip");
+  }
+  return out;
+}
+const PLK: [string, string, string][] = [["Kąpiel", "Купание", "Bath"], ["Ważenie", "Взвешивание", "Weighing"], ["Inny zabieg", "Другая процедура", "Other procedure"]];
+const planName = (lang: Lang, r: Rec) => r.f.pk === 2 && r.f.pname ? String(r.f.pname) : L(lang, ...(PLK[r.f.pk ?? 0] || PLK[0]));
+function plan(w: World, p: Rec): Task | null {
+  if (w.recs.some((r) => r.k === "plan_x" && r.f.plan === p.id && r.f.act === "end")) return null;
+  const an = (Array.isArray(p.f.ani) ? p.f.ani : []).map((n: string) => w.an.find((a) => key(a.name) === key(n) && a.status !== "out")).filter(Boolean) as Row[];
+  if (!an.length) return null;
+  const today = dn(ymd(w.now)), todo = (o: Occ) => { const done = new Set(w.recs.filter((r) => r.f.plan === p.id && r.f.occ === o.key && r.k !== "plan_x").map((r) => key(r.bird))); return an.filter((a) => !done.has(key(a.name))).length; };
+  const list = planOccs(w, p, today).filter((o) => !o.skip && o.from <= today && todo(o) > 0);
+  const late = list.filter((o) => o.to < today).slice(-3), now = list.find((o) => o.to >= today && (!o.day || o.to === today));
+  const left = (n: number) => (lang: Lang) => an.length > 1 ? L(lang, `zostało ${n} z ${an.length}`, `осталось ${n} из ${an.length}`, `${n} of ${an.length} left`) : "";
+  const say = (head: (lang: Lang) => string, n: number) => (lang: Lang) => [head(lang), left(n)(lang)].filter(Boolean).join(" · ");
+  let note: ((lang: Lang) => string) | null = null;
+  if (late.length) note = say((lang) => L(lang, "Termin minął", "Срок просрочен", "Overdue"), todo(late[late.length - 1]));
+  else if (now && (now.day || now.from === today || now.to === today)) note = say((lang) => now.day ? L(lang, "Dziś", "Сегодня", "Today") : now.to === today ? L(lang, "Ostatni dzień", "Последний день", "Last day") : L(lang, `Do ${ds(now.to).slice(8)}.${ds(now.to).slice(5, 7)}`, `До ${ds(now.to).slice(8)}.${ds(now.to).slice(5, 7)}`, `Until ${ds(now.to).slice(8)}.${ds(now.to).slice(5, 7)}`), todo(now));
+  return note ? { r: p, kind: "plan", slots: null, dueToday: true, daily: true, note } : null;
+}
 function liveTasks(w: World): Map<string, Task> {
   const out = new Map<string, Task>();
   for (const r of w.recs) {
-    const t = r.k === "tstart" ? treatment(w, r) : r.k === "watch" ? observation(w, r) : null;
+    const t = r.k === "tstart" ? treatment(w, r) : r.k === "watch" ? observation(w, r) : r.k === "plan" ? plan(w, r) : null;
     if (t) out.set(r.id, t);
   }
   for (const r of feedingPlans(w)) out.set(r.id, feeding(w, r));
@@ -139,7 +187,7 @@ function targetName(w: World, lang: Lang, k: string, id: string) {
   const r = w.byId.get(id); return r ? `${kindName(lang, r.k)} · ${r.f.place || r.bird}` : "";
 }
 const who = (w: World, id: string | null) => { const p = id ? w.prof.get(id) : null; return p ? p.display_name || p.login || "" : ""; };
-const taskName = (lang: Lang, t: Task) => t.kind === "tstart" ? t.r.f.drug || L(lang, "Leczenie", "Лечение", "Treatment") : t.kind === "watch" ? L(lang, "Obserwacja", "Наблюдение", "Observation") : L(lang, "Karmienie", "Кормление", "Feeding");
+const taskName = (lang: Lang, t: Task) => t.kind === "plan" ? planName(lang, t.r) : t.kind === "tstart" ? t.r.f.drug || L(lang, "Leczenie", "Лечение", "Treatment") : t.kind === "watch" ? L(lang, "Obserwacja", "Наблюдение", "Observation") : L(lang, "Karmienie", "Кормление", "Feeding");
 
 /* ---------- messages ---------- */
 type Msg = { user: string; key?: string; url: string; text: (lang: Lang) => [string, string] };
@@ -155,7 +203,7 @@ function taskMsgs(w: World, user: string, subId: string, t: Task, lead: number, 
   } else if (t.dueToday && isTime(dailyAt)) {
     const fire = atTime(w.t0, dailyAt);
     if (fire <= w.now && fire > w.now - WINDOW) out.push({ user, key: `t|${subId}|${t.r.id}|${ymd(w.t0)}|${dailyAt}`, url,
-      text: (lang) => [title(lang), L(lang, "Dziś jeszcze nie zrobione", "Сегодня ещё не сделано", "Not done yet today")] });
+      text: (lang) => [title(lang), t.note ? t.note(lang) : L(lang, "Dziś jeszcze nie zrobione", "Сегодня ещё не сделано", "Not done yet today")] });
   }
 }
 function reminders(w: World, subs: Row[], tasks: Map<string, Task>): Msg[] {
@@ -167,7 +215,9 @@ function reminders(w: World, subs: Row[], tasks: Map<string, Task>): Msg[] {
       const a = s.kind === "an" ? w.an.find((x) => x.id === s.target) : null, p = s.kind === "pl" ? w.pl.find((x) => x.id === s.target) : null;
       const names = new Set((a ? [a] : p ? residents(w, p) : []).map((x) => key(x.name)));
       for (const t of tasks.values()) {
-        const mine = t.r.f.place ? !!p && key(t.r.f.place) === key(p.name) : names.has(key(t.r.bird)) && t.r.dep === ((a || p)!.department || "ptaszarnia");
+        const dep = t.r.dep === ((a || p)!.department || "ptaszarnia"); // a regular procedure: its enclosure, or any of its animals
+        const mine = t.kind === "plan" ? dep && ((!!p && !!t.r.f.place && key(t.r.f.place) === key(p.name)) || (Array.isArray(t.r.f.ani) ? t.r.f.ani : []).some((n: string) => names.has(key(n))))
+          : t.r.f.place ? !!p && key(t.r.f.place) === key(p.name) : names.has(key(t.r.bird)) && dep;
         if (mine && !direct.has(s.user_id + "|" + t.r.id)) taskMsgs(w, s.user_id, s.id, t, 0, "09:00", out);
       }
     } else if (s.kind === "once") {
