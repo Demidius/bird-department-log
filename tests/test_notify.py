@@ -63,7 +63,7 @@ with sync_playwright() as pw:
     n0 = len(subs(p)); click(p, '.ntcard [data-ntf-task]', t=400); assert len(subs(p)) == n0 + 1 and p.locator('.ntcard [data-ntf-task][aria-checked=true]').count() == 1
     # the task in «Now» shows a bell while reminders are on
     p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(250)
-    assert p.locator(f'.bl-task[data-trec="{rid}"] .ntmark').count() == 1
+    assert p.locator(f'.bl-task[data-trec="{rid}"] .ntmark:visible').count() == 1  # (the phone copy of «when» floats in the text — ux4 6)
     shot(p, 'notify_rcard')
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')

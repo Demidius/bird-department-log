@@ -23,6 +23,17 @@ SAMPLE_JS = """(() => { const db = __mock.db, me = __mock.users[0].id, A = db.co
   R('birth', A[2].name, {n: 1, par: [A[0].name, A[2].name], kids: [A[3].name]}, '', 15 * D);
   A[3].parents = [A[0].id, A[2].id];
   db.collection.push({id: id(), name: 'Owocożer wspaniały - grupa', species_id: A[28].species_id, sex: '', ring: '', chip: '', encl: P[7].name, encl_at: new Date(now - 30 * D).toISOString(), status: 'active', note: '', names: [], locked: [], grp: {m: 0, f: 0, u: 0, j: 0, unk: true, about: 'ok. 20'}, parents: [], created_by: me, created_at: new Date().toISOString()});
+  // regular procedures (plans.js) and an expected hatching that has come
+  const ymdS = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }, td = new Date(now), wd = (td.getDay() + 6) % 7;
+  const plc = P.find(p => A.filter(a => a.encl === p.name).length >= 3) || P[2], res = A.filter(a => a.encl === plc.name), mkey = ymdS(new Date(td.getFullYear(), td.getMonth(), 1).getTime());
+  const wp = R('obs', plc.name, {k: 'plan', pk: 1, pm: 4, n: 1, unit: 1, wu: 'kg', s: mkey, ani: res.map(a => a.name), place: plc.name}, 'Ważenie całej woliery raz w miesiącu', 6 * D, null);
+  res.slice(0, 2).forEach((a, i) => R('obs', a.name, {k: 'weigh', w: [0.42, 0.39][i], wu: 'kg', plan: wp.id, occ: mkey, batch: wp.id + '|' + mkey, via: plc.name}, '', (0.3 - i * 0.1) * D));
+  R('obs', A[22].name, {k: 'plan', pk: 0, pm: 2, wd: [wd, (wd + 3) % 7], s: ymdS(now), ani: [A[22].name]}, 'Kąpiel dwa razy w tygodniu', 14 * D);
+  R('obs', A[5].name, {k: 'plan', pk: 2, pname: 'Przycięcie pazurów', pm: 1, from: ymdS(now - 10 * D), to: ymdS(now - 2 * D), ani: [A[5].name]}, '', 10 * D);
+  const plc2 = P.find(p => p !== plc && A.filter(a => a.encl === p.name).length >= 2);
+  if (plc2) R('obs', plc2.name, {k: 'plan', pk: 0, pm: 4, n: 1, unit: 0, s: ymdS(now), ani: A.filter(a => a.encl === plc2.name).map(a => a.name), place: plc2.name}, 'Kąpiel raz w tygodniu', 2 * D, null);
+  const eb = A.find((a, i) => i > 8 && i !== 13 && i !== 22 && ((db.species.find(s => s.id === a.species_id) || {}).info || {}).group === 'bird');
+  if (eb) R('incub', eb.name, {days: 20}, '', 21 * D);
   return loadAll().then(render); })()"""
 
 SER_JS = r"""(() => {
