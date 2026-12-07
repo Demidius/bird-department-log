@@ -41,7 +41,9 @@ const isTime = (t: unknown) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\
 const KIND: Record<string, [string, string, string]> = {
   injury: ["Uraz / objaw", "Травма / симптом", "Injury / symptom"], tstart: ["Nowe zlecenie", "Новое назначение", "New prescription"],
   tdose: ["Podanie leku", "Подача лекарства", "Medication given"], tend: ["Koniec leczenia", "Конец лечения", "Treatment ended"],
-  proc: ["Zabieg / ważenie", "Процедура / взвешивание", "Procedure / weighing"], obs: ["Zachowanie / notatka", "Поведение / заметка", "Behaviour / note"],
+  proc: ["Zabieg", "Процедура", "Procedure"], weigh: ["Ważenie", "Взвешивание", "Weighing"],
+  plan: ["Zadanie okresowe", "Регулярная процедура", "Regular procedure"], plan_x: ["Zadanie okresowe — zmiana", "Регулярная процедура — изменение", "Regular procedure — change"],
+  exq: ["Jeszcze nie nastąpiło", "Ещё не произошло", "Not yet happened"], obs: ["Zachowanie / notatka", "Поведение / заметка", "Behaviour / note"],
   watch: ["Pod obserwacją", "На наблюдении", "Under observation"], wend: ["Koniec obserwacji", "Конец наблюдения", "Observation ended"],
   score: ["Ocena", "Оценка", "Score"], mate: ["Kopulacja", "Копуляция", "Mating"], lay: ["Jajo", "Яйцо", "Egg"],
   incub: ["Wysiadywanie", "Насиживание", "Incubation"], hatch: ["Wyklucie", "Выклев", "Hatching"], fledge: ["Opuszczenie gniazda", "Выход из гнезда", "Fledging"],
