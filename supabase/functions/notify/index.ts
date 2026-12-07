@@ -127,8 +127,9 @@ const placeOf = (w: World, a: Row) => {
   return mv ? mv.f.to : a.encl;
 };
 const residents = (w: World, p: Row) => w.an.filter((a) => a.status !== "out" && (a.department || "ptaszarnia") === (p.department || "ptaszarnia") && key(placeOf(w, a)) === key(p.name));
-const animalRec = (a: Row, r: Rec) => !r.f.place && r.dep === (a.department || "ptaszarnia") && (key(r.bird) === key(a.name) || (a.shared_history_ids || []).includes(r.id));
-const placeRec = (w: World, p: Row, r: Rec) => r.dep === (p.department || "ptaszarnia") && (r.f.place ? key(r.f.place) === key(p.name) : residents(w, p).some((a) => key(a.name) === key(r.bird)));
+// a place record listing the ticked animals (f.ani) also counts for them; a record of one animal made from the place form (f.via) also counts for the place
+const animalRec = (a: Row, r: Rec) => r.dep === (a.department || "ptaszarnia") && (r.f.place ? Array.isArray(r.f.ani) && r.f.ani.some((x: string) => key(x) === key(a.name)) : key(r.bird) === key(a.name) || (a.shared_history_ids || []).includes(r.id));
+const placeRec = (w: World, p: Row, r: Rec) => r.dep === (p.department || "ptaszarnia") && (r.f.place ? key(r.f.place) === key(p.name) : key(r.f.via) === key(p.name) || residents(w, p).some((a) => key(a.name) === key(r.bird)));
 function targetName(w: World, lang: Lang, k: string, id: string) {
   if (k === "an") return w.an.find((a) => a.id === id)?.name || "";
   if (k === "pl") return w.pl.find((p) => p.id === id)?.name || "";
@@ -177,7 +178,7 @@ function reminders(w: World, subs: Row[], tasks: Map<string, Task>): Msg[] {
 }
 async function changes(w: World, db: Row, subs: Row[], events: Row[]): Promise<Msg[]> {
   const out: Msg[] = [], push = (s: Row, ev: Row, url: string, text: (lang: Lang) => [string, string]) => { if (s.user_id !== ev.actor) out.push({ user: s.user_id, key: `e|${ev.id}|${s.user_id}`, url, text }); };
-  const has = (s: Row, e: string) => (s.opts?.ev || []).includes(e);
+  const has = (s: Row, e: string) => (s.opts?.ev || []).includes(e), batches = new Set<string>(); // records saved together for several animals: one push per subscription
   for (const ev of events) {
     if (ev.tbl === "records") {
       let r = w.byId.get(ev.row_id);
@@ -187,8 +188,9 @@ async function changes(w: World, db: Row, subs: Row[], events: Row[]): Promise<M
         for (const s of subs) {
           if (!has(s, "rec")) continue;
           const a = s.kind === "an" ? w.an.find((x) => x.id === s.target) : null, p = s.kind === "pl" ? w.pl.find((x) => x.id === s.target) : null;
-          if ((a && animalRec(a, rr)) || (p && placeRec(w, p, rr)) || (s.kind === "sp" && rr.sp === s.target))
-            push(s, ev, url, (lang) => [`${L(lang, "Nowy wpis", "Новая запись", "New record")} · ${targetName(w, lang, s.kind, s.target)}`, cut(`${kindName(lang, rr.k)}${rr.note ? ": " + rr.note : ""}${author ? " — " + author : ""}`, 200)]);
+          if (!((a && animalRec(a, rr)) || (p && placeRec(w, p, rr)) || (s.kind === "sp" && rr.sp === s.target))) continue;
+          if (rr.f.batch) { const bk = s.id + "|" + rr.f.batch; if (batches.has(bk)) continue; batches.add(bk); }
+          push(s, ev, url, (lang) => [`${L(lang, "Nowy wpis", "Новая запись", "New record")} · ${targetName(w, lang, s.kind, s.target)}`, cut(`${kindName(lang, rr.k)}${rr.note ? ": " + rr.note : ""}${author ? " — " + author : ""}`, 200)]);
         }
       } else for (const s of subs) if (s.kind === "rec" && s.target === rr.id && has(s, "edit"))
         push(s, ev, url, (lang) => [`${L(lang, "Zmiana wpisu", "Изменение записи", "Record changed")} · ${rr.f.place || rr.bird}`, cut(`${kindName(lang, rr.k)}${author ? " — " + author : ""}`, 200)]);
