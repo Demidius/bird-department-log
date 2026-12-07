@@ -4,7 +4,8 @@
 //   queued changes (new record, card / record edited, new comment). Each user gets them only on their own enabled devices,
 //   never about their own changes. Times are Europe/Warsaw.
 // action 'test'  — a signed-in user (JWT) sends a test notification to one of their own devices.
-// The task rules mirror the app (model.js activeTreatments / activeWatches, feeding.js feedingPlans, schedule.js times).
+// The task rules mirror the app (model.js activeTreatments / activeWatches, feeding.js feedingPlans, schedule.js times — one time
+// for every frequency except 2× / 3× a day and «several times a day»; a task due only on some days uses it only then).
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import webpush from "npm:web-push@3.6.7";
 
@@ -61,7 +62,7 @@ const FREQ_N = [1, 2, 3, 0.5, 0];
 const sameSubject = (w: World, r: Rec) => w.recs.filter((x) => x.dep === r.dep && key(x.bird) === key(r.bird));
 const gone = (w: World, name: string) => { const a = w.an.find((x) => key(x.name) === key(name)); return !!(a && a.status === "out"); };
 type Slot = { t: string; done: boolean };
-type Task = { r: Rec; kind: "tstart" | "watch" | "feed"; slots: Slot[] | null; dueToday: boolean }; // slots null: no set times
+type Task = { r: Rec; kind: "tstart" | "watch" | "feed"; slots: Slot[] | null; dueToday: boolean; daily: boolean }; // slots null: no set times; daily false: due only on some days
 
 function treatment(w: World, r: Rec): Task | null {
   if (gone(w, r.bird)) return null;
@@ -72,9 +73,9 @@ function treatment(w: World, r: Rec): Task | null {
   const doses = later.filter((x) => x.k === "tdose" && (!r.f.drug || !x.f.drug || key(x.f.drug) === key(r.f.drug)));
   const todays = doses.filter((x) => x.at >= w.t0).length, per = r.f.freq != null ? FREQ_N[r.f.freq] ?? 1 : 1;
   const tm: string[] = Array.isArray(r.f.times) ? r.f.times.filter(isTime) : [];
-  const slots = per >= 1 && tm.length >= per ? tm.map((t, i) => ({ t, done: i < todays })) : null;
   const dueToday = per >= 1 ? todays < per : per === 0.5 ? !doses.some((x) => x.at >= w.t0 - DAY) : per === 0 ? !doses.length : false;
-  return { r, kind: "tstart", slots, dueToday };
+  const slots = tm.length >= Math.max(1, per) ? tm.map((t, i) => ({ t, done: per >= 1 ? i < todays : !dueToday })) : null;
+  return { r, kind: "tstart", slots, dueToday, daily: per >= 1 };
 }
 function observation(w: World, r: Rec): Task | null {
   if (gone(w, r.bird)) return null;
@@ -87,7 +88,7 @@ function observation(w: World, r: Rec): Task | null {
   const last = scores.length ? scores[scores.length - 1].at : r.at - every * DAY;
   const dueToday = every > 1 ? w.t0 - midnight(last) >= every * DAY : todays < per;
   const tm: string[] = Array.isArray(r.f.times) ? r.f.times.filter(isTime) : [];
-  return { r, kind: "watch", slots: per === 3 && tm.length >= 3 ? tm.map((t, i) => ({ t, done: i < todays })) : null, dueToday };
+  return { r, kind: "watch", slots: tm.length >= per ? tm.map((t, i) => ({ t, done: every > 1 ? !dueToday : i < todays })) : null, dueToday, daily: every === 1 };
 }
 const feedTimes = (r: Rec): string[] => Array.isArray(r.f.feedTimes) ? [...new Set(r.f.feedTimes.filter(isTime) as string[])].sort() : [];
 const feedDuration = (r: Rec) => { const v = r.f.feedDuration; return (Number.isSafeInteger(v) && v > 0) || v === "open" ? v : r.k === "incub" ? "incub" : "open"; };
@@ -110,7 +111,7 @@ function feedingPlans(w: World): Rec[] {
 }
 function feeding(w: World, r: Rec): Task {
   const day = ymd(w.now), given = new Set(w.recs.filter((x) => x.k === "feed_given" && x.f.feedPlan === r.id && x.f.feedDay === day).map((x) => x.f.feedTime));
-  return { r, kind: "feed", slots: feedTimes(r).map((t) => ({ t, done: given.has(t) || atTime(w.t0, t) + 60000 <= r.at })), dueToday: true };
+  return { r, kind: "feed", slots: feedTimes(r).map((t) => ({ t, done: given.has(t) || atTime(w.t0, t) + 60000 <= r.at })), dueToday: true, daily: true };
 }
 function liveTasks(w: World): Map<string, Task> {
   const out = new Map<string, Task>();
@@ -144,7 +145,7 @@ function taskMsgs(w: World, user: string, subId: string, t: Task, lead: number, 
   if (t.slots) {
     for (const d of [0, 1]) for (const s of t.slots) {
       const day0 = d ? addDays(w.t0, 1) : w.t0, at = atTime(day0, s.t), fire = at - lead * 60000;
-      if (fire > w.now || fire <= w.now - WINDOW || (d === 0 && s.done) || at < t.r.at) continue;
+      if (fire > w.now || fire <= w.now - WINDOW || (d === 0 && s.done) || at < t.r.at || (!t.daily && d === 1)) continue;
       out.push({ user, key: `t|${subId}|${t.r.id}|${ymd(day0)}|${s.t}|${lead}`, url,
         text: (lang) => [title(lang), lead ? L(lang, `Za ${lead} min, o ${s.t}`, `Через ${lead} мин, в ${s.t}`, `In ${lead} min, at ${s.t}`) : L(lang, `Teraz, ${s.t}`, `Сейчас, ${s.t}`, `Now, ${s.t}`)] });
     }
