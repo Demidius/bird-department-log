@@ -9,6 +9,24 @@ with sync_playwright() as pw:
         p = page(b, w, h); click(p, '.pc-rail [data-scr=now]')
         r = p.evaluate("(() => { const t = document.querySelector('.bl-task:has(.bl-score)'); const s = t.querySelector('.acts').getBoundingClientRect(), x = t.querySelector('.tt').getBoundingClientRect(); return s.left >= x.right - 1; })()")
         assert r == side, (w, r)
+    # 2) time fields: no clear cross; 3) observation «⋯» → edit
+    p = page(b, 390, 844); click(p, '[data-wmenu]'); assert p.locator('[data-editwatch]').count() == 1
+    click(p, '[data-editwatch]'); assert p.evaluate("!!(st.add && st.add.edit && st.add.kind === 'watch')"), p.evaluate("st.add && st.add.kind")
+    click(p, '[data-fv=freq][data-i="0"]'); assert p.locator('.tmi .clrx:visible').count() == 0
+    # 4) task buttons in the record card
+    click(p, '.bl-x[data-close=add]') if p.locator('.bl-x[data-close=add]').count() else None
+    p.evaluate("st.add = null; st.cf = ''; render()")
+    wid = p.evaluate("taskCards().find(x => x.watch && x.act === 'score').watch.id")
+    p.evaluate("id => go({scr: 'rcard', rec: id})", wid); p.wait_for_timeout(250)
+    assert p.locator('.rcact [data-score]').count() == 5
+    shot(p, 'ux4_rcard_before')
+    n = p.evaluate("__mock.db.records.filter(r => (r.f || {}).k === 'score').length")
+    click(p, '.rcact [data-score][data-n="4"]', t=500)
+    assert p.evaluate("__mock.db.records.filter(r => (r.f || {}).k === 'score').length") == n + 1
+    shot(p, 'ux4_rcard_score')
+    rid = p.evaluate("taskCards().find(x => x.rx).rx.id")
+    p.evaluate("id => go({scr: 'rcard', rec: id})", rid); p.wait_for_timeout(250)
+    assert p.locator('.rcact [data-dose], .rcact .slotw, .rcact [data-tmenu]').count() >= 1
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
-print('ux4 passed: score buttons to the right of the text on computer / tablet.')
+print('ux4 passed: score buttons to the right of the text on computer / tablet, time fields, edit observation, task buttons in the record card.')

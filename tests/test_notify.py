@@ -1,4 +1,4 @@
-# notify.js: task «⋯» menu → «Remind me» (lead time), card bell → events + one-time reminder, «More» → «Notifications»
+# notify.js: task «⋯» menu, record card and new-task form → «Remind me» (lead time), card bell → events + one-time reminder, «More» → «Notifications»
 # (this device on / off, test notification, subscriptions listed, opened, deleted), back button closes the bell sheet.
 # Only own rows (user_id); pushes go only to the user's enabled devices. Reuses test_newui.py helpers.
 import pathlib, sys
@@ -55,9 +55,28 @@ with sync_playwright() as pw:
     p.evaluate("id => { NTF_OPEN = ['an', id]; render(); }", aid); p.wait_for_timeout(300)
     assert p.evaluate("st.scr") == 'card' and p.evaluate("st.ani") == aid
     assert p.evaluate("ntfLink('https://x/v2/?n=rec:' + 'a'.repeat(8) + '-aaaa-aaaa-aaaa-' + 'a'.repeat(12))") and not p.evaluate("ntfLink('https://x/v2/?n=evil:1')")
+    # «Remind me» in the record card of a task and in the form that creates one
+    rid = p.evaluate("taskCards().find(x => x.rx).rx.id")
+    p.evaluate("id => go({scr: 'rcard', rec: id})", rid); p.wait_for_timeout(250)
+    assert p.locator('.ntcard [data-ntf-task]').count() == 1
+    if p.locator('.ntcard [data-ntf-task][aria-checked=true]').count(): click(p, '.ntcard [data-ntf-task]', t=400)
+    n0 = len(subs(p)); click(p, '.ntcard [data-ntf-task]', t=400); assert len(subs(p)) == n0 + 1 and p.locator('.ntcard [data-ntf-task][aria-checked=true]').count() == 1
+    # the task in «Now» shows a bell while reminders are on
+    p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(250)
+    assert p.locator(f'.bl-task[data-trec="{rid}"] .ntmark').count() == 1
+    shot(p, 'notify_rcard')
+    p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
+    click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
+    assert p.locator('[data-ntf-form][aria-checked=false]').count() == 1
+    click(p, '[data-ntf-form]'); assert p.locator('[data-ntf-form][aria-checked=true]').count() == 1
+    p.fill('#medin', 'Notify test'); click(p, '[data-save]', t=600)
+    p.wait_for_function("__mock.db.records.some(r => r.type === 'tstart' && r.f.drug === 'Notify test')")
+    nid = p.evaluate("__mock.db.records.find(r => r.f.drug === 'Notify test').id")
+    p.wait_for_function("id => __mock.db.notify_subs.some(s => s.kind === 'task' && s.target === id)", arg=nid)
+    shot(p, 'notify_form')
     # only own rows
     p.evaluate("__mock.db.notify_subs.push({id: crypto.randomUUID(), user_id: 'someone-else', kind: 'an', target: 'x', opts: {ev: ['rec']}})")
-    p.evaluate("LOAD.ntf().then(render)"); p.wait_for_timeout(200); assert p.evaluate("NTF.subs.length") == 2
+    n1 = p.evaluate("NTF.subs.length"); p.evaluate("LOAD.ntf().then(render)"); p.wait_for_timeout(200); assert p.evaluate("NTF.subs.length") == n1
     assert not overflow(p), overflow(p)
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
