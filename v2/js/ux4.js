@@ -9,6 +9,12 @@
 // 4) Record card of a running task (treatment, observation, feeding): the same buttons as its card in «Now» — Give / 1–5 / ⋯ —
 //    so it can be done from the card too (the buttons are taken from taskHTML, their handlers are the usual global ones).
 // 5) Record card: «Edit record» and «Delete» as clear buttons — card background and a frame (they were lost on the tinted window).
+// 6) Phone «Now»: the text of a task uses the whole width — «today / overdue» floats at the top right inside the text (no empty column under it).
+// 7) Back to a screen (phone «back» or the arrow) returns to where it was scrolled — e.g. a record card → an animal card → back.
+// 8) No drift of a scrolled list while a form is open (every change re-renders the screen; badges and photos filled in after it made the
+//    browser's scroll anchoring move the list a little each time) — scroll anchoring off for the app's scroll areas.
+// 9) Drop-down lists (select.js): the search box only when the list has more options than «Most buttons» — a short list (a drop-down only
+//    because one option is long, e.g. «When» of a regular task) just opens.
 
 /* 1) score buttons to the right of the text */
 const ux4Size = () => { const l = document.querySelector('.pc-list'); if (l) l.classList.toggle('cw440', l.clientWidth >= 500); };
@@ -63,3 +69,30 @@ document.head.insertAdjacentHTML('beforeend', '<style>.rcact{margin-top:12px;pad
 /* 5) Edit / Delete buttons of the record card */
 document.head.insertAdjacentHTML('beforeend', '<style>.cardscr .bl-btn[data-editrec],.cardscr .bl-btn[data-delrec]{background:var(--card);border:1.5px solid var(--ctl-line);box-shadow:var(--shadow-card)}'
   + '.cardscr .bl-btn[data-delrec]{border-color:color-mix(in srgb, var(--health) 55%, var(--line))}</style>');
+
+/* 6) phone «Now»: task text over the whole width */
+const _taskHTMLW = taskHTML;
+taskHTML = function (x) {
+  const h = _taskHTMLW(x), m = h.match(/<span class="when">([\s\S]*?)<\/span>/); if (!m || !m[1].trim()) return h;
+  return h.replace('<div class="tt">', `<div class="tt"><span class="when wfl">${m[1]}</span>`);
+};
+document.head.insertAdjacentHTML('beforeend', '<style>.bl-task:not(.pc-list .bl-task)>.tt{grid-column:2/-1;display:block}.bl-task:not(.pc-list .bl-task)>.tt>*{display:block}.bl-task:not(.pc-list .bl-task):has(.tt>.wfl)>.when{display:none}'
+  + '.bl-task:not(.pc-list .bl-task)>.tt>.wfl{float:right;margin:0 0 0 10px}.pc-list .bl-task .wfl{display:none}</style>');
+
+/* 7) back restores the scroll of the screen: kept in the history entry when leaving it */
+const scrollEl = () => document.querySelector('#app .cardscr .scroll') || document.querySelector('#app .scroll');
+addEventListener('DOMContentLoaded', () => {
+  const _goS = go;
+  go = function (o) { try { const s = scrollEl(); if (s && history.state && history.state.v2) history.replaceState(Object.assign({}, history.state, {sy: s.scrollTop}), ''); } catch (x) {} return _goS(o); };
+});
+window.addEventListener('popstate', e => { const y = e.state && e.state.sy; if (y) requestAnimationFrame(() => { const s = scrollEl(); if (s) s.scrollTop = y; }); });
+
+/* 8) no scroll anchoring: re-renders keep the list exactly where it was */
+document.head.insertAdjacentHTML('beforeend', '<style>#app .scroll,#app .shbody{overflow-anchor:none}</style>');
+
+/* 9) short drop-down lists without the search box */
+const _ddApplyS = ddApply;
+ddApply = function () {
+  _ddApplyS();
+  document.querySelectorAll('#app .dd.open .dd-panel').forEach(p => { const l = p.querySelector('.dd-list'), q = p.querySelector('.dd-q'); if (l && q && l.children.length <= ddLim().max) q.remove(); });
+};
