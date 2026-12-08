@@ -73,13 +73,23 @@ taskHTML = function (x) {
   const last = D.rec.filter(r => r.k === 'score' && r.department === w.department && key(r.bird) === key(w.bird)
     && r.at >= w.at && r.at >= today0() && r.at <= Date.now() && (r.f.of === w.id || (!r.f.of && singleWatch)))
     .sort((a, b) => b.at - a.at)[0];
-  if (!last || !canEditRec(last)) return h;
-  const btn = `<button class="bl-btn undodose" data-undorec="${esc(last.id)}" aria-label="${L('Cofnij ostatnią ocenę', 'Отменить последнюю оценку', 'Undo last score')}">${ic('back', 16)}<span>${L('Cofnij', 'Отменить', 'Undo')}</span></button>`;
-  const menu = h.indexOf(`<button class="bl-btn icon" data-wmenu="${w.id}"`);
-  if (menu >= 0) return h.slice(0, menu) + btn + h.slice(menu);
+  if (!last) return h;
+  const undo = canEditRec(last) ? `<button class="bl-btn undodose" data-undorec="${esc(last.id)}" aria-label="${L('Cofnij ostatnią ocenę', 'Отменить последнюю оценку', 'Undo last score')}">${ic('back', 16)}<span>${L('Cofnij', 'Отменить', 'Undo')}</span></button>` : '';
+  const endWatch = `<button class="bl-btn tint grow" data-end-watch-now="${esc(w.id)}">${ic('check', 18, 2.4)}${L('Zakończ obserwację', 'Закончить наблюдение', 'End observation')}</button>`;
+  const buttons = undo + endWatch;
   const end = h.lastIndexOf('</div>');
-  return end < 0 ? h : h.slice(0, end) + `<div class="acts">${btn}</div>` + h.slice(end);
+  return end < 0 ? h : h.slice(0, end) + `<div class="acts">${buttons}</div>` + h.slice(end);
 };
+document.addEventListener('click', async e => {
+  const button = e.target.closest('[data-end-watch-now]');
+  if (!button) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const watch = activeWatches().find(x => x.r.id === button.dataset.endWatchNow)?.r;
+  if (!watch || !canWrite()) return;
+  button.disabled = true;
+  try { await quick('wend', watch, {of: watch.id}); }
+  finally { button.disabled = false; }
+}, true);
 
 /* 5) enclosure card: residents first, temperature folded */
 const _placeCardTT = placeCard;
