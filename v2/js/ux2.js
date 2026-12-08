@@ -64,6 +64,23 @@ taskHTML = function (x) {
   const i = h.indexOf(`<button class="bl-btn icon" data-tmenu="${r.id}"`); return i < 0 ? h : h.slice(0, i) + btn + h.slice(i);
 };
 
+// Let the author (or an admin) undo today's latest score without ending observation.
+const _taskHTMLScoreUndo = taskHTML;
+taskHTML = function (x) {
+  let h = _taskHTMLScoreUndo(x); const w = x.watch;
+  if (!w || !canWrite()) return h;
+  const singleWatch = activeWatches().filter(y => y.r.department === w.department && key(y.r.bird) === key(w.bird)).length === 1;
+  const last = D.rec.filter(r => r.k === 'score' && r.department === w.department && key(r.bird) === key(w.bird)
+    && r.at >= w.at && r.at >= today0() && r.at <= Date.now() && (r.f.of === w.id || (!r.f.of && singleWatch)))
+    .sort((a, b) => b.at - a.at)[0];
+  if (!last || !canEditRec(last)) return h;
+  const btn = `<button class="bl-btn undodose" data-undorec="${esc(last.id)}" aria-label="${L('Cofnij ostatnią ocenę', 'Отменить последнюю оценку', 'Undo last score')}">${ic('back', 16)}<span>${L('Cofnij', 'Отменить', 'Undo')}</span></button>`;
+  const menu = h.indexOf(`<button class="bl-btn icon" data-wmenu="${w.id}"`);
+  if (menu >= 0) return h.slice(0, menu) + btn + h.slice(menu);
+  const end = h.lastIndexOf('</div>');
+  return end < 0 ? h : h.slice(0, end) + `<div class="acts">${btn}</div>` + h.slice(end);
+};
+
 /* 5) enclosure card: residents first, temperature folded */
 const _placeCardTT = placeCard;
 placeCard = function () {
