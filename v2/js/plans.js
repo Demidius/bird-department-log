@@ -115,7 +115,7 @@ function exqTasks() {
     const at = e.at || (() => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m, d).getTime(); })();
     if (midnight(at) > t0) continue;
     const ev = EXQ_NEXT[e.r.k];
-    const a = exqAnimal(e.r), no = D.rec.filter(x => x.k === 'exq' && x.f.of === e.r.id && x.f.ev === ev && x.at >= t0).pop();
+    const a = anByName(e.r.bird), no = D.rec.filter(x => x.k === 'exq' && x.f.of === e.r.id && x.f.ev === ev && x.at >= t0).pop();
     if (no) { // «not yet» today — asked again tomorrow; until then a short line with «Undo» (a wrong tap)
       T.push({id: 'Q' + e.r.id, g: 'breed', i: kIcon(ev), a: null, who: e.label, bird: e.r.bird, sp: e.r.sp, exq: e.r, what: fDay(at), meta: (a ? anLine(a) + ' · ' : '') + L('Jeszcze nie — zapytam jutro', 'Ещё нет — спрошу завтра', 'Not yet — I will ask tomorrow') + (no.note ? ' · ' + no.note : ''), need: false, doneToday: true,
         actions: canEditRec(no) ? `<div class="exqbox"><button class="bl-btn exqun" data-undorec="${esc(no.id)}">${ic('back', 16)}${L('Cofnij odpowiedź', 'Отменить ответ', 'Undo the answer')}</button></div>` : ''});
@@ -127,12 +127,6 @@ function exqTasks() {
   }
   return T;
 }
-function exqAnimal(r) {
-  if (r.k !== 'mate') return anByName(r.bird);
-  const l = [r.bird, (r.f || {}).with].map(n => n && anByName(n)).filter(Boolean);
-  return l.find(a => a.sex === 'f') || l[0] || null;
-}
-
 function plFit() {
   document.querySelectorAll('#app .pln2 em').forEach(e => {
     e.classList.remove('s', 'xs'); e.style.webkitLineClamp = 'unset';
@@ -320,7 +314,13 @@ document.addEventListener('click', async e => {
       const r = D.rec.find(x => x.id === d.exq), note = String((st.exqn || {})[d.exq] || '').trim(), ev = r && EXQ_NEXT[r.k];
       if (r && ev) {
         if (d.ans === '0') { const x = await addRecord('exq', r.bird, r.sp, {of: r.id, ev}, note, Date.now()); toast(L('Zapytam jutro', 'Спрошу завтра', 'I will ask tomorrow'), {recs: [x.id]}); }
-        else { const a = exqAnimal(r); st.plbusy = 0; newAdd({step: 'form', kind: ev, target: 'animal', ani: a ? a.id : null, note, from: 'direct'}); if (st.exqn) delete st.exqn[d.exq]; return render(); }
+        else {
+          const pair = ev === 'birth' ? matingParents(r, D.rec.filter(x => x.k === 'mate')) : {};
+          const a = pair.mother || anByName(r.bird);
+          const fv = pair.mother ? {par: [pair.mother.name, ...(pair.father ? [pair.father.name] : [])]} : {};
+          st.plbusy = 0; newAdd({step: 'form', kind: ev, target: 'animal', ani: a ? a.id : null, fv, note, from: 'direct'});
+          if (st.exqn) delete st.exqn[d.exq]; return render();
+        }
         if (st.exqn) delete st.exqn[d.exq];
       }
     }

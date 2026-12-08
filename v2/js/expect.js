@@ -18,18 +18,42 @@ const gestStats = s => {
   const v = (ref ? [ref] : []).concat(obs);
   return {ref, obs, est: v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : 0};
 };
-const mateNames = m => [m.bird, (m.f || {}).with].filter(n => n && n !== '?').map(key);
+// The form may save one record with a partner, or one row per selected animal.
+function matingParents(r, mates) {
+  const subject = anByName(r.bird);
+  if (!subject || subject.grp || !isMammal(spBy(subject.species_id))) return {};
+  const withName = (r.f || {}).with;
+  let partner = withName && anByName(withName);
+  if (!withName && r.by && Number.isFinite(r.created)) {
+    const batch = mates.filter(x => x.sp === r.sp && x.by === r.by && x.at === r.at && Math.abs(x.created - r.created) < 60000);
+    if (batch.length === 2) {
+      const other = batch.find(x => x.id !== r.id);
+      if (other && (!other.f.with || key(other.f.with) === key(r.bird))) partner = anByName(other.bird);
+    }
+  }
+  const parents = [subject, partner].filter(a => a && !a.grp && a.species_id === subject.species_id && a.department === subject.department);
+  return {mother: parents.find(a => a.sex === 'f'), father: parents.find(a => a.sex === 'm')};
+}
 function expectedBirths() {
-  const out = [], cache = new Map(), est = s => { if (!cache.has(s.id)) cache.set(s.id, gestStats(s).est); return cache.get(s.id); };
-  const mates = D.rec.filter(r => r.k === 'mate').sort((a, b) => a.at - b.at);
-  for (const m of mates) {
-    const a = anByName(m.bird), s = a && spBy(a.species_id); if (!s || !isMammal(s) || gone(m.bird)) continue;
-    const d = est(s); if (!d) continue;
-    const nm = mateNames(m);
-    if (mates.some(x => x.at > m.at && x.at - m.at < d * DAY && mateNames(x).some(n => nm.includes(n)))) continue; // a later mating of the same pair
-    if (D.rec.some(b => b.k === 'birth' && b.at > m.at && [b.bird, ...((b.f && b.f.par) || [])].map(key).some(n => nm.includes(n)))) continue;
-    const at = m.at + d * DAY; if (Date.now() > at + 14 * DAY) continue;
-    out.push({at, r: m, days: d});
+  const mates = D.rec.filter(r => r.k === 'mate'), latest = new Map(), estimates = new Map();
+  for (const r of mates) {
+    const {mother, father} = matingParents(r, mates);
+    if (!mother || gone(mother.name)) continue;
+    const prev = latest.get(mother.id);
+    // For two rows of the same mating, open the mother's original journal entry.
+    if (!prev || r.at > prev.r.at || (r.at === prev.r.at && key(r.bird) === key(mother.name))) {
+      latest.set(mother.id, {r, mother, father});
+    }
+  }
+  const out = [];
+  for (const {r, mother, father} of latest.values()) {
+    const name = key(mother.name);
+    if (D.rec.some(b => b.k === 'birth' && b.at > r.at && [b.bird, ...((b.f && b.f.par) || [])].some(n => key(n) === name))) continue;
+    if (!estimates.has(mother.species_id)) estimates.set(mother.species_id, gestStats(spBy(mother.species_id)).est);
+    const days = estimates.get(mother.species_id), at = r.at + days * DAY;
+    if (!days || Date.now() > at + 14 * DAY) continue;
+    const who = anLine(mother) + (father ? ' · ' + L('Ojciec', 'Отец', 'Father') + ': ' + father.name : '');
+    out.push({at, days, r: {...r, bird: mother.name, __who: who}});
   }
   return out;
 }
@@ -58,7 +82,7 @@ function animalExpected(a) {
     if (!e.exp || !e.r) continue;
     const at = e.at || (() => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m, d, 12).getTime(); })();
     if (at < today0() - 14 * DAY) continue;
-    const rel = key(e.r.bird || '') === k || (e.r.k === 'mate' && key((e.r.f || {}).with || '') === k) || ((e.r.k === 'hatch' || e.r.k === 'incub') && typeof brdNames === 'function' && brdNames(e.r).includes(k));
+    const rel = key(e.r.bird || '') === k || ((e.r.k === 'hatch' || e.r.k === 'incub') && typeof brdNames === 'function' && brdNames(e.r).includes(k));
     if (rel) out.push(Object.assign({}, e, {at}));
   }
   return out.sort((x, y) => x.at - y.at);
@@ -72,4 +96,15 @@ animalCard = function () {
   const dayL = ms => new Date(ms).getFullYear() === new Date().getFullYear() ? fDay(ms) : new Date(ms).toLocaleDateString(LOC(), {day: 'numeric', month: 'long', year: 'numeric'});
   const rows = ex.map(e => `<div class="bl-day log-day">${esc(dayL(e.at))}</div><button class="bl-rec g-${e.g} guessrow recbtn" data-rec="${e.r.id}">${badge(e.g, e.icn, 'sm')}<div><b>${L('Spodziewane: ', 'Ожидается: ', 'Expected: ')}${esc(e.label)}</b><span>${esc(recWho(e.r))}</span></div><time></time></button>`).join('');
   return h.slice(0, j + 19) + rows + h.slice(j + 19).replace(`<p class="empty">${L('Brak wpisów', 'Записей пока нет', 'No records yet')}</p>`, '');
+};
+
+const _recDetailsBirth = recDetails;
+recDetails = function (r) {
+  const rows = _recDetailsBirth(r);
+  if (r.k === 'mate' || r.k === 'birth') {
+    const father = r.k === 'mate' ? matingParents(r, D.rec.filter(x => x.k === 'mate')).father
+      : (r.f.par || []).map(anByName).find(a => a && a.sex === 'm');
+    if (father) rows.push([L('Ojciec', 'Отец', 'Father'), father.name]);
+  }
+  return rows;
 };

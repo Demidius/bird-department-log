@@ -37,7 +37,9 @@ function fillAvatars() {
   });
   // journal: record photo → the animal's avatar (card photo, else species photo) → enclosure photo; the kind icon moves to the corner
   document.querySelectorAll('#app .bl-rec[data-rec] > .bl-badge:not(.phb)').forEach(b => {
-    const u = avRecord(D.rec.find(x => x.id === b.parentNode.dataset.rec)); if (!u) return;
+    const row = b.parentNode, r = D.rec.find(x => x.id === row.dataset.rec);
+    const mother = r?.k === 'mate' && row.classList.contains('guessrow') && matingParents(r, D.rec.filter(x => x.k === 'mate')).mother;
+    const u = mother ? avPic(mother) : avRecord(r); if (!u) return;
     b.classList.add('phb'); b.innerHTML = `<span class="phw"><img src="${esc(u)}" alt="" loading="lazy"></span><i class="kb">${b.innerHTML}</i>`; // .phw clips a framed (zoomed) photo: the badge itself must not clip the corner icon
   });
 }
