@@ -42,3 +42,10 @@
 ## Woliera żurawi (26.11.2026)
 - W mniejszej części utworzono kartę dorosłej samicy gęsi małej. W większej części utworzono osobne karty dorosłego kulona, kulika wielkiego i czajki o nieustalonej płci.
 - Utworzono podstawowe karty gatunków `Anser erythropus`, `Numenius arquata` i `Vanellus vanellus`. Nazwy polskie pochodzą z [listy Komisji Faunistycznej](https://komisjafaunistyczna.pl/lista/). Statusy globalne to odpowiednio VU, NT i NT. [CMS](https://www.cms.int/species/anser-erythropus), [BirdLife International](https://www.birdlife.org/news/2024/07/26/migratory-bird-of-the-month-eurasian-curlew/), [IUCN](https://doi.org/10.2305/IUCN.UK.2025-2.RLTS.T22693949A205921412.en).
+
+## Gady i ptasznik — 10 gatunków (08.12.2026)
+- Uzupełniono: Astrochelys radiata, Brachylophus fasciatus, Brachypelma hamorii, Chalcides ocellatus, Corallus hortulanus, Eublepharis macularius, Hemidactylus turcicus, Iguana iguana, Malayopython reticulatus, Mauremys reevesii. Źródła głównie Animal Diversity Web, Wikipedia, strony zoo (Columbus, Saginaw, Kijów), HKU, Lovich et al. 2011 (IUCN TFTSG) — dopisane na końcu list źródeł kart.
+- Inkubacja (dolna granica, zakres w `incub_range`): Astrochelys 145 (145–231), Brachylophus 160 (160–170), Eublepharis 45 (45–53 w 28 °C; Wikipedia 35–89), Hemidactylus 40 (ok. 31 °C), Iguana 90 (90–120), Malayopython 60 (60–90), Mauremys 50 (50–80 w naturze).
+- Dojrzałość (`mature_years`): Corallus 3, Eublepharis 1,5, Hemidactylus 1 (samce; samice ok. 1,5), Iguana 3, Malayopython 3,5 (samce; samice ok. 4), Mauremys 6 (populacja chińska).
+- Nie wpisano: `gest_days` u Corallus hortulanus (ADW podaje sprzeczne 175–200 i „średnio 225”), ciąża Chalcides ocellatus (brak danych). Zdrowie — tylko Hemidactylus (salmonella, pasożyty) i Iguana (choroba metaboliczna kości); u reszty brak źródeł. Żywienie w ZOO / utrzymanie — brak źródeł dla Corallus (karmienie), Hemidactylus, Malayopython, Mauremys, Eublepharis (utrzymanie).
+- Zagrożeń w naturze nie wpisywano do pola „zdrowie”.
