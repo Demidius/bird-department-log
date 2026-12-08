@@ -209,7 +209,7 @@ function addSheet() {
     back = f.edit || k === 'arrive' || k === 'dept' || f.from === 'direct' ? '' : 'what';
     body = (k === 'dept' && !f.edit ? departmentPicker(f) : '') + (k === 'expo' ? moveForm() : k === 'leave' ? leaveForm() : k === 'arrive' && !f.edit ? arriveForm() : ['tstart', 'tdose'].includes(k) ? medForm() : k === 'dept' ? freeForm() : genericForm());
   }
-  return `<div class="scrim" data-close="add"></div><div class="bl-sheet ${g} full"><div class="grip"></div><div class="head">${back ? `<button class="bl-x" data-step="${back}" aria-label="${L('Wstecz', 'Назад', 'Back')}">${ic('back', 18)}</button>` : ''}<h3>${title}</h3><button class="bl-x" data-close="add" aria-label="×">${ic('x', 18)}</button></div><div class="shbody">${body}</div></div>`;
+  return `<div class="scrim" data-close="add"></div><div class="bl-sheet ${g} full"><div class="grip"></div><div class="head">${back ? `<button class="bl-x" data-step="${back}" aria-label="${L('Wstecz', 'Назад', 'Back')}">${ic('back', 18)}</button>` : ''}<h3>${title}</h3>${f.edit && f.step === 'form' ? `<div class="edit-actions"><button class="bl-btn solid" data-save="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button><button class="bl-btn" data-close="add">${L('Anuluj', 'Отменить', 'Cancel')}</button></div>` : `<button class="bl-x" data-close="add" aria-label="×">${ic('x', 18)}</button>`}</div><div class="shbody ${f.edit && f.step === 'form' ? 'edit-body' : ''}">${body}</div></div>`;
 }
 function newAdd(o) { st.add = Object.assign({step: 'menu', target: 'animal', fv: {}, pa: {}, note: '', at: '', files: [], mv: {to: '', by: [me], proc: [], wing: {}, w: {}, wu: 'kg', inj: {}, injt: {}, mk: {}, mkv: {}}}, o); }
 function openEdit(r) {
@@ -431,8 +431,9 @@ function speciesEdit() {
 function edSheet() {
   const e = st.ed; if (!e) return '';
   const T = {an: [L('Edycja karty zwierzęcia', 'Правка карточки животного', 'Edit animal card')], pl: [e.isNew ? L('Nowe miejsce', 'Новое место', 'New place') : L('Edycja miejsca', 'Правка места', 'Edit place')], sp: [e.isNew ? L('Nowy gatunek', 'Новый вид', 'New species') : L('Edycja gatunku', 'Правка вида', 'Edit species')]};
-  return `<div class="scrim" data-close="ed"></div><div class="bl-sheet full"><div class="grip"></div><div class="head"><h3>${ic('pen', 20)}${T[e.k][0]}</h3><button class="bl-x" data-close="ed">${ic('x', 18)}</button></div><div class="shbody">${e.isNew && e.k === 'pl' && !e.v.parent_id ? departmentPicker(e) : ''}${e.k === 'an' ? animalEdit() : e.k === 'pl' ? placeEdit() : speciesEdit()}
-  <p class="err" role="alert">${esc(e.err || '')}</p><button class="bl-btn solid save wide" data-edsave="1" style="background:var(--fab);color:var(--on-fab)" ${e.busy ? 'disabled' : ''}>${e.busy ? L('Zapisywanie…', 'Сохранение…', 'Saving…') : e.isNew ? L('Utwórz', 'Создать', 'Create') : L('Zapisz', 'Сохранить', 'Save')}</button></div></div>`;
+  const actions = e.isNew ? `<button class="bl-x" data-close="ed">${ic('x', 18)}</button>` : `<div class="edit-actions"><button class="bl-btn solid" data-edsave="1" ${e.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button><button class="bl-btn" data-close="ed">${L('Anuluj', 'Отменить', 'Cancel')}</button></div>`;
+  return `<div class="scrim" data-close="ed"></div><div class="bl-sheet full"><div class="grip"></div><div class="head edit-head"><h3>${ic('pen', 20)}${T[e.k][0]}</h3>${actions}</div><div class="shbody">${e.isNew && e.k === 'pl' && !e.v.parent_id ? departmentPicker(e) : ''}${e.k === 'an' ? animalEdit() : e.k === 'pl' ? placeEdit() : speciesEdit()}
+  <p class="err" role="alert">${esc(e.err || '')}</p>${e.isNew ? `<button class="bl-btn solid save wide" data-edsave="1" style="background:var(--fab);color:var(--on-fab)" ${e.busy ? 'disabled' : ''}>${e.busy ? L('Zapisywanie…', 'Сохранение…', 'Saving…') : L('Utwórz', 'Создать', 'Create')}</button>` : ''}</div></div>`;
 }
 function setTr(k, val) {
   const inf = st.ed.v.info, l = st.ed.edLang; let o = inf[k]; o = typeof o === 'string' ? (o.trim() ? {ru: o, src: 'ru'} : {}) : o && typeof o === 'object' ? o : {};
