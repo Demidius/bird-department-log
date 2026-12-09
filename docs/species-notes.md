@@ -70,3 +70,10 @@
 - Karta dotyczy formy hodowlanej; informacje o zasięgu odnoszą się do dzikiego przodka. Status IUCN dzikiego gatunku nie został przypisany formie domowej.
 - Źródła: https://www.zoobratislava.sk/en/animals/animal-lexicon/birds/domestic-canary/ ; https://www.rvc.ac.uk/Media/Default/Beaumont%20Sainsbury%20Animal%20Hospital/EXOTICS/Animal%20Care%20Factsheets/Canary%20care%20-%20Nov%202023%20vb.pdf ; https://www.aviary.org/birds-habitats/our-birds/page/6/ ; https://datazone.birdlife.org/species/factsheet/island-canary-serinus-canaria ; https://seo.org/ave/serin-canario/ .
 - Zdjęcie: Yavor Momchilov Uzunov, Wikimedia Commons, CC0. Trzy osobniki dodano do izolacji ptaszarni; płeć i wiek pozostają nieznane.
+
+## Siniak (Columba oenas) - 2026-12-09
+
+- Dodano kartę gatunku i jednego osobnika do Woliery 6 (Siniaki) w Azylu; płeć i wiek nieznane.
+- Źródła: https://www.wildlifetrusts.org/wildlife-explorer/birds/pigeons-and-doves/stock-dove ; https://www.mapa.gob.es/es/ganaderia/temas/gestion-cinegetica/kcd_speciesaccounts_2021_11_14_tcm30-652349.pdf ; https://www.bto.org/learn/about-birds/birdfacts/stock-dove ; https://genomics.senescence.info/species/entry.php?species=Columba_oenas ; https://datazone.birdlife.org/country/factsheet/syria .
+- Inkubacja 16–18 dni, opuszczenie gniazda 20–30 dni. Średnia długość życia na wolności około 3 lat, nie maksymalna. Zdjęcie: jim.gifford, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:ColumbaOenas.jpg .
+- Dane dotyczące żywienia i utrzymania w zoo, zdrowia i rozpoznawania płci nie zostały uzupełnione z braku sprawdzonych źródeł dla gatunku.
