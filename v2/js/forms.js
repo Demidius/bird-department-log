@@ -205,7 +205,7 @@ function addSheet() {
   if (f.step === 'kids') { g = 'g-breed'; title = `${ic('egg', 20)}${L('Karty potomstwa', 'Карточки потомства', 'Offspring cards')}`; back = ''; body = kidsForm(); }
   if (f.step === 'form') {
     const k = f.kind, displayKind = f.feedOnly ? 'feed' : k;
-    g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? L('Wolny wpis', 'Свободная запись', 'Free note') : kName(displayKind)}`;
+    g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? L('Wolny wpis', 'Свободная запись', 'Free note') : k === 'plan' && f.fv.tr ? L('Trening regularny', 'Регулярный тренинг', 'Regular training') : k === 'enr' && f.fv.kind === 0 ? L('Trening', 'Тренинг', 'Training') : kName(displayKind)}`;
     back = f.edit || k === 'arrive' || k === 'dept' || f.from === 'direct' ? '' : 'what';
     body = (k === 'dept' && !f.edit ? departmentPicker(f) : '') + (k === 'expo' ? moveForm() : k === 'leave' ? leaveForm() : k === 'arrive' && !f.edit ? arriveForm() : ['tstart', 'tdose'].includes(k) ? medForm() : k === 'dept' ? freeForm() : genericForm());
   }
