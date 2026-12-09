@@ -49,3 +49,10 @@
 - Dojrzałość (`mature_years`): Corallus 3, Eublepharis 1,5, Hemidactylus 1 (samce; samice ok. 1,5), Iguana 3, Malayopython 3,5 (samce; samice ok. 4), Mauremys 6 (populacja chińska).
 - Nie wpisano: `gest_days` u Corallus hortulanus (ADW podaje sprzeczne 175–200 i „średnio 225”), ciąża Chalcides ocellatus (brak danych). Zdrowie — tylko Hemidactylus (salmonella, pasożyty) i Iguana (choroba metaboliczna kości); u reszty brak źródeł. Żywienie w ZOO / utrzymanie — brak źródeł dla Corallus (karmienie), Hemidactylus, Malayopython, Mauremys, Eublepharis (utrzymanie).
 - Zagrożeń w naturze nie wpisywano do pola „zdrowie”.
+
+
+## Uzupełnienie 10 kart (09.12.2026)
+- Vanellus vanellus: siedlisko, pokarm, lęgi i inkubacja 22-28 dni wg Animal Diversity Web. Pisklęta szybko opuszczają gniazdo, czasu uzyskania lotności nie wpisano jako czasu opuszczenia gniazda.
+- Cardinalis cardinalis: inkubacja 11-13 dni, opuszczenie gniazda 7-13 dni wg Cornell Lab of Ornithology.
+- Ptilinopus pulchellus: inkubacja 15-18 dni i długość życia do 15 lat wg Louisville Zoo. Termin opuszczenia gniazda pozostaje nieuzupełniony.
+- Pantherophis guttatus, Pogona vitticeps, Testudo hermanni, Tiliqua scincoides, Sternotherus odoratus, Python regius, Stigmochelys pardalis: uzupełniono informacje o diecie i, gdzie źródło pozwalało, o zachowaniu lub środowisku wg Animal Diversity Web. Pozostałe pola wymagają dalszej weryfikacji. Źródła dodano do kart.
