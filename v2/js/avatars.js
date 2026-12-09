@@ -5,7 +5,8 @@ const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 function avPhoto(type, id) {
   if (!id) return '';
   const l = D.ph.filter(p => p.owner_type === type && p.owner_id === id);
-  for (let i = l.length - 1; i >= 0; i--) { const u = urls.get(thumbOf(l[i].path)); if (u) return u; } // newest first
+  l.sort((a, b) => ((b.pos && b.pos.coverAt) || 0) - ((a.pos && a.pos.coverAt) || 0) || new Date(b.created_at) - new Date(a.created_at));
+  for (const p of l) { const u = urls.get(thumbOf(p.path)); if (u) return u; }
   return '';
 }
 const avAnimal = a => a ? avPhoto('bird', a.id) : '';

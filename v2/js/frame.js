@@ -79,7 +79,8 @@ const frLive = () => { const f = st.frame, im = document.querySelector('#frbox i
 async function frSave(f) {
   const r = v => Math.round(v * 10) / 10, pos = {x: r(f.x), y: r(f.y), z: Math.round(f.z * 100) / 100};
   if (f.t === 'sp') { const s = spBy(f.id), info = Object.assign({}, s.info || {}), photo = Object.assign({}, info.photo || {}); photo.pos = pos; info.photo = photo; await putSpecies(s.id, {info}); return; }
-  const row = must(await sb.from('photos').update({pos}).eq('id', f.id).select().single()), i = D.ph.findIndex(p => p.id === f.id); if (i >= 0) D.ph[i] = row;
+  const old = frRow(f) || {}, savedPos = Object.assign({}, old.pos || {}, pos);
+  const row = must(await sb.from('photos').update({pos: savedPos}).eq('id', f.id).select().single()), i = D.ph.findIndex(p => p.id === f.id); if (i >= 0) D.ph[i] = row;
 }
 document.addEventListener('click', async e => {
   const t = e.target, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -120,3 +121,44 @@ document.head.insertAdjacentHTML('beforeend', '<style>.sphero{overflow:hidden}.s
   + '.lbimg{aspect-ratio:auto;width:100%;background:none;border-radius:0}.lbimg img{width:auto;height:auto;max-width:100%;max-height:74vh;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35)}'
   + '.lbcap{align-self:stretch;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.45);text-shadow:0 1px 2px rgba(0,0,0,.4)}.lbcap:not(:has(b:not(:empty))){display:none}'
   + '.lbframe{position:absolute;top:14px;left:14px;background:rgba(255,255,255,.16)!important;color:#fff!important}</style>');
+
+
+function cardPhotoActions(p) {
+  if (!p || st.scr !== 'card' || p.owner_type !== 'bird' || p.owner_id !== st.ani || !canWrite()) return '';
+  const remove = (isAdmin() || p.created_by === me) ? `<button class="bl-btn danger" data-phdelete="${esc(p.id)}">${L('Usuń zdjęcie', 'Удалить фото', 'Delete photo')}</button>` : '';
+  return `<div class="photo-actions"><button class="bl-btn solid" data-phcover="${esc(p.id)}">${L('Ustaw jako okładkę', 'Сделать обложкой', 'Set as cover')}</button>${remove}</div>`;
+}
+const _lightboxPhotoActions = lightbox;
+lightbox = function (kind, id) {
+  const h = _lightboxPhotoActions(kind, id), x = photosFor(kind, id)[st.ph];
+  return kind === 'an' && x && x.p ? h.replace('</div></div>', '</div>' + cardPhotoActions(x.p) + '</div>') : h;
+};
+const _frLayerPhotoActions = frLayer;
+frLayer = function () {
+  const h = _frLayerPhotoActions(), p = st.fview && st.fview.t === 'ph' && frRow(st.fview);
+  return p && !st.frame ? h.replace('</div></div>', '</div>' + cardPhotoActions(p) + '</div>') : h;
+};
+let photoActionBusy = false;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-phcover], [data-phdelete]'); if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (photoActionBusy || !canWrite()) return;
+  const id = b.dataset.phcover || b.dataset.phdelete, p = D.ph.find(x => x.id === id);
+  if (!p || st.scr !== 'card' || p.owner_type !== 'bird' || p.owner_id !== st.ani) return;
+  if (b.dataset.phdelete && !(isAdmin() || p.created_by === me)) return;
+  if (b.dataset.phdelete && !await askConfirm(L('Usunąć zdjęcie?', 'Удалить фотографию?', 'Delete photo?'), L('Zdjęcie zniknie z karty zwierzęcia.', 'Фотография исчезнет из карточки животного.', 'The photo will be removed from the animal card.'), L('Usuń', 'Удалить', 'Delete'), true)) return;
+  photoActionBusy = true;
+  try {
+    if (b.dataset.phcover) {
+      const row = must(await sb.from('photos').update({pos: Object.assign({}, p.pos || {}, {coverAt: Date.now()})}).eq('id', id).select().single());
+      const i = D.ph.findIndex(x => x.id === id); if (i >= 0) D.ph[i] = row;
+      toast(L('Ustawiono okładkę', 'Обложка выбрана', 'Cover selected'));
+    } else {
+      const deleted = must(await sb.from('photos').delete().eq('id', id).select());
+      if (!deleted.length) throw new Error(L('Brak uprawnień lub zdjęcie zostało usunięte', 'Нет доступа или фотография уже удалена', 'No permission or photo already deleted'));
+      D.ph = D.ph.filter(x => x.id !== id); st.ph = -1; st.fview = null;
+      toast(L('Usunięto zdjęcie', 'Фото удалено', 'Photo deleted'));
+    }
+  } catch (x) { toast(errText(x)); }
+  photoActionBusy = false; render();
+}, true);

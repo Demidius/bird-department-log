@@ -547,3 +547,5 @@ input.inp:disabled,textarea:disabled{opacity:.6}
 .edit-actions{display:flex;gap:6px;margin-left:auto}
 .edit-actions .bl-btn{min-height:44px;padding:0 10px;white-space:nowrap}
 .edit-body > .save[data-save]{display:none}
+
+.photo-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.photo-actions .bl-btn{min-height:44px}.photo-actions .danger{background:var(--card);color:var(--health)}
