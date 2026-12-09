@@ -153,7 +153,7 @@ function plan(w: World, p: Rec): Task | null {
   if (w.recs.some((r) => r.k === "plan_x" && r.f.plan === p.id && r.f.act === "end")) return null;
   const an = (Array.isArray(p.f.ani) ? p.f.ani : []).map((n: string) => w.an.find((a) => key(a.name) === key(n) && a.status !== "out")).filter(Boolean) as Row[];
   if (!an.length) return null;
-  const today = dn(ymd(w.now)), todo = (o: Occ) => { const done = new Set(w.recs.filter((r) => r.f.plan === p.id && r.f.occ === o.key && r.k !== "plan_x").map((r) => key(r.bird))); return an.filter((a) => !done.has(key(a.name))).length; };
+  const today = dn(ymd(w.now)), required = p.f.pm === 4 && p.f.freqmode === 1 ? Math.max(1, Math.min(100, Math.floor(+p.f.times_per || 1))) : 1, todo = (o: Occ) => { const done = w.recs.filter((r) => r.f.plan === p.id && r.f.occ === o.key && r.k !== "plan_x"); return an.filter((a) => done.filter((r) => key(r.bird) === key(a.name)).length < required).length; };
   const list = planOccs(w, p, today).filter((o) => !o.skip && o.from <= today && todo(o) > 0);
   const late = list.filter((o) => o.to < today).slice(-3), now = list.find((o) => o.to >= today && (!o.day || o.to === today));
   const left = (n: number) => (lang: Lang) => an.length > 1 ? L(lang, `zostało ${n} z ${an.length}`, `осталось ${n} из ${an.length}`, `${n} of ${an.length} left`) : "";
