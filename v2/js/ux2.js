@@ -132,8 +132,8 @@ stepWho = function () {
 };
 function pmvTitle() {
   const f = st.add; if (!f || !f.pmv) return; const p = plById(f.pmv.plc), h = document.querySelector('.bl-sheet h3'); if (!h || !p) return;
-  const t = f.step === 'who' ? (f.pmv.mode === 'in' ? L('Kogo dodać do: ', 'Кого добавить в: ', 'Who to add to: ') : L('Kogo zabrać z: ', 'Кого забрать из: ', 'Who to take out of: ')) + plName(p)
-    : f.step === 'form' ? (f.pmv.mode === 'in' ? L('Dodaj do: ', 'Добавить в: ', 'Add to: ') : L('Zabierz z: ', 'Забрать из: ', 'Take out of: ')) + plName(p) : '';
+  const t = f.step === 'who' ? (f.pmv.mode === 'in' ? L('Kogo dodać do: ', 'Кого добавить в: ', 'Who to add to: ') : L('Kogo zabrać z: ', 'Кого забрать из: ', 'Who to take out of: ')) + plPath(p)
+    : f.step === 'form' ? (f.pmv.mode === 'in' ? L('Dodaj do: ', 'Добавить в: ', 'Add to: ') : L('Zabierz z: ', 'Забрать из: ', 'Take out of: ')) + plPath(p) : '';
   if (t) { const ico = h.querySelector('svg'); h.textContent = t; if (ico) h.prepend(ico); }
 }
 function pmvTile() {
