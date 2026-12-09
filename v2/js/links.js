@@ -3,7 +3,7 @@
 // of a record card open that card. Rows inside cards that lead to another card get the same arrow.
 const GO_ARROW = s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
 const goLink = (el, kind, id) => { el.dataset.go = kind + ':' + id; el.classList.add('golink'); if (!el.querySelector('.gochev')) el.insertAdjacentHTML('beforeend', `<em class="gochev">${GO_ARROW(15)}</em>`); };
-const plByText = t => D.pl.find(x => plName(x) === t || x.name === t);
+const plByText = t => D.pl.find(x => plName(x) === t || x.name === t || plPath(x) === t);
 const spByText = t => [...D.sp.values()].find(x => spName(x) === t || x.latin === t);
 function markLinks() {
   if (!document.querySelector('.cardscr')) return;
