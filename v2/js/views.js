@@ -193,7 +193,7 @@ function animalsByPlace(checks, q) {
   const groups = new Map(); for (const a of all) { const k = anEncl(a) || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
   const order = [...groups.keys()].sort((a, b) => (plName(plByName(a)) || 'zz').localeCompare(plName(plByName(b)) || 'zz', undefined, {numeric: true}));
   return order.map(k => { const list = groups.get(k).sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true})); const all = list.every(a => st.multi.has(a.id));
-    return `<div class="bl-pg pgck"><span>${esc(k ? plName(plByName(k)) || k : L('Bez woliery', 'Без вольера', 'No enclosure'))}</span><span class="pgr">${list.length}${checks ? `<button class="ck ${all ? 'on' : ''}" data-ckall="${esc(k)}" aria-pressed="${all}" aria-label="${L('Zaznacz wszystkie', 'Выбрать всех', 'Select all')}">${all ? ic('check', 16, 3) : ''}</button>` : ''}</span></div>${animalRows(list, checks)}`; }).join('') || `<p class="empty">${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>`;
+    return `<div class="bl-pg pgck"><span>${esc(k ? plPathName(k) : L('Bez woliery', 'Без вольера', 'No enclosure'))}</span><span class="pgr">${list.length}${checks ? `<button class="ck ${all ? 'on' : ''}" data-ckall="${esc(k)}" aria-pressed="${all}" aria-label="${L('Zaznacz wszystkie', 'Выбрать всех', 'Select all')}">${all ? ic('check', 16, 3) : ''}</button>` : ''}</span></div>${animalRows(list, checks)}`; }).join('') || `<p class="empty">${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>`;
 }
 function placeTree(openAttr = 'data-plc') {
   const row = (p, d) => { const kids = plKids(p.id), n = anOfPlace(p), sps = [...new Set(n.map(a => anTitle(a)))], open = !st.folded.has(p.id);
@@ -264,7 +264,7 @@ function animalCard() {
   const iu = spInfo(s).iucn, iuNames = IUCNN();
   const iuLabel = Object.hasOwn(iuNames, iu) ? `${iu} (${iuNames[iu]})` : iu || '—';
   const facts = [[L('Płeć', 'Пол', 'Sex'), a.grp ? `♂ ${a.grp.m || 0} · ♀ ${a.grp.f || 0} · ? ${a.grp.u || 0}${a.grp.j ? ' · ' + L('młode ', 'мол. ', 'young ') + a.grp.j : ''}` : ({m: L('samiec', 'самец', 'male'), f: L('samica', 'самка', 'female')})[a.sex] || L('nieznana', 'неизвестен', 'unknown')],
-    [L('Woliera', 'Вольер', 'Enclosure'), plc ? plName(plc) : anEncl(a) || '—'], [L('Znak / obrączka', 'Примета / кольцо', 'Mark / ring'), [a.ring, a.chip].filter(Boolean).join(' · ') || '—'], ['IUCN', iuLabel]];
+    [L('Woliera', 'Вольер', 'Enclosure'), plPathName(anEncl(a)) || '—'], [L('Znak / obrączka', 'Примета / кольцо', 'Mark / ring'), [a.ring, a.chip].filter(Boolean).join(' · ') || '—'], ['IUCN', iuLabel]];
   if (a.born) facts.push([L('Urodzony', 'Родился', 'Born'), fDate(new Date(a.born).getTime())]);
   if (a.arrived) facts.push([L('Przybył', 'Поступил', 'Arrived'), fDate(new Date(a.arrived).getTime())]);
   const going = taskCards().filter(x => x.a && x.a.id === a.id), mates = plc ? anOfPlace(plc).filter(x => x.id !== a.id) : [];
@@ -291,7 +291,7 @@ function placeCard() {
   if (p.area) facts.push([L('Powierzchnia', 'Площадь', 'Area'), p.area]); if (p.capacity) facts.push([L('Pojemność', 'Вместимость', 'Capacity'), p.capacity]);
   const recs = recsOfPlace(p).sort((x, y) => y.at - x.at);
   return `<div class="cardscr">${topbar(L('Woliery', 'Вольеры', 'Enclosures'), canWrite() ? `<button class="bl-x" data-edform="pl" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
-  <div class="scroll"><div class="ahero"><span class="bl-av big">${ic(p.kind === 'building' ? 'building' : 'home', 32)}</span><div><h1>${esc(plName(p))}</h1><p class="sfx">${esc(parent ? plName(parent) : KIND[p.kind] || '')} ${deptBadge(p.department)}</p></div></div>
+  <div class="scroll"><div class="ahero"><span class="bl-av big">${ic(p.kind === 'building' ? 'building' : 'home', 32)}</span><div><h1>${esc(plPath(p))}</h1><p class="sfx">${esc(parent ? plName(parent) : KIND[p.kind] || '')} ${deptBadge(p.department)}</p></div></div>
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${canWrite() ? `<button class="bl-btn addrec" data-add="pl">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
   ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
@@ -304,7 +304,6 @@ function placeCard() {
 function speciesCard() {
   const s = spBy(st.sp); if (!s) return topbar(L('Gatunki', 'Виды', 'Species'));
   const inf = spInfo(s), mam = isMammal(s), list = anActive().filter(a => a.species_id === s.id), pls = [...new Set(list.map(a => anEncl(a)))];
-  const placePath = name => { let p = plByName(name); if (!p) return name || '—'; const names = [], seen = new Set(); while (p && !seen.has(p.id)) { seen.add(p.id); names.unshift(plName(p)); p = plById(p.parent_id); } return names.join(' / '); };
   const sx = k => list.filter(a => !a.grp && a.sex === k).length + list.filter(a => a.grp).reduce((n, a) => n + (+a.grp[{m: 'm', f: 'f', '': 'u'}[k]] || 0), 0);
   const dd = v => v ? `${v} ${L('dni', 'дн.', 'days')}` : '';
   const facts = [[L('Systematyka', 'Систематика', 'Taxonomy'), 'tag', [infoTx(s, 'order'), infoTx(s, 'family')].filter(Boolean).join(' · ')], [L('Wielkość', 'Размер', 'Size'), 'scale', infoTx(s, 'size')], [L('Długość życia', 'Продолжительность жизни', 'Lifespan'), 'clock', infoTx(s, 'life')],
@@ -325,7 +324,7 @@ function speciesCard() {
   ${missing && canWrite() ? `<button class="gaps" data-edform="sp">${ic('pen', 14)}${L('Brakuje danych: ', 'Не хватает данных: ', 'Missing data: ')}${missing} — ${L('uzupełnij', 'дополнить', 'fill in')}</button>` : ''}
   <div class="sec"><span>${L('W dziale', 'В отделе', 'In the department')}</span><span></span></div>
   <div class="deptbox"><div class="dstats"><div><b>${list.reduce((n, a) => n + (a.grp ? grpTotal(a.grp) : 1), 0)}</b><span>${L('w kolekcji', 'в коллекции', 'in collection')}</span></div><div><b>♂${sx('m')} ♀${sx('f')} ?${sx('')}</b><span>${L('skład', 'состав', 'composition')}</span></div><div><b>${pls.length}</b><span>${L('woliery', 'вольеры', 'enclosures')}</span></div></div>
-  <div class="dlist">${pls.map(pn => `<div class="sph">${esc(placePath(pn))} <span>${list.filter(a => anEncl(a) === pn).length}</span></div>${list.filter(a => anEncl(a) === pn).map(a => `<button class="bl-who flat2" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(suffix(a) || anTitle(a))}</b>${a.ring ? `<small>${esc(a.ring)}</small>` : ''}</span><span class="sx">${a.grp ? '' : sexSym(a.sex)}</span></button>`).join('')}`).join('') || `<p class="empty">${L('Brak w kolekcji', 'Нет в коллекции', 'Not in the collection')}</p>`}</div></div>
+  <div class="dlist">${pls.map(pn => `<div class="sph">${esc(plPathName(pn) || '—')} <span>${list.filter(a => anEncl(a) === pn).length}</span></div>${list.filter(a => anEncl(a) === pn).map(a => `<button class="bl-who flat2" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(suffix(a) || anTitle(a))}</b>${a.ring ? `<small>${esc(a.ring)}</small>` : ''}</span><span class="sx">${a.grp ? '' : sexSym(a.sex)}</span></button>`).join('')}`).join('') || `<p class="empty">${L('Brak w kolekcji', 'Нет в коллекции', 'Not in the collection')}</p>`}</div></div>
   ${photoBlock('sp', s.id, 'species')}
   <div class="sec"><span>${L('Opis gatunku', 'Описание вида', 'Description')}</span><span></span></div>
   <div class="bl-seg two" style="margin-bottom:8px"><button data-sptab="wild" aria-pressed="${tab === 'wild'}">${L('W naturze', 'В природе', 'In the wild')}</button><button data-sptab="zoo" aria-pressed="${tab === 'zoo'}">${L('W ZOO', 'В зоопарке', 'In the zoo')}</button></div>
@@ -349,7 +348,7 @@ function recCard() {
   const editFeeding = L('Edytuj karmienie', 'Редактировать кормление', 'Edit feeding');
   return `<div class="cardscr g-${g}">${topbar(feeding ? L('Teraz', 'Сейчас', 'Now') : L('Dziennik', 'Журнал', 'Journal'), mine ? `<button class="bl-x" ${edit} aria-label="${feeding ? editFeeding : L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
   <div class="scroll"><div class="rhero">${badge(g, kIcon(kind))}<div><p class="rgrp">${GROUPS.find(x => x.id === g).n()} ${deptBadge(r.department)}</p><h1>${esc(feeding ? kName(kind) : recTitle(r))}</h1></div></div>
-  ${a ? `<button class="bl-whochip" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${a.grp ? '' : sexSym(a.sex) + ' · '}${esc(plName(plByName(anEncl(a))) || anEncl(a))}</small></span><em>${ic('chev', 18)}</em></button>` : `<div class="bl-whochip"><span class="bl-av">${ic(r.f.place ? 'home' : 'building', 20)}</span><span><b>${esc(recWho(r))}</b></span></div>`}
+  ${a ? `<button class="bl-whochip" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${a.grp ? '' : sexSym(a.sex) + ' · '}${esc(plPathName(anEncl(a)))}</small></span><em>${ic('chev', 18)}</em></button>` : `<div class="bl-whochip"><span class="bl-av">${ic(r.f.place ? 'home' : 'building', 20)}</span><span><b>${esc(recWho(r))}</b></span></div>`}
   <dl class="bl-facts" style="margin-top:10px"><div><dt>${L('Kiedy', 'Когда', 'When')}</dt><dd>${relDay(r.at)}${r.f.nt ? '' : ' ' + fTime(r.at)}</dd></div><div><dt>${L('Autor', 'Автор', 'Author')}</dt><dd>${esc(nameOf(r.by))}</dd></div>${details.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${feeding && mine ? `<button type="button" class="bl-btn wide" style="margin-top:10px" ${edit}>${ic('pen', 17)}${editFeeding}</button>` : ''}
   ${feedStopButton(r)}
@@ -361,8 +360,8 @@ function recCard() {
 }
 function recDetails(r) {
   const f = r.f, out = [], P = (k, v) => v !== '' && v != null && out.push([k, v]);
-  if (r.k === 'arrive') { P(L('Skąd', 'Откуда', 'From'), f.from != null ? pick('from', f.from) : ''); P(L('Instytucja', 'Организация', 'Institution'), f.org); P(L('Dokąd', 'Куда', 'To'), plName(plByName(f.to)) || f.to); }
-  else if (f.from || f.to) { P(L('Skąd', 'Откуда', 'From'), plName(plByName(f.from)) || f.from); P(L('Dokąd', 'Куда', 'To'), plName(plByName(f.to)) || f.to); }
+  if (r.k === 'arrive') { P(L('Skąd', 'Откуда', 'From'), f.from != null ? pick('from', f.from) : ''); P(L('Instytucja', 'Организация', 'Institution'), f.org); P(L('Dokąd', 'Куда', 'To'), plPathName(f.to)); }
+  else if (f.from || f.to) { P(L('Skąd', 'Откуда', 'From'), plPathName(f.from)); P(L('Dokąd', 'Куда', 'To'), plPathName(f.to)); }
   if (f.why != null && r.k === 'expo') P(L('Przyczyna', 'Причина', 'Reason'), pick('mvwhy', f.why));
   if (f.reason) P(L('Powód', 'Причина', 'Reason'), f.reason);
   if (f.freq != null) P(L('Jak często', 'Как часто', 'How often'), pick('freq', f.freq));
