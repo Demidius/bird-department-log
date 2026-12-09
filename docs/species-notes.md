@@ -56,3 +56,11 @@
 - Cardinalis cardinalis: inkubacja 11-13 dni, opuszczenie gniazda 7-13 dni wg Cornell Lab of Ornithology.
 - Ptilinopus pulchellus: inkubacja 15-18 dni i długość życia do 15 lat wg Louisville Zoo. Termin opuszczenia gniazda pozostaje nieuzupełniony.
 - Pantherophis guttatus, Pogona vitticeps, Testudo hermanni, Tiliqua scincoides, Sternotherus odoratus, Python regius, Stigmochelys pardalis: uzupełniono informacje o diecie i, gdzie źródło pozwalało, o zachowaniu lub środowisku wg Animal Diversity Web. Pozostałe pola wymagają dalszej weryfikacji. Źródła dodano do kart.
+
+
+## Kolejne 10 kart (09.12.2026)
+- Uzupełniono Natrix natrix, Morelia spilota, Testudo horsfieldii, Physignathus cocincinus, Pseudemys nelsoni, Trachemys venusta, Trachemys scripta scripta, Tarentola mauritanica, Sceloporus occidentalis i Pantherophis alleghaniensis. Źródła dodano do kart, nie zmieniając istniejących danych.
+- Testudo horsfieldii: inkubacja 80-110 dni, dojrzałość 3-5 lat wg Gdańskiego Ogrodu Zoologicznego. Physignathus cocincinus: inkubacja 60-75 dni wg Smithsonian National Zoo. Terminów pozostałych gatunków nie wpisano bez odpowiednich danych.
+- Pantherophis alleghaniensis: taksonomia i zakres gatunku uległy zmianie, przyjęto ujęcie New York State 2025 opisujące klad centralny. Starsze źródła mogą stosować tę nazwę do innych populacji.
+- Pseudemys nelsoni: nazwa handlowa żółw hieroglifowy bywa używana dla różnych żółwi Pseudemys. Karta gatunku odnosi się do łacińskiej nazwy P. nelsoni. Źródło PIWet wiąże nazwę hieroglifowy także z P. concinna hieroglyphica: https://web.piwet.pulawy.pl/celab-info/?cmd=cslow2_lst%7C21001 . Nie zmieniono identyfikacji zwierzęcia.
+- Dane o zdrowiu i utrzymaniu oraz niektóre inne pola pozostają do weryfikacji.
