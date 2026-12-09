@@ -97,7 +97,7 @@ const _feedingMenuN = feedingMenu; feedingMenu = function () { return ntfAfterLi
 // cards: a bell in the top bar
 function ntfName(k, id) {
   if (k === 'an') { const a = anById(id); return a ? anLine(a) : ''; }
-  if (k === 'pl') { const p = plById(id); return p ? plName(p) : ''; }
+  if (k === 'pl') { const p = plById(id); return p ? plPath(p) : ''; }
   if (k === 'sp') { const s = spBy(id); return s ? spName(s) : ''; }
   if (k === 'rec' || k === 'task') { const r = ntfRec(id); return r ? `${recTitle(r)} · ${recWho(r)}` : ''; }
   return '';
