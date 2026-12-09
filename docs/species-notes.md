@@ -64,3 +64,9 @@
 - Pantherophis alleghaniensis: taksonomia i zakres gatunku uległy zmianie, przyjęto ujęcie New York State 2025 opisujące klad centralny. Starsze źródła mogą stosować tę nazwę do innych populacji.
 - Pseudemys nelsoni: nazwa handlowa żółw hieroglifowy bywa używana dla różnych żółwi Pseudemys. Karta gatunku odnosi się do łacińskiej nazwy P. nelsoni. Źródło PIWet wiąże nazwę hieroglifowy także z P. concinna hieroglyphica: https://web.piwet.pulawy.pl/celab-info/?cmd=cslow2_lst%7C21001 . Nie zmieniono identyfikacji zwierzęcia.
 - Dane o zdrowiu i utrzymaniu oraz niektóre inne pola pozostają do weryfikacji.
+
+## Kanarek domowy (Serinus canaria forma domestica) - 2026-12-09
+
+- Karta dotyczy formy hodowlanej; informacje o zasięgu odnoszą się do dzikiego przodka. Status IUCN dzikiego gatunku nie został przypisany formie domowej.
+- Źródła: https://www.zoobratislava.sk/en/animals/animal-lexicon/birds/domestic-canary/ ; https://www.rvc.ac.uk/Media/Default/Beaumont%20Sainsbury%20Animal%20Hospital/EXOTICS/Animal%20Care%20Factsheets/Canary%20care%20-%20Nov%202023%20vb.pdf ; https://www.aviary.org/birds-habitats/our-birds/page/6/ ; https://datazone.birdlife.org/species/factsheet/island-canary-serinus-canaria ; https://seo.org/ave/serin-canario/ .
+- Zdjęcie: Yavor Momchilov Uzunov, Wikimedia Commons, CC0. Trzy osobniki dodano do izolacji ptaszarni; płeć i wiek pozostają nieznane.
