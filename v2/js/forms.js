@@ -18,9 +18,9 @@ function targetChip(noChange) {
   const f = F(), l = tgt(), ch = noChange ? '' : `<em>${L('Zmień', 'Изменить', 'Change')}</em>`, back = noChange ? '' : `data-step="${f.target === 'place' ? 'places' : f.target === 'dept' ? 'menu' : 'who'}"`;
   if (f.target === 'multi') return `<button class="bl-whochip" ${back}><span class="avs">${l.slice(0, 3).map(a => `<span class="bl-av">${esc(anInit(a))}</span>`).join('')}</span><span><b>${l.length} ${L('zwierząt', 'животных', 'animals')}</b><small>${esc([...new Set(l.map(anTitle))].join(', '))}</small><small class="dup">${L('wpis trafi do karty każdego', 'запись попадёт в карточку каждого', 'the record goes to each card')}</small></span>${ch}</button>`;
   if (f.target === 'dept') return `<div class="bl-whochip g-dept"><span class="bl-av" style="background:var(--dept-soft);color:var(--dept)">${ic('building', 20)}</span><span><b>${L('Dział', 'Отдел', 'Department')}</b><small>${L('bez zwierzęcia', 'без животного', 'no animal')}</small></span></div>`;
-  if (f.target === 'place') { const p = plById(f.plc), n = p ? anOfPlace(p).length + plDesc(p.id).reduce((s, k) => s + anOfPlace(k).length, 0) : 0; return `<button class="bl-whochip" ${back}><span class="bl-av">${ic('home', 20)}</span><span><b>${esc(plName(p))}</b><small>${n} ${L('zwierząt', 'животных', 'animals')}</small></span>${ch}</button>`; }
+  if (f.target === 'place') { const p = plById(f.plc), n = p ? anOfPlace(p).length + plDesc(p.id).reduce((s, k) => s + anOfPlace(k).length, 0) : 0; return `<button class="bl-whochip" ${back}><span class="bl-av">${ic('home', 20)}</span><span><b>${esc(plPath(p))}</b><small>${n} ${L('zwierząt', 'животных', 'animals')}</small></span>${ch}</button>`; }
   const a = l[0]; if (!a) return '';
-  return `<button class="bl-whochip" ${back}><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${a.grp ? '' : sexSym(a.sex) + ' · '}${esc(plName(plByName(anEncl(a))) || anEncl(a))}</small></span>${ch}</button>`;
+  return `<button class="bl-whochip" ${back}><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${a.grp ? '' : sexSym(a.sex) + ' · '}${esc(plPathName(anEncl(a)))}</small></span>${ch}</button>`;
 }
 
 /* ---------- field schemas: [type, key, label, option list | placeholder, multi | unit] ---------- */
@@ -139,8 +139,8 @@ function moveForm() {
   };
   const places = D.pl.filter(p => p.active !== false && !from.some(n => key(n) === key(p.name))).sort((a, b) => plName(a).localeCompare(plName(b), undefined, {numeric: true}));
   return `<div class="formbody">${targetChip(!!f.edit)}
-  <div class="route"><div class="rpt"><span class="rl">${L('Skąd', 'Откуда', 'From')}</span><b>${esc(from.map(n => plName(plByName(n)) || n || '—').join(', '))}</b><small>${L('aktualne miejsce', 'текущее место', 'current place')}</small></div><span class="rarr">${ic('chev', 20, 2.6)}</span>
-  <button class="rpt to ${to ? 'set' : ''}" data-mvopen="1"><span class="rl">${L('Dokąd', 'Куда', 'To')}</span><b>${to ? esc(plName(to)) : L('Wybierz…', 'Выбрать…', 'Choose…')}</b><small>${to ? esc(plName(plById(to.parent_id)) || '') : L('woliera, klatka, kwarantanna', 'вольер, клетка, карантин', 'enclosure, cage, quarantine')}</small></button></div>
+  <div class="route"><div class="rpt"><span class="rl">${L('Skąd', 'Откуда', 'From')}</span><b>${esc(from.map(n => plPathName(n) || '—').join(', '))}</b><small>${L('aktualne miejsce', 'текущее место', 'current place')}</small></div><span class="rarr">${ic('chev', 20, 2.6)}</span>
+  <button class="rpt to ${to ? 'set' : ''}" data-mvopen="1"><span class="rl">${L('Dokąd', 'Куда', 'To')}</span><b>${to ? esc(plPath(to)) : L('Wybierz…', 'Выбрать…', 'Choose…')}</b><small>${to ? '' : L('woliera, klatka, kwarantanna', 'вольер, клетка, карантин', 'enclosure, cage, quarantine')}</small></button></div>
   ${mv.open ? `<div class="plpick">${places.map(p => `<button data-mvto="${esc(p.name)}"><span class="bl-av">${ic(p.kind === 'building' ? 'building' : 'home', 18)}</span><span><b>${esc(plName(p))}</b><small>${anOfPlace(p).length} ${L('zwierząt', 'животных', 'animals')}</small></span></button>`).join('')}</div>` : ''}
   ${fieldHTML(['chips', 'why', L('Przyczyna', 'Причина', 'Reason'), 'mvwhy'])}
   ${fld(L('Kto przenosił', 'Кто переносил', 'Who carried'), `<div class="bl-chips">${staff.map(p => `<button class="bl-chip phrase" data-mvby="${p.id}" aria-pressed="${mv.by.includes(p.id)}">${p.id === me ? L('Ja · ', 'Я · ', 'Me · ') : ''}${esc(p.display_name || p.login)}</button>`).join('')}</div>`)}
@@ -189,7 +189,7 @@ function arriveForm() {
 function kidsForm() {
   const f = F(), k = f.kids, a = anById(k.parent), sp = spBy(a.species_id), mam = isMammal(sp);
   const par = anActive().filter(x => x.species_id === a.species_id && key(anEncl(x)) === key(anEncl(a)) && !x.grp && x.sex);
-  return `<div class="formbody"><p class="msub" style="margin:0">${k.n} · ${esc(spName(sp))} · ${esc(plName(plByName(anEncl(a))) || anEncl(a))}</p>
+  return `<div class="formbody"><p class="msub" style="margin:0">${k.n} · ${esc(spName(sp))} · ${esc(plPathName(anEncl(a)))}</p>
   ${par.length ? fld(L('Rodzice', 'Родители', 'Parents'), `<div class="bl-chips">${par.map(x => `<button class="bl-chip phrase" data-kpar="${x.id}" aria-pressed="${k.par.includes(x.id)}">${sexSym(x.sex)} ${esc(suffix(x) || x.name)}</button>`).join('')}</div>`) : ''}
   <div class="injl">${k.names.map((nm, i) => `<div class="inj"><div class="injh"><span class="bl-av sm2">${i + 1}</span>${inpt(`kids.names.${i}`, nm, '', 'style="flex:1;min-height:40px;font-size:14px"')}<div class="seg2">${['m', 'f', ''].map(s => `<button data-ksx="${i}" data-s="${s}" aria-pressed="${k.sx[i] === s}">${sexSym(s)}</button>`).join('')}</div></div></div>`).join('')}</div>
   <div class="auto">${mam ? L('Data urodzenia, woliera i rodzice — z wpisu.', 'Дата рождения, вольер и родители — из записи.', 'Date of birth, enclosure and parents — from the record.') : L('Data wyklucia, woliera i rodzice — z wpisu.', 'Дата выклева, вольер и родители — из записи.', 'Hatching date, enclosure and parents — from the record.')}</div></div>

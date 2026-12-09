@@ -88,7 +88,7 @@ function plCard(p, o, late) {
   // line 1: the kind of task (bold, coloured); then the dates, the enclosure (or the animal / N animals), how often; a big «left / all» counter on the right
   const pl = p.f.place ? plByName(p.f.place) : null, an = o.an, need = late || !!o.day, n = an.length;
   const dates = (o.day ? fDay(o.to) : `${fDay(o.from)} – ${fDay(o.to)}`) + (o.moved ? L(' (przeniesione)', ' (перенесено)', ' (moved)') : '');
-  const whom = pl ? plName(pl) : n > 1 ? n + ' ' + L('zwierząt', 'животных', 'animals') : n ? anLine(an[0]) : '';
+  const whom = pl ? plPath(pl) : n > 1 ? n + ' ' + L('zwierząt', 'животных', 'animals') : n ? anLine(an[0]) : '';
   return {id: 'P' + p.id, g: 'keep', i: PLK_ICON[p.f.pk ?? 0], a: null, who: plName2(p), plan: p, occ: o, late, what: dates, meta: whom, meta2: p.f.pm >= 2 ? plWhen(p.f) : '',
     cnt: n > 1 ? [o.todo.length, n] : null, when: late ? L('Termin minął', 'Срок просрочен', 'Overdue') : o.day ? L('dziś', 'сегодня', 'today') : '', need,
     actions: need ? plActs(p, o, late) : '', list: plActs(p, o, late)};
@@ -232,7 +232,7 @@ const _recDetailsPl = recDetails;
 recDetails = function (r) {
   if (r.k !== 'plan') return _recDetailsPl(r);
   const an = (r.f.ani || []).map(anByName).filter(Boolean);
-  return [[L('Co', 'Что', 'What'), plName2(r)], [L('Termin', 'Срок', 'When'), plWhen(r.f)], [L('Zwierzęta', 'Животные', 'Animals'), r.f.place ? (plName(plByName(r.f.place)) || r.f.place) + ' · ' + an.length : String(an.length)]].concat(plEnded(r) ? [[L('Stan', 'Статус', 'Status'), L('zakończone', 'завершено', 'ended')]] : []);
+  return [[L('Co', 'Что', 'What'), plName2(r)], [L('Termin', 'Срок', 'When'), plWhen(r.f)], [L('Zwierzęta', 'Животные', 'Animals'), r.f.place ? plPathName(r.f.place) + ' · ' + an.length : String(an.length)]].concat(plEnded(r) ? [[L('Stan', 'Статус', 'Status'), L('zakończone', 'завершено', 'ended')]] : []);
 };
 const _recCardPl = recCard;
 recCard = function () {
@@ -259,7 +259,7 @@ function batchTitle(r) {
   return r.k === 'score' ? kName('score') : recTitle(r).replace(/ · [\d.,]+ (k?g)$/, '');
 }
 batchHTML = function (rs) {
-  const r = rs[0], via = r.f.via ? plName(plByName(r.f.via)) || r.f.via : '';
+  const r = rs[0], via = r.f.via ? plPathName(r.f.via) : '';
   return recHTML(r).replace(/<b>[\s\S]*?<\/b><span>[\s\S]*?<\/span>/, `<b>${esc(batchTitle(r))} · ${esc(nAnimals(rs.length))}</b><span>${esc(via || L('kilka zwierząt', 'несколько животных', 'several animals'))}</span>`).replace(/<small class="nt">[\s\S]*?<\/small>/, '');
 };
 // the record page of such an entry: all the animals of that task with their values (each opens its own record)

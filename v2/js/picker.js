@@ -4,7 +4,7 @@
 const FAV_STAR = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>`;
 const favs = () => { try { return new Set(JSON.parse(store.get('v2fav-' + me) || '[]')); } catch (x) { return new Set(); } };
 const setFavs = s => store.set('v2fav-' + me, JSON.stringify([...s]));
-const anPlaceName = a => { const e = anEncl(a); return e ? (plName(plByName(e)) || e) : ''; };
+const anPlaceName = a => { const e = anEncl(a); return plPathName(e); };
 
 const _animalRowsP = animalRows;
 animalRows = function (list, checks) {

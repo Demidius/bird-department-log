@@ -17,6 +17,8 @@ const initials = s => spName(s).split(/[\s-]+/).filter(Boolean).slice(0, 2).map(
 const plName = p => { if (!p) return ''; const n = (p.names || []).find(x => x.l === lang && x.v); return n ? n.v : p.name; };
 const plById = id => D.pl.find(p => p.id === id) || null;
 const plByName = n => D.pl.find(p => key(p.name) === key(n)) || null;
+const plPath = p => { const names = [], seen = new Set(); while (p && !seen.has(p.id)) { seen.add(p.id); names.unshift(plName(p)); p = plById(p.parent_id); } return names.join(' / '); };
+const plPathName = name => plPath(plByName(name)) || name || '';
 const plKids = id => D.pl.filter(p => (p.parent_id || null) === (id || null) && p.active !== false).sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 const plDesc = id => { const out = []; const walk = i => plKids(i).forEach(k => { out.push(k); walk(k.id); }); walk(id); return out; };
 
@@ -147,7 +149,7 @@ const FREQ_N = [1, 2, 3, 0.5, 0], DAYS_N = [3, 5, 7, 14];
 /* ---------- record title and details ---------- */
 function recWho(r) {
   if (r.k === 'dept') return L('Dział', 'Отдел', 'Department');
-  if (r.f.place) { const p = plByName(r.f.place); return (p ? plName(p) : r.f.place); }
+  if (r.f.place) return plPathName(r.f.place);
   const a = anByName(r.bird); return a ? anLine(a) : (r.bird + (r.sp ? ' · ' + spName(spBy(r.sp)) : ''));
 }
 function recTitle(r) {

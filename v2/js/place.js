@@ -18,7 +18,7 @@ function plList() {
   const lab = L('Kogo dotyczy', 'Кого касается', 'Who it concerns');
   if (!all.length) return fld(lab, `<p class="plnone">${L('Tu nie ma zwierząt — wpis zostanie w karcie miejsca', 'Здесь нет животных — запись останется в карточке места', 'No animals here — the record stays on the place card')}</p>`);
   const units = w ? `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(f.fv.wu || 'kg') === u}">${u}</button>`).join('')}</div>` : '';
-  const row = a => { const o = !off.has(a.id), pv = getP(f, `pa.${a.id}.v`), here = plByName(anEncl(a)), sub = here && p && here.id !== p.id ? plName(here) : '';
+  const row = a => { const o = !off.has(a.id), pv = getP(f, `pa.${a.id}.v`), here = plByName(anEncl(a)), sub = here && p && here.id !== p.id ? plPath(here) : '';
     return `<div class="inj plk${o ? '' : ' off'}"><div class="injh"><button type="button" class="plck" data-plk="${a.id}" role="checkbox" aria-checked="${o}"><span class="box">${o ? ic('check', 14, 3) : ''}</span><span class="bl-av sm2">${esc(anInit(a))}</span><span class="pln"><b>${esc(anLine(a))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>${o && w ? `<span class="win">${inpt(`pa.${a.id}.w`, getP(f, `pa.${a.id}.w`), '0,00', `inputmode="decimal" aria-label="${L('Masa', 'Вес', 'Weight')}"`)}<em>${f.fv.wu || 'kg'}</em></span>` : ''}</div>${o && sc ? `<div class="bl-score">${[1, 2, 3, 4, 5].map(n => `<button data-pv="${a.id}" data-n="${n}" aria-pressed="${pv === n}">${n}</button>`).join('')}</div>` : ''}</div>`; };
   const hint = !on.length ? L('nikt — wpis zostanie tylko w karcie miejsca', 'никого — запись останется только в карточке места', 'nobody — the record stays on the place card only')
     : PLACE_LIST.includes(f.kind) ? L('wpis pokaże się w ich kartach', 'запись появится в их карточках', 'the record shows on their cards')
@@ -75,7 +75,7 @@ saveForm = async function () {
 
 /* ---------- journals: records saved together show as one row ---------- */
 function batchHTML(rs) {
-  const r = rs[0], via = r.f.via ? plName(plByName(r.f.via)) || r.f.via : '', n = rs.length + ' ' + L('zwierząt', 'животных', 'animals');
+  const r = rs[0], via = r.f.via ? plPathName(r.f.via) : '', n = rs.length + ' ' + L('zwierząt', 'животных', 'animals');
   const val = x => x.f.w != null ? ` ${x.f.w} ${x.f.wu || 'kg'}` : x.f.v ? ` ${x.f.v}/5` : '';
   const list = rs.map(x => { const a = anByName(x.bird); return (a ? suffix(a) || a.name : x.bird) + val(x); }).join(' · ');
   const t = r.k === 'proc' && r.f.w != null ? kName('proc') + (r.f.kind ? ': ' + pick(r.f.m ? 'proc_m' : 'proc', r.f.kind) : '') : r.k === 'score' ? kName('score') : recTitle(r);
