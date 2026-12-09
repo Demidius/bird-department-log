@@ -549,3 +549,5 @@ input.inp:disabled,textarea:disabled{opacity:.6}
 .edit-body > .save[data-save]{display:none}
 
 .photo-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.photo-actions .bl-btn{min-height:44px}.photo-actions .danger{background:var(--card);color:var(--health)}
+
+.ph .phcover{position:absolute;right:5px;bottom:5px;width:25px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--card);color:var(--accent);box-shadow:0 1px 5px #0005}.phcover svg{fill:currentColor}

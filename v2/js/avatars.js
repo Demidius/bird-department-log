@@ -2,12 +2,15 @@
 // (animal: photos added on the animal card, else the species photo; enclosure: photos of the enclosure). No photo — letters / icon stay.
 // Works on the rendered screen, so every list, card, picker and form row gets it without touching their markup.
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+function avPhotoRow(type, id) {
+  if (!id) return null;
+  const photos = D.ph.filter(p => p.owner_type === type && p.owner_id === id);
+  photos.sort((a, b) => ((b.pos && b.pos.coverAt) || 0) - ((a.pos && a.pos.coverAt) || 0) || new Date(b.created_at) - new Date(a.created_at));
+  return photos.find(p => urls.get(thumbOf(p.path))) || null;
+}
 function avPhoto(type, id) {
-  if (!id) return '';
-  const l = D.ph.filter(p => p.owner_type === type && p.owner_id === id);
-  l.sort((a, b) => ((b.pos && b.pos.coverAt) || 0) - ((a.pos && a.pos.coverAt) || 0) || new Date(b.created_at) - new Date(a.created_at));
-  for (const p of l) { const u = urls.get(thumbOf(p.path)); if (u) return u; }
-  return '';
+  const photo = avPhotoRow(type, id);
+  return photo ? urls.get(thumbOf(photo.path)) : '';
 }
 const avAnimal = a => a ? avPhoto('bird', a.id) : '';
 const avPlace = p => p ? avPhoto('encl', p.id) : '';

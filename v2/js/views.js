@@ -226,7 +226,11 @@ function photosFor(kind, id) {
   return out.sort((a, b) => b.d - a.d);
 }
 const phUrl = (x, full) => x.url ? (full ? x.full : x.url) : x.p ? urls.get(full ? x.p.path : thumbOf(x.p.path)) : '';
-const thumb = (x, i) => { const u = phUrl(x); return `<button class="ph ${x.g ? 'g-' + x.g : ''}" data-ph="${i}">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span class="pic">${ic(x.src === 'rec' ? kIcon('obs') : 'cam', 24)}</span>`}<span class="ptag ${x.g ? '' : 'n'}">${esc(x.label)}</span>${x.d ? `<span class="pd">${fDate(x.d)}</span>` : ''}</button>`; };
+const thumb = (x, i) => {
+  const u = phUrl(x), cover = st.scr === 'card' && x.p && x.p.owner_type === 'bird' && x.p.owner_id === st.ani && avPhotoRow('bird', st.ani)?.id === x.p.id;
+  const label = L('Zdjęcie na okładce', 'Фото на обложке', 'Cover photo');
+  return `<button class="ph ${x.g ? 'g-' + x.g : ''}" data-ph="${i}"${cover ? ` aria-label="${esc(x.label + ' · ' + label)}"` : ''}>${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span class="pic">${ic(x.src === 'rec' ? kIcon('obs') : 'cam', 24)}</span>`}<span class="ptag ${x.g ? '' : 'n'}">${esc(x.label)}</span>${cover ? `<span class="phcover" title="${label}" aria-hidden="true">${ic('star', 15)}</span>` : ''}${x.d ? `<span class="pd">${fDate(x.d)}</span>` : ''}</button>`;
+};
 function photoBlock(kind, id, ownerType) {
   const all = photosFor(kind, id);
   const add = canWrite() && ownerType ? `<label class="secadd">${ic('cam', 15)}${L('Dodaj', 'Добавить', 'Add')}<input type="file" accept="image/*" multiple hidden data-upload="${ownerType}:${id}"></label>` : '';

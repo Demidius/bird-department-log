@@ -19,10 +19,15 @@ with sync_playwright() as pw:
     }""")
     p.wait_for_timeout(200)
     assert p.evaluate("avAnimal(anById(anid)).endsWith('two.jpg')")
+    assert p.evaluate("(() => {const a=photosFor('an', anid); return document.querySelector('.phcover').closest('[data-ph]').dataset.ph == a.findIndex(x=>x.p?.id===pid2)})()")
     p.evaluate("st.ph=photosFor('an', anid).findIndex(x => x.p?.id===pid1);render()")
     p.locator('[data-phcover]').click()
     p.wait_for_timeout(100)
     assert p.evaluate("avAnimal(anById(anid)).endsWith('one.jpg')")
+    assert p.evaluate("(() => {const a=photosFor('an', anid); return document.querySelector('.phcover').closest('[data-ph]').dataset.ph == a.findIndex(x=>x.p?.id===pid1)})()")
+    p.evaluate("st.ph=-1;st.gal=true;render()")
+    assert p.locator('.phcover').count() == 2
+    assert p.locator('.ph[aria-label*="okładce"]').count() == 2
     assert p.evaluate("D.ph.find(x=>x.id===pid1).pos.coverAt > 0")
     p.evaluate("frSave({t:'ph',id:pid1,x:40,y:30,z:2})")
     assert p.evaluate("D.ph.find(x=>x.id===pid1).pos.coverAt > 0")
@@ -35,6 +40,8 @@ with sync_playwright() as pw:
     p.wait_for_timeout(200)
     assert p.evaluate("!D.ph.some(x=>x.id===pid1) && !__mock.db.photos.some(x=>x.id===pid1)")
     assert p.evaluate("avAnimal(anById(anid)).endsWith('two.jpg')")
+    assert p.locator('.phcover').count() == 2
+    assert p.evaluate("[...document.querySelectorAll('.phcover')].every(e => photosFor('an', anid)[e.closest('[data-ph]').dataset.ph].p.id === pid2)")
     assert not [e for e in errors if 'fetching the script' not in e], errors
     p.close()
     browser.close()
