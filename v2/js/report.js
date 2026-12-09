@@ -51,7 +51,7 @@ async function spDoc(s) {
   ${facts.some(f => f[1]) ? `<table class="rptab">${repRows(facts)}</table>` : ''}
   <h2>${L('W dziale', 'В отделе', 'In the department')}</h2>
   <p class="rpsum"><b>${list.reduce((n, a) => n + (a.grp ? grpTotal(a.grp) : 1), 0)}</b> ${L('w kolekcji', 'в коллекции', 'in collection')} · ♂${sx('m')} ♀${sx('f')} ?${sx('')} · <b>${pls.length}</b> ${L('woliery', 'вольеры', 'enclosures')}</p>
-  ${pls.length ? `<table class="rptab an"><tr><th>${L('Zwierzę', 'Животное', 'Animal')}</th><th>${L('Płeć', 'Пол', 'Sex')}</th><th>${L('Woliera', 'Вольер', 'Enclosure')}</th><th>${L('Znak / obrączka', 'Знак / кольцо', 'Mark / ring')}</th></tr>${pls.flatMap(pn => list.filter(a => anEncl(a) === pn).map(a => `<tr><td>${esc(suffix(a) || anTitle(a))}</td><td>${esc(sexL(a))}</td><td>${esc(plName(plByName(pn)) || pn || '—')}</td><td>${esc(a.ring || '')}</td></tr>`)).join('')}</table>` : `<p class="rpmuted">${L('Brak w kolekcji', 'Нет в коллекции', 'Not in the collection')}</p>`}
+  ${pls.length ? `<table class="rptab an"><tr><th>${L('Zwierzę', 'Животное', 'Animal')}</th><th>${L('Płeć', 'Пол', 'Sex')}</th><th>${L('Woliera', 'Вольер', 'Enclosure')}</th><th>${L('Znak / obrączka', 'Знак / кольцо', 'Mark / ring')}</th></tr>${pls.flatMap(pn => list.filter(a => anEncl(a) === pn).map(a => `<tr><td>${esc(suffix(a) || anTitle(a))}</td><td>${esc(sexL(a))}</td><td>${esc(plPathName(pn) || '—')}</td><td>${esc(a.ring || '')}</td></tr>`)).join('')}</table>` : `<p class="rpmuted">${L('Brak w kolekcji', 'Нет в коллекции', 'Not in the collection')}</p>`}
   ${desc ? `<h2>${L('Opis gatunku', 'Описание вида', 'Description')}</h2>${desc}` : ''}
   ${s.note ? `<h2>${L('Notatki działu', 'Заметки отдела', 'Department notes')}</h2><p class="rptx">${esc(s.note)}</p>` : ''}
   ${ph.length ? `<h2>${L('Zdjęcia', 'Фотографии', 'Photos')}</h2>${repImgs(ph.map(x => urls.get(thumbOf(x.p.path))).filter(Boolean))}` : ''}
@@ -117,7 +117,7 @@ function collectionDoc() {
   const rows = anActive().filter(a => visibleDepartments().includes(a.department)).map(a => {
     const sp = spBy(a.species_id), name = sp ? spName(sp) : a.name;
     const place = anEncl(a), p = place && plByName(place);
-    const enclosure = p ? [pkPath(p), plName(p)].filter(Boolean).join(' › ') : place;
+    const enclosure = p ? plPath(p) : place;
     const count = gUnk(a.grp) ? (gEst(gAbout(a.grp)) || unknown) : a.grp ? grpTotal(a.grp) : 1;
     const mark = [a.ring, a.chip && (L('Czip', 'Чип', 'Microchip') + ' ' + a.chip)].filter(Boolean).join(' · ');
     const cells = [count, collectionSex(a), enclosure, mark, collectionAge(a, today), health(animalKey(a.department, a.name))];
