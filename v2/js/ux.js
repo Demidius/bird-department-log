@@ -145,7 +145,7 @@ recCard = function () {
   }
   const i = h.indexOf('<button class="bl-whochip" data-ani="' + a.id + '"'); if (i < 0) return h;
   const j = h.indexOf('</button>', i) + 9, chip = h.slice(i, j), em = chip.slice(chip.lastIndexOf('<em'));
-  const mk = m => m.id === a.id ? chip : `<button class="bl-whochip" data-ani="${m.id}"><span class="bl-av">${esc(anInit(m))}</span><span><b>${esc(anLine(m))}</b><small>${m.grp ? '' : sexSym(m.sex) + ' · '}${esc(plName(plByName(anEncl(m))) || anEncl(m))}</small></span>${em}`;
+  const mk = m => m.id === a.id ? chip : `<button class="bl-whochip" data-ani="${m.id}"><span class="bl-av">${esc(anInit(m))}</span><span><b>${esc(anLine(m))}</b><small>${m.grp ? '' : sexSym(m.sex) + ' · '}${esc(plPathName(anEncl(m)))}</small></span>${em}`;
   return h.slice(0, i) + `<div class="matechips">${groups.map(([t, l]) => (t ? `<p class="mclab">${t} <span>${l.length}</span></p>` : '') + l.map(mk).join('')).join('')}</div>` + h.slice(j);
 };
 
@@ -156,7 +156,7 @@ animalEdit = function () {
   const list = anActive().filter(a => a.species_id === v.species_id).sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true}));
   if (!list.length || (list.length === 1 && list[0].id === e.id)) return h;
   const i = h.indexOf('data-eset="isg"'), k = i < 0 ? -1 : h.lastIndexOf('<div class="bl-field', i); if (k < 0) return h;
-  const chips = list.map(a => { const pl = plName(plByName(anEncl(a))) || anEncl(a); return `<button class="bl-chip phrase" data-edani="${a.id}" aria-pressed="${a.id === e.id}">${a.grp ? '' : sexSym(a.sex) + ' '}${esc(suffix(a) || pl || anTitle(a))}</button>`; }).join('');
+  const chips = list.map(a => { const pl = plPathName(anEncl(a)); return `<button class="bl-chip phrase" data-edani="${a.id}" aria-pressed="${a.id === e.id}">${a.grp ? '' : sexSym(a.sex) + ' '}${esc(suffix(a) || pl || anTitle(a))}</button>`; }).join('');
   return h.slice(0, k) + `<div class="bl-field"><span>${L('Zwierzęta tego gatunku', 'Животные этого вида', 'Animals of this species')} <i class="opt">${list.length}</i></span><div class="bl-chips">${chips}</div></div>` + h.slice(k);
 };
 document.addEventListener('click', e => {
