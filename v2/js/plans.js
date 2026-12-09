@@ -2,7 +2,7 @@
 // 1) A regular procedure is a record kind 'plan' (type 'obs', f.k 'plan') made for one animal, several or an enclosure (place.js list):
 //    f.pk — 0 bath, 1 weighing (f.wu g / kg), 2 other (f.pname); f.ani — the animals (names), f.place — the enclosure (if made for one);
 //    when (f.pm): 0 one day (f.d) · 1 a period (f.from – f.to) · 2 days of the week (f.wd, 0 = Monday) · 3 a day of the month (f.md; 31 = last day)
-//    · 4 cyclic, the whole period to do it (every f.n weeks / months, f.unit 0 / 1); recurring ones from f.s, optionally until f.until.
+//    · 4 cyclic, the whole period to do it (every f.n weeks / months, or f.times_per times per week / month when f.freqmode = 1; f.unit 0 / 1); recurring ones from f.s, optionally until f.until.
 //    One day → «Needs action» that day. A period → «Ongoing» with a counter («3 of 8»), the deadline and the list of animals: still to do on top
 //    (weighing: a box for the weight — record 'weigh'; bath / other: «Done» — record 'proc'), done ones below — in «Ongoing» only a short line (N of M left, until), the list in the plan's record card. Each entry is a record of that animal ('proc', f.plan, f.occ = the
 //    occurrence, f.batch — one row in the journals). All done (or skipped) today → «Finished tasks» with the list and undo; later gone. Deadline passed → «Overdue» in «Needs action»: fill in, «Move» (new date)
@@ -18,6 +18,7 @@ KINDS.exq = ['breed', 'clock', () => L('Jeszcze nie nastąpiło', 'Ещё не �
 OPT.plk = () => LA(['Kąpiel', 'Ważenie', 'Inny zabieg'], ['Купание', 'Взвешивание', 'Другая процедура'], ['Bath', 'Weighing', 'Other procedure']);
 OPT.plmode = () => LA(['Jeden dzień', 'Okres', 'Dni tygodnia', 'Dzień miesiąca', 'Co tydzień / miesiąc — cały okres'], ['Один день', 'Период', 'Дни недели', 'Число месяца', 'Раз в неделю / месяц — весь период'], ['One day', 'A period', 'Days of the week', 'Day of the month', 'Every week / month — the whole period']);
 OPT.wday = () => LA(['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'], ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+OPT.plfreqmode = () => LA(['Raz na kilka tygodni / miesięcy', 'Kilka razy w tygodniu / miesiącu'], ['Раз в несколько недель / месяцев', 'Несколько раз в неделю / месяц'], ['Once every few weeks / months', 'Several times per week / month']);
 OPT.plunit = () => LA(['tydzień', 'miesiąc'], ['неделя', 'месяц'], ['week', 'month']);
 const PLK_ICON = ['bowl', 'scale', 'check'];
 
@@ -32,6 +33,7 @@ function plWhen(f) {
   if (f.pm === 1) return f.from && f.to ? `${fDay(pDay(f.from))} – ${fDay(pDay(f.to))}` : '';
   if (f.pm === 2) return L('co tydzień: ', 'каждую неделю: ', 'weekly: ') + (f.wd || []).slice().sort().map(i => OPT.wday()[i]).join(', ');
   if (f.pm === 3) return L('co miesiąc, ', 'каждый месяц, ', 'monthly, ') + (+f.md >= 31 ? L('ostatni dzień', 'последний день', 'last day') : f.md + '.');
+  if (f.pm === 4 && f.freqmode === 1) return u ? L(`${f.times_per} razy w miesiącu`, `${f.times_per} раз в месяц`, `${f.times_per} times per month`) : L(`${f.times_per} razy w tygodniu`, `${f.times_per} раз в неделю`, `${f.times_per} times per week`);
   if (f.pm === 4) return (n === 1 ? (u ? L('co miesiąc', 'раз в месяц', 'every month') : L('co tydzień', 'раз в неделю', 'every week')) : (u ? L(`co ${n} mies.`, `раз в ${n} мес.`, `every ${n} months`) : L(`co ${n} tyg.`, `раз в ${n} нед.`, `every ${n} weeks`))) + L(' — cały okres', ' — весь период', ' — the whole period');
   return '';
 }
@@ -64,7 +66,8 @@ function plOccs(p, upto) {
 }
 const plAnis = p => (p.f.ani || []).map(anByName).filter(a => a && a.status !== 'out');
 const plDone = (p, o) => D.rec.filter(r => r.f.plan === p.id && r.f.occ === o.key && r.k !== 'plan_x');
-const plState = (p, o) => { const done = plDone(p, o), an = plAnis(p), ok = a => done.some(r => key(r.bird) === key(a.name)); return {done, an, todo: an.filter(a => !ok(a)), have: an.filter(ok)}; };
+const plRequired = p => p.f.pm === 4 && p.f.freqmode === 1 ? Math.max(1, Math.min(100, Math.floor(+p.f.times_per || 1))) : 1;
+const plState = (p, o) => { const done = plDone(p, o), an = plAnis(p), required = plRequired(p), count = a => done.filter(r => key(r.bird) === key(a.name)).length, ok = a => count(a) >= required; return {done, an, required, todo: an.filter(a => !ok(a)), have: an.filter(ok)}; };
 // what «Now» shows for a plan today
 function plTasks() {
   const T = [], t0 = today0();
@@ -88,7 +91,9 @@ function plCard(p, o, late) {
   // line 1: the kind of task (bold, coloured); then the dates, the enclosure (or the animal / N animals), how often; a big «left / all» counter on the right
   const pl = p.f.place ? plByName(p.f.place) : null, an = o.an, need = late || !!o.day, n = an.length;
   const dates = (o.day ? fDay(o.to) : `${fDay(o.from)} – ${fDay(o.to)}`) + (o.moved ? L(' (przeniesione)', ' (перенесено)', ' (moved)') : '');
-  const whom = pl ? plPath(pl) : n > 1 ? n + ' ' + L('zwierząt', 'животных', 'animals') : n ? anLine(an[0]) : '';
+  const whom0 = pl ? plPath(pl) : n > 1 ? n + ' ' + L('zwierząt', 'животных', 'animals') : n ? anLine(an[0]) : '';
+  const progress = o.required > 1 ? `${an.reduce((sum, a) => sum + Math.min(o.done.filter(r => key(r.bird) === key(a.name)).length, o.required), 0)}/${n * o.required}` : '';
+  const whom = [whom0, progress].filter(Boolean).join(' · ');
   return {id: 'P' + p.id, g: 'keep', i: PLK_ICON[p.f.pk ?? 0], a: null, who: plName2(p), plan: p, occ: o, late, what: dates, meta: whom, meta2: p.f.pm >= 2 ? plWhen(p.f) : '',
     cnt: n > 1 ? [o.todo.length, n] : null, when: late ? L('Termin minął', 'Срок просрочен', 'Overdue') : o.day ? L('dziś', 'сегодня', 'today') : '', need,
     actions: need ? plActs(p, o, late) : '', list: plActs(p, o, late)};
@@ -98,9 +103,9 @@ function plActs(p, o, late, fin) {
   const k = p.id + '|' + o.key, w = p.f.pk === 1, wu = p.f.wu || 'kg', st0 = st.plw || {};
   // species name: whole words, up to 2 lines in the normal size; only a name that needs more gets a smaller font (plFit after render)
   const nm = a => `<button type="button" class="pln2 plname" data-ani="${a.id}"><em>${esc(anTitle(a))}</em>${suffix(a) ? `<small>${esc(suffix(a))}</small>` : ''}</button>`; // opens the animal card
-  const todo = o.todo.map(a => `<div class="plrow"><span class="bl-av sm2">${esc(anInit(a))}</span>${nm(a)}${w ? `<span class="win"><input class="inp" inputmode="decimal" placeholder="0,00" data-plw="${k}|${a.id}" value="${esc(st0[k + '|' + a.id] || '')}" aria-label="${L('Masa', 'Вес', 'Weight')}"><em>${wu}</em></span>` : ''}<button class="bl-btn solid pldo" data-pldo="${k}|${a.id}" aria-label="${L('Zapisz', 'Сохранить', 'Save')}">${ic('check', 17, 2.6)}${w ? '' : `<span>${L('Zrobione', 'Сделано', 'Done')}</span>`}</button></div>`).join('');
+  const todo = o.todo.map(a => { const entries = o.done.filter(r => key(r.bird) === key(a.name)).sort((x, y) => y.at - x.at), latest = entries[0]; const progress = o.required > 1 ? `<span class="plv">${entries.length}/${o.required}</span>` : ''; const undo = latest && canEditRec(latest) ? `<button class="plun" data-undorec="${esc(latest.id)}" aria-label="${L('Cofnij ostatnie wykonanie', 'Отменить последнее выполнение', 'Undo last completion')}">${ic('x', 14, 2.4)}</button>` : ''; return `<div class="plrow"><span class="bl-av sm2">${esc(anInit(a))}</span>${nm(a)}${progress}${w ? `<span class="win"><input class="inp" inputmode="decimal" placeholder="0,00" data-plw="${k}|${a.id}" value="${esc(st0[k + '|' + a.id] || '')}" aria-label="${L('Masa', 'Вес', 'Weight')}"><em>${wu}</em></span>` : ''}<button class="bl-btn solid pldo" data-pldo="${k}|${a.id}" aria-label="${L('Zapisz', 'Сохранить', 'Save')}">${ic('check', 17, 2.6)}${w ? '' : `<span>${L('Zrobione', 'Сделано', 'Done')}</span>`}</button>${undo}</div>`; }).join('');
   const have = o.have.map(a => { const r = o.done.filter(x => key(x.bird) === key(a.name)).sort((x, y) => y.at - x.at)[0];
-    return `<div class="plrow done"><span class="bl-av sm2">${esc(anInit(a))}</span>${nm(a)}<span class="plv">${ic('check', 14, 3)}${r.f.w != null ? `${esc(String(r.f.w))} ${esc(r.f.wu || wu)} · ` : ''}${fTime(r.at)}</span>${canEditRec(r) ? `<button class="plun" data-undorec="${esc(r.id)}" aria-label="${L('Cofnij', 'Отменить', 'Undo')}">${ic('x', 14, 2.4)}</button>` : ''}</div>`; }).join('');
+    return `<div class="plrow done"><span class="bl-av sm2">${esc(anInit(a))}</span>${nm(a)}<span class="plv">${ic('check', 14, 3)}${o.required > 1 ? `${Math.min(o.done.filter(x => key(x.bird) === key(a.name)).length, o.required)}/${o.required} · ` : ''}${r.f.w != null ? `${esc(String(r.f.w))} ${esc(r.f.wu || wu)} · ` : ''}${fTime(r.at)}</span>${canEditRec(r) ? `<button class="plun" data-undorec="${esc(r.id)}" aria-label="${L('Cofnij', 'Отменить', 'Undo')}">${ic('x', 14, 2.4)}</button>` : ''}</div>`; }).join('');
   const mv = st.plmv === k ? `<div class="plmvbox"><input type="date" class="inp" data-plmvd="${k}" value="${esc(st.plmvd || ymd(dPlus(today0(), 1)))}" min="${ymd(today0())}"><button class="bl-btn solid" data-plmvok="${k}">${L('Przenieś', 'Перенести', 'Move')}</button></div>` : '';
   if (fin) return `<div class="plbox"><div class="pllist">${have}</div></div>`;
   return `<div class="plbox"><div class="pllist">${todo}${have}</div>${mv}<div class="plfoot"><button class="bl-btn" data-plmv="${k}">${ic('cal', 16)}${L('Przenieś', 'Перенести', 'Move')}</button><button class="bl-btn" data-plskip="${k}">${L('Pomiń', 'Пропустить', 'Skip')}</button><button class="bl-btn icon" data-plend="${p.id}" aria-label="${L('Zakończ zadanie', 'Завершить задачу', 'End task')}" title="${L('Zakończ zadanie', 'Завершить задачу', 'End task')}">${ic('x', 16)}</button></div></div>`;
@@ -175,11 +180,12 @@ stepWhat = function () {
 function planForm() {
   const f = F(), v = f.fv, pm = v.pm, date = (k, lab) => fld(lab, `<input type="date" class="inp" data-in="fv.${k}" value="${esc(v[k] || '')}">`);
   if (v.s == null && !f.edit) v.s = ymd(Date.now());
+  if (v.freqmode == null) v.freqmode = 0;
   const sched = pm === 0 ? date('d', L('Dzień', 'День', 'Day'))
     : pm === 1 ? `<div class="frow">${date('from', L('Od', 'С', 'From'))}${date('to', L('Do (termin)', 'До (крайний срок)', 'Until (deadline)'))}</div>`
     : pm === 2 ? fieldHTML(['chips', 'wd', L('Które dni', 'Какие дни', 'Which days'), 'wday', 1])
     : pm === 3 ? fld(L('Który dzień miesiąca', 'Какое число', 'Day of the month'), `<div class="numrow">${inpt('fv.md', v.md, '15', 'inputmode="numeric"')}<em>${L('31 = ostatni', '31 = последнее', '31 = last')}</em></div>`)
-    : pm === 4 ? fld(L('Jak często', 'Как часто', 'How often'), `<div class="numrow">${inpt('fv.n', v.n, '1', 'inputmode="numeric"')}</div>`) + fieldHTML(['chips', 'unit', '', 'plunit']) : '';
+    : pm === 4 ? fieldHTML(['chips', 'freqmode', L('Jak liczyć', 'Как считать', 'Frequency type'), 'plfreqmode']) + fld(v.freqmode === 1 ? L('Ile razy', 'Сколько раз', 'How many times') : L('Co ile', 'Раз в сколько', 'How often'), `<div class="numrow">${inpt(v.freqmode === 1 ? 'fv.times_per' : 'fv.n', v.freqmode === 1 ? v.times_per : v.n, v.freqmode === 1 ? '2' : '1', 'inputmode="numeric"')}</div>`) + fieldHTML(['chips', 'unit', '', 'plunit']) : '';
   const range = pm >= 2 ? `<div class="frow">${date('s', L('Od', 'С', 'From'))}${date('until', L('Do kiedy (opcjonalnie)', 'До какого числа (необязательно)', 'Until (optional)'))}</div>` : '';
   const units = v.pk === 1 ? fld(L('Jednostka', 'Единица', 'Unit'), `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(v.wu || 'kg') === u}">${u}</button>`).join('')}</div>`) : '';
   return `<div class="formbody">${targetChip(!!f.edit)}${fieldHTML(['chips', 'pk', L('Co', 'Что', 'What'), 'plk'])}${v.pk === 2 ? fld(L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${units}
@@ -201,11 +207,13 @@ saveForm = async function () {
   if (v.pm === 2 && !(v.wd || []).length) return err(L('Wybierz dni tygodnia', 'Выбери дни недели', 'Pick the days of the week'));
   if (v.pm === 3 && !(+v.md >= 1 && +v.md <= 31)) return err(L('Dzień miesiąca: 1–31', 'Число месяца: 1–31', 'Day of the month: 1–31'));
   if (v.pm === 4 && v.unit == null) return err(L('Wybierz: tydzień czy miesiąc', 'Выбери: неделя или месяц', 'Pick week or month'));
+  if (v.pm === 4 && v.freqmode === 1 && (!/^[0-9]+$/.test(String(v.times_per || '')) || +v.times_per < 1 || +v.times_per > 100)) return err(L('Podaj liczbę od 1 do 100', 'Укажи число от 1 до 100', 'Enter a number from 1 to 100'));
   if (!list.length) return err(L('Zaznacz zwierzęta', 'Отметь животных', 'Tick the animals'));
-  const keep = {0: ['d'], 1: ['from', 'to'], 2: ['wd', 's', 'until'], 3: ['md', 's', 'until'], 4: ['n', 'unit', 's', 'until']}[v.pm];
+  const keep = {0: ['d'], 1: ['from', 'to'], 2: ['wd', 's', 'until'], 3: ['md', 's', 'until'], 4: ['n', 'unit', 's', 'until', 'freqmode', 'times_per']}[v.pm];
   const o = {pk: v.pk, pm: v.pm, ani: list.map(a => a.name)};
   if (v.pk === 2) o.pname = String(v.pname).trim(); if (v.pk === 1) o.wu = v.wu || 'kg';
-  for (const k of keep) if (v[k] != null && v[k] !== '') o[k] = ['md', 'n'].includes(k) ? Math.max(1, Math.round(num(v[k]) || 1)) : v[k];
+  for (const k of keep) if (v[k] != null && v[k] !== '') o[k] = ['md', 'n', 'times_per'].includes(k) ? Math.max(1, Math.round(num(v[k]) || 1)) : v[k];
+  if (v.pm === 4 && v.freqmode === 1) o.n = 1; else { delete o.times_per; delete o.freqmode; }
   const p = f.target === 'place' ? plById(f.plc) : null; if (p) o.place = p.name; else if (f.edit && v.place) o.place = v.place;
   f.busy = 1; f.err = ''; render();
   try {
@@ -279,7 +287,7 @@ async function plEntry(k, aid) {
   const {p, occ} = plFind(k), a = anById(aid); if (!p || !a) return;
   const w = p.f.pk === 1, raw = (st.plw || {})[k + '|' + aid], val = w ? num(raw) : null;
   if (w && !(val > 0)) return toast(L('Wpisz masę', 'Впиши вес', 'Enter the weight'));
-  const mam = isMammal(spBy(a.species_id)), f = {plan: p.id, occ, batch: p.id + '|' + occ};
+  const mam = isMammal(spBy(a.species_id)), round = plDone(p, {key: occ}).filter(r => key(r.bird) === key(a.name)).length + 1, f = {plan: p.id, occ, batch: p.id + '|' + occ + (plRequired(p) > 1 ? '|' + round : '')};
   if (p.f.pk === 1) Object.assign(f, {w: val, wu: p.f.wu || 'kg'});
   else if (p.f.pk === 0) f.kind = [mam ? 6 : 8]; else f.pname = p.f.pname;
   if (mam && p.f.pk !== 1) f.m = 1; if (p.f.place) f.via = p.f.place;
