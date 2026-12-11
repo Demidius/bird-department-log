@@ -45,7 +45,7 @@ const KIND: Record<string, [string, string, string]> = {
   tdose: ["Podanie leku", "Подача лекарства", "Medication given"], tend: ["Koniec leczenia", "Конец лечения", "Treatment ended"],
   proc: ["Zabieg", "Процедура", "Procedure"], weigh: ["Ważenie", "Взвешивание", "Weighing"],
   plan: ["Zadanie okresowe", "Регулярная процедура", "Regular procedure"], plan_x: ["Zadanie okresowe — zmiana", "Регулярная процедура — изменение", "Regular procedure — change"],
-  exq: ["Jeszcze nie nastąpiło", "Ещё не произошло", "Not yet happened"], obs: ["Zachowanie / notatka", "Поведение / заметка", "Behaviour / note"],
+  exq: ["Jeszcze nie nastąpiło", "Ещё не произошло", "Not yet happened"], fed: ["Karmienie", "Кормление", "Feeding"], obs: ["Zachowanie / notatka", "Поведение / заметка", "Behaviour / note"],
   watch: ["Pod obserwacją", "На наблюдении", "Under observation"], wend: ["Koniec obserwacji", "Конец наблюдения", "Observation ended"],
   score: ["Ocena", "Оценка", "Score"], mate: ["Kopulacja", "Копуляция", "Mating"], lay: ["Jajo", "Яйцо", "Egg"],
   incub: ["Wysiadywanie", "Насиживание", "Incubation"], hatch: ["Wyklucie", "Выклев", "Hatching"], fledge: ["Opuszczenie gniazda", "Выход из гнезда", "Fledging"],
@@ -147,7 +147,7 @@ function planOccs(w: World, p: Rec, today: number): Occ[] {
   }
   return out;
 }
-const PLK: [string, string, string][] = [["Kąpiel", "Купание", "Bath"], ["Ważenie", "Взвешивание", "Weighing"], ["Inny zabieg", "Другая процедура", "Other procedure"]];
+const PLK: [string, string, string][] = [["Kąpiel", "Купание", "Bath"], ["Ważenie", "Взвешивание", "Weighing"], ["Inny zabieg", "Другая процедура", "Other procedure"], ["Karmienie", "Кормление", "Feeding"]];
 const planName = (lang: Lang, r: Rec) => r.f.pk === 2 && r.f.pname ? String(r.f.pname) : L(lang, ...(PLK[r.f.pk ?? 0] || PLK[0]));
 function plan(w: World, p: Rec): Task | null {
   if (w.recs.some((r) => r.k === "plan_x" && r.f.plan === p.id && r.f.act === "end")) return null;
