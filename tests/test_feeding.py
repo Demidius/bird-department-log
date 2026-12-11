@@ -40,11 +40,11 @@ with sync_playwright() as pw:
     assert inputs.count() == 3
     for i, value in enumerate(['12:00', '12:00', '16:00']):
         inputs.nth(i).fill(value)
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     assert p.get_by_text('Podaj od 1 do 24 karmień i inną godzinę dla każdego.').count() == 1
     inputs.nth(1).fill('13:30')
     shot(p, 'feeding_incubation')
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     p.wait_for_function("D.rec.some(r => r.k === 'incub' && r.f.feedTimes?.length === 3)")
     assert p.evaluate("D.rec.find(r => r.k === 'incub').f.feedTimes") == ['12:00', '13:30', '16:00']
 
@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     assert p.locator('.bl-sheet h3').inner_text() == 'Edycja: Dodatkowe karmienie'
     assert p.locator('[data-in="fv.n"]').count() == 0
     inputs.nth(2).fill('16:05')
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     p.wait_for_function("D.rec.find(r => r.k === 'incub').f.feedTimes[2] === '16:05'")
     edited = p.evaluate("D.rec.find(r => r.k === 'incub')")
     assert (edited['at'], edited['note'], edited['f']['n']) == (plan['at'], 'Notatka o jajach', 2)
@@ -112,10 +112,10 @@ with sync_playwright() as pw:
     assert p.locator('[data-feed-mode=open]').get_attribute('aria-pressed') == 'true'
     p.locator('[data-feed-time-input]').fill('12:10')
     p.locator('[data-feed-mode=days]').click()
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     assert p.get_by_text('Podaj liczbę dni karmienia.').is_visible()
     p.locator('[data-feed-days]').fill('2')
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     p.wait_for_function("D.rec.some(r => r.k === 'feed' && r.f.feedDuration === 2)")
     p.evaluate("go({scr: 'now'})")
     assert p.locator('[data-feed-give][data-feed-time="12:10"]').count() == 1
@@ -128,7 +128,7 @@ with sync_playwright() as pw:
     p.get_by_role('checkbox', name='Dodatkowe karmienie').click()
     p.locator('[data-feed-mode=open]').click()
     p.locator('[data-feed-time-input]').fill('12:20')
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     p.wait_for_function("D.rec.some(r => r.k === 'incub' && r.f.feedDuration === 'open')")
     fixed_time(p, 30, 12)
     p.evaluate("""async id => {
@@ -147,7 +147,7 @@ with sync_playwright() as pw:
     more.click()
     menu.locator('[data-feed-edit]').click()
     assert p.locator('.bl-sheet h3').inner_text() == 'Edycja: Dodatkowe karmienie'
-    p.locator('[data-save]').click()
+    p.locator('[data-save]').last.click()
     p.wait_for_function('!F()')
     more.click()
     menu.get_by_role('button', name='Karta karmienia').click()
