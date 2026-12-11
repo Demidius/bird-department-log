@@ -177,6 +177,21 @@ stepWhat = function () {
   const i = h.indexOf('<div class="g-health">'), j = i < 0 ? -1 : h.indexOf('</div></div>', i);
   return j < 0 ? h : h.slice(0, j) + btn + h.slice(j);
 };
+// Separate single training and recurring training in the husbandry menu.
+const _stepWhatTraining = stepWhat;
+stepWhat = function () {
+  const h = _stepWhatTraining(), pos = h.indexOf('<button class="tbtn" data-kind="enr">');
+  if (pos < 0) return h;
+  const end = h.indexOf('</button>', pos) + 9; if (end < 9) return h;
+  const btn = (mode, label) => `<button class="tbtn" data-training-start="${mode}"><span class="bl-badge sm">${ic(mode === 'regular' ? 'repeat' : 'star', 18)}</span><span>${label}</span></button>`;
+  return h.slice(0, pos) + btn('single', L('Trening jednorazowy', 'Разовый тренинг', 'One-time training')) + btn('regular', L('Trening regularny', 'Регулярный тренинг', 'Regular training')) + h.slice(pos, end).replace(kName('enr'), L('Wzbogacenie', 'Обогащение', 'Enrichment')) + h.slice(end);
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-training-start]'), f = F(); if (!b || !f) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const regular = b.dataset.trainingStart === 'regular';
+  Object.assign(f, {kind: regular ? 'plan' : 'enr', step: 'form', err: '', fv: regular ? {pk: 2, tr: 1} : {kind: 0}, feedDraft: null, pa: {}}); render();
+}, true);
 function planForm() {
   const f = F(), v = f.fv, pm = v.pm, date = (k, lab) => fld(lab, `<input type="date" class="inp" data-in="fv.${k}" value="${esc(v[k] || '')}">`);
   if (v.s == null && !f.edit) v.s = ymd(Date.now());
@@ -188,7 +203,7 @@ function planForm() {
     : pm === 4 ? fieldHTML(['chips', 'freqmode', L('Jak liczyć', 'Как считать', 'Frequency type'), 'plfreqmode']) + fld(v.freqmode === 1 ? L('Ile razy', 'Сколько раз', 'How many times') : L('Co ile', 'Раз в сколько', 'How often'), `<div class="numrow">${inpt(v.freqmode === 1 ? 'fv.times_per' : 'fv.n', v.freqmode === 1 ? v.times_per : v.n, v.freqmode === 1 ? '2' : '1', 'inputmode="numeric"')}</div>`) + fieldHTML(['chips', 'unit', '', 'plunit']) : '';
   const range = pm >= 2 ? `<div class="frow">${date('s', L('Od', 'С', 'From'))}${date('until', L('Do kiedy (opcjonalnie)', 'До какого числа (необязательно)', 'Until (optional)'))}</div>` : '';
   const units = v.pk === 1 ? fld(L('Jednostka', 'Единица', 'Unit'), `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(v.wu || 'kg') === u}">${u}</button>`).join('')}</div>`) : '';
-  return `<div class="formbody">${targetChip(!!f.edit)}${fieldHTML(['chips', 'pk', L('Co', 'Что', 'What'), 'plk'])}${v.pk === 2 ? fld(L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${units}
+  return `<div class="formbody">${targetChip(!!f.edit)}${v.tr ? '' : fieldHTML(['chips', 'pk', L('Co', 'Что', 'What'), 'plk'])}${v.pk === 2 ? fld(v.tr ? L('Co trenujemy', 'Что тренируем', 'What to train') : L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${units}
   ${fieldHTML(['chips', 'pm', L('Kiedy', 'Когда', 'When'), 'plmode'])}${sched}${range}
   <label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label></div>${saveBtn()}`;
 }
@@ -211,7 +226,7 @@ saveForm = async function () {
   if (!list.length) return err(L('Zaznacz zwierzęta', 'Отметь животных', 'Tick the animals'));
   const keep = {0: ['d'], 1: ['from', 'to'], 2: ['wd', 's', 'until'], 3: ['md', 's', 'until'], 4: ['n', 'unit', 's', 'until', 'freqmode', 'times_per']}[v.pm];
   const o = {pk: v.pk, pm: v.pm, ani: list.map(a => a.name)};
-  if (v.pk === 2) o.pname = String(v.pname).trim(); if (v.pk === 1) o.wu = v.wu || 'kg';
+  if (v.pk === 2) o.pname = String(v.pname).trim(); if (v.tr) o.tr = 1; if (v.pk === 1) o.wu = v.wu || 'kg';
   for (const k of keep) if (v[k] != null && v[k] !== '') o[k] = ['md', 'n', 'times_per'].includes(k) ? Math.max(1, Math.round(num(v[k]) || 1)) : v[k];
   if (v.pm === 4 && v.freqmode === 1) o.n = 1; else { delete o.times_per; delete o.freqmode; }
   const p = f.target === 'place' ? plById(f.plc) : null; if (p) o.place = p.name; else if (f.edit && v.place) o.place = v.place;
@@ -225,7 +240,7 @@ saveForm = async function () {
 };
 const _recTitlePl = recTitle;
 recTitle = function (r) {
-  if (r.k === 'plan') return kName('plan') + ': ' + plName2(r) + ' · ' + plWhen(r.f);
+  if (r.k === 'plan') return (r.f.tr ? L('Trening regularny', 'Регулярный тренинг', 'Regular training') : kName('plan')) + ': ' + plName2(r) + ' · ' + plWhen(r.f);
   if (r.k === 'plan_x') { const p = D.rec.find(x => x.id === r.f.plan), n = p ? plName2(p) : kName('plan');
     return r.f.act === 'end' ? L('Zakończono: ', 'Завершено: ', 'Ended: ') + n : r.f.act === 'skip' ? L('Pominięto: ', 'Пропущено: ', 'Skipped: ') + n : L('Przeniesiono: ', 'Перенесено: ', 'Moved: ') + n + (r.f.to ? ' → ' + fDay(pDay(r.f.to)) : ''); }
   if (r.k === 'exq') return L('Jeszcze nie: ', 'Ещё нет: ', 'Not yet: ') + kName(r.f.ev).toLowerCase();
@@ -289,9 +304,9 @@ async function plEntry(k, aid) {
   if (w && !(val > 0)) return toast(L('Wpisz masę', 'Впиши вес', 'Enter the weight'));
   const mam = isMammal(spBy(a.species_id)), round = plDone(p, {key: occ}).filter(r => key(r.bird) === key(a.name)).length + 1, f = {plan: p.id, occ, batch: p.id + '|' + occ + (plRequired(p) > 1 ? '|' + round : '')};
   if (p.f.pk === 1) Object.assign(f, {w: val, wu: p.f.wu || 'kg'});
-  else if (p.f.pk === 0) f.kind = [mam ? 6 : 8]; else f.pname = p.f.pname;
-  if (mam && p.f.pk !== 1) f.m = 1; if (p.f.place) f.via = p.f.place;
-  const r = await addRecord(p.f.pk === 1 ? 'weigh' : 'proc', a.name, a.species_id, f, '', Date.now()); // weighing is its own kind (weigh.js)
+  else if (p.f.tr) { f.kind = 0; f.item = p.f.pname; } else if (p.f.pk === 0) f.kind = [mam ? 6 : 8]; else f.pname = p.f.pname;
+  if (mam && p.f.pk !== 1 && !p.f.tr) f.m = 1; if (p.f.place) f.via = p.f.place;
+  const r = await addRecord(p.f.tr ? 'enr' : p.f.pk === 1 ? 'weigh' : 'proc', a.name, a.species_id, f, '', Date.now()); // weighing is its own kind (weigh.js)
   if (st.plw) delete st.plw[k + '|' + aid];
   toast(L('Zapisano w karcie: ', 'Записано в карточку: ', 'Saved to the card: ') + (suffix(a) || anTitle(a)), {recs: [r.id]});
 }
