@@ -11,6 +11,7 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=plan]')
     assert p.locator('[data-fv=pk][data-i="3"]').inner_text().strip() == 'Karmienie'
+    assert [x.strip() for x in p.locator('[data-fv=pk]').all_inner_texts()] == ['Kąpiel', 'Ważenie', 'Karmienie', 'Inny zabieg']
     click(p, '[data-fv=pk][data-i="3"]'); click(p, '[data-fv=pm][data-i="4"]')
     p.fill('[data-in="fv.n"]', '3'); click(p, '[data-fv=unit][data-i="0"]')
     shot(p, 'planfeed_form')
@@ -24,9 +25,11 @@ with sync_playwright() as pw:
     k = plan['id'] + '|' + t['occ']['key']
     p.evaluate("id => go({scr: 'rcard', rec: id})", plan['id']); p.wait_for_timeout(250)
     click(p, f'[data-pldo="{k}|{a1}"]', t=500)
+    assert p.evaluate("st.add && st.add.kind") == 'fed'  # «Done» opens the feeding page (fedform.js)
+    click(p, '[data-fv=ate][data-i="4"]'); click(p, '.shfoot [data-save], [data-save]', t=700)
     fed = p.evaluate("id => __mock.db.records.filter(r => (r.f || {}).plan === id).map(r => [r.f.k, r.bird])", plan['id'])
     assert len(fed) == 1 and fed[0][0] == 'fed', fed
-    assert p.evaluate("id => recsOf(anById(id)).some(r => r.k === 'fed' && recTitle(r) === 'Karmienie')", a1)
+    assert p.evaluate("id => recsOf(anById(id)).some(r => r.k === 'fed' && recTitle(r).startsWith('Karmienie'))", a1)
     shot(p, 'planfeed_done')
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
