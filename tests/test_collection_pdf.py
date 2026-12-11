@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     def cells(name):
         return table.locator('tbody tr').filter(has_text=name).locator('td').all_inner_texts()
     first = cells('Indigo')
-    assert first[1] == '1' and '›' in first[3] and '<blue>' in first[4] and '123' in first[4]
+    assert first[1] == '1' and ' / ' in first[3] and '<blue>' in first[4] and '123' in first[4]
     assert '≈ 6' in first[5] and 'leczeniu' in first[6] and 'obserwacją' in first[6]
     flock = cells('Flock')
     assert flock[1:3] == ['7', '1 ♂ · 2 ♀ · 4 ?'] and '3' in flock[5] and 'uraz' in flock[6]
