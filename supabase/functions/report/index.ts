@@ -90,7 +90,7 @@ type Built = { subject: string; html: string; text: string; count: number };
 function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end: number, test: boolean): Built {
   const lang = (sub.lang || "pl") as Lang, multiDay = end - start > DAY + 3600e3, deps: string[] = sub.departments || [];
   const span = multiDay ? `${dmy(start)} – ${dmy(end - 1)}` : dmy(start);
-  const title = L(lang, "Dziennik działu ptaków — raport", "Журнал отдела птиц — отчёт", "Bird department journal — report");
+  const title = L(lang, "ZooJournal — raport", "ZooJournal — отчёт", "ZooJournal — report");
   const subject = `${test ? "[test] " : ""}${title} · ${span}`;
   const who = (id: string | null) => { const p = id ? prof.get(id) : null; return p ? p.display_name || p.login || "" : ""; };
   const shown = recs.slice(0, MAX_ROWS), more = recs.length - shown.length;
@@ -142,7 +142,7 @@ function mailer() {
   const user = Deno.env.get("GMAIL_USER"), pass = Deno.env.get("GMAIL_APP_PASSWORD");
   if (!user || !pass) return null;
   const tr = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") } });
-  return async (to: string, b: Built) => { await tr.sendMail({ from: `"Dziennik działu ptaków" <${user}>`, to, subject: b.subject, text: b.text, html: b.html }); };
+  return async (to: string, b: Built) => { await tr.sendMail({ from: `"ZooJournal" <${user}>`, to, subject: b.subject, text: b.text, html: b.html }); };
 }
 
 Deno.serve(async (req: Request) => {
