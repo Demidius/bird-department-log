@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     p.evaluate("st.ani = __mock.db.collection.slice(-2)[0].id; st.scr = 'card'; render()"); p.wait_for_timeout(150)
     print("card stage:", [t.replace(chr(10), ': ') for t in p.locator('.bl-facts div').all_inner_texts() if 'Wiek' in t])
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); click(p, "[data-arrive]")
-    p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]"); click(p, '.arrto [data-mvopen]'); click(p, '.pltree [data-mvto]', 0); click(p, '[data-atmode=none]')
+    p.fill("#spin", "nikobar"); p.wait_for_timeout(300); click(p, "[data-spsel]"); click(p, '.arrto [data-mvopen]'); click(p, '.pltree [data-mvto]', 0); click(p, '[data-arrjr]')
     n0 = p.evaluate("__mock.db.records.length"); click(p, "[data-save]", t=800)
     print("no date → records:", p.evaluate(f"__mock.db.records.length - {n0}"), "| arrived:", p.evaluate("__mock.db.collection.slice(-1)[0].arrived"))
     # 8, 9) users: generate, sign-in details, password in the staff card, login field
