@@ -72,8 +72,14 @@ with sync_playwright() as pw:
     assert [x.strip() for x in p.locator('[data-fv=fsize]').all_inner_texts()] == ['Małe', 'Średnie', 'Duże']
     assert p.locator('[data-fv=fstate]').count() == 3  # typed food: state shown
     p.fill('[data-in="fv.fqty"]', '15'); click(p, '[data-fv=ate][data-i="4"]'); shot(p, 'fed_other')  # grams by default
+    # «when it was fed» at the top: a date and time field
+    assert p.locator('.formbody > .bl-field').first.inner_text().startswith('KIEDY') or 'Kiedy karmiono' in p.locator('.formbody').inner_text()
+    assert p.locator('[data-showat]').count() == 0 and p.locator('input.fdat').count() == 1
+    assert p.locator('[data-fdat]').count() == 0  # only the date and time field
+    p.fill('input.fdat', p.evaluate("localDT(Date.now() - 4 * 864e5).slice(0, 11) + '18:30'")); shot(p, 'fed_when')
     click(p, '.shfoot [data-save], [data-save]', t=700)
     r2 = p.evaluate("__mock.db.records.filter(r => (r.f || {}).k === 'fed').pop()")
+    assert abs(p.evaluate("ms => Date.now() - ms", p.evaluate("id => new Date(__mock.db.records.find(r => r.id === id).event_at).getTime()", r2['id'])) - 4 * 864e5) < 864e5 and p.evaluate("id => new Date(__mock.db.records.find(r => r.id === id).event_at).getHours()", r2['id']) == 18
     assert r2['f']['food'] == 'Larwy pszczele' and r2['f']['ate'] == 4 and 'plan' not in r2['f'] and (r2['f']['fqty'], r2['f']['fqu']) == (15, 'g'), r2['f']
     assert p.evaluate("id => recTitle(D.rec.find(r => r.id === id))", r2['id']) == 'Karmienie: Larwy pszczele 15 g · zjadł 100%'
     click(p, '[data-add=an]'); click(p, '[data-kind=fed]')
