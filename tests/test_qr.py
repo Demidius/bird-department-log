@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     r.goto("https://zoo.test/v2/?a=" + ID); r.wait_for_timeout(300)
     print("param stripped:", r.evaluate("location.search === ''"))
     r.evaluate(SEED_JS + "(" + json.dumps(seed) + ")"); nm = r.evaluate(f"(() => {{ const a = __mock.db.collection[7]; a.id = '{ID}'; return a.name; }})()")
-    r.fill("#lgl", "diomid13a@gmail.com"); r.fill("#lgp", "secret123"); r.click("#loginf button[type=submit]"); r.wait_for_timeout(500)
+    r.fill("#lgl", "tester@example.com"); r.fill("#lgp", "secret123"); r.click("#loginf button[type=submit]"); r.wait_for_timeout(500)
     if r.is_visible("[data-claim]"): r.click("[data-claim]"); r.wait_for_timeout(700)
     print("deep link:", r.evaluate("[st.scr, (anById(st.ani) || {}).name]"), "expected", nm)
     r.go_back(); r.wait_for_timeout(300); print("back from it:", r.evaluate("st.scr"))

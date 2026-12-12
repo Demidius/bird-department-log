@@ -7,7 +7,7 @@
   const db = {profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
-  const users = [{id: id(), email: 'diomid13a@gmail.com', password: 'secret123', confirmed: true, banned: false}];
+  const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
   window.__mock = {db, users, files, calls: []};
   let session = null;
   const listeners = [];
