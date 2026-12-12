@@ -36,7 +36,7 @@ BOOT = """
     db.notify_subs.push({id: crypto.randomUUID(), user_id: me, kind: 'once', target: an0.id, opts: {text: 'Zważyć pisklęta', at: tm.toISOString(), link: {k: 'an', id: an0.id}}, created_at: nowI});
   }
   try { localStorage.setItem('zoo-log-lang2', P.lang || 'pl'); localStorage.setItem('v2theme', P.theme || 'light'); } catch (x) {}
-  var cl = supabase.createClient(), gs = cl.auth.getSession, ready = cl.auth.signInWithPassword({email: 'diomid13a@gmail.com', password: 'secret123'});
+  var cl = supabase.createClient(), gs = cl.auth.getSession, ready = cl.auth.signInWithPassword({email: 'tester@example.com', password: 'secret123'});
   cl.auth.getSession = function () { return ready.then(function () { return gs(); }); };
 })();
 """

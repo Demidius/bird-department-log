@@ -68,7 +68,7 @@ def page(b):
         p.route("https://zoo.test/v2/" + fn, (lambda bb: (lambda r: r.fulfill(status=200, content_type="text/javascript", body=bb)))(body))
     p.goto("https://zoo.test/v2/"); p.wait_for_timeout(300)
     p.evaluate(SEED_JS + "(" + json.dumps(seed) + ")")
-    p.fill("#lgl", "diomid13a@gmail.com"); p.fill("#lgp", "secret123"); p.click("#loginf button[type=submit]"); p.wait_for_timeout(400)
+    p.fill("#lgl", "tester@example.com"); p.fill("#lgp", "secret123"); p.click("#loginf button[type=submit]"); p.wait_for_timeout(400)
     if p.is_visible("[data-claim]"): p.click("[data-claim]"); p.wait_for_timeout(500)
     p.evaluate(SAMPLE_JS); p.wait_for_timeout(300)
     return p
