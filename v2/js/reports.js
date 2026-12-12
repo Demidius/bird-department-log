@@ -127,4 +127,4 @@ addEventListener('DOMContentLoaded', () => {
   };
   const _g = go; go = function (o) { if (o && o.scr) st.rform = null; return _g(o); };
 });
-document.head.insertAdjacentHTML('beforeend', '<style>.rprow .mt small{display:block}.rprow.off{opacity:.6}.rperr{color:var(--health)!important}.rpsh .bl-field{margin-bottom:12px}.rpsh select.inp{width:100%}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>.rprow .mt small{display:block}.rprow.off{opacity:.6}.rperr{color:var(--health)!important}.rpsh .bl-field{margin-bottom:12px}.rpsh select.inp{width:100%}.rpsh{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(12px + env(safe-area-inset-bottom))}.rpsh [data-rpsave]{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 16px var(--bg,#111)}</style>');
