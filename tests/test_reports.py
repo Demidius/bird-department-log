@@ -28,6 +28,8 @@ with sync_playwright() as pw:
     # edit → weekly on Friday, test send, back closes the sheet
     click(p, '.rprow', t=300); click(p, '[data-rpfreq=week]', t=150); click(p, '[data-rpwd="4"]', t=150)
     assert 'ostatnie 7 dni' in p.locator('.rpsh').inner_text()
+    sb = p.evaluate("(() => { const b = document.querySelector('[data-rpsave]').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })()")
+    assert sb, 'save button must be visible on the phone'
     click(p, '[data-rptest]', t=400); assert 'próbny' in p.locator('#toast').inner_text(), p.locator('#toast').inner_text()
     assert p.evaluate("__mock.calls.some(c => c.name === 'report' && c.body.action === 'test')")
     click(p, '[data-rpsave]', t=500)
