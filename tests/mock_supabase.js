@@ -4,7 +4,7 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: []};
+  const db = {profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
@@ -30,12 +30,13 @@
       return canRead() && grants.includes(scope) && (grants.length === 1 || !muted.includes(scope));
     }
     if (table === 'profiles') return canRead() || row.id === uidNow();
+    if (table === 'report_subs') return isAdmin();
     return canRead();
   }
   function mayUpdate(table, row) {
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'notify_subs' || table === 'push_devices') return row.user_id === uidNow();
-    if (table === 'app_settings') return isAdmin();
+    if (table === 'app_settings' || table === 'report_subs') return isAdmin();
     if (table === 'photos') return canWrite(); // only pos (column grant in the database)
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs') return canWrite();
     return false;
@@ -43,7 +44,7 @@
   function mayDelete(table, row) {
     if (table === 'notify_subs' || table === 'push_devices') return row.user_id === uidNow();
     if (table === 'records' || table === 'photos' || table === 'comments') return isAdmin() || (canWrite() && row.created_by === uidNow());
-    if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'change_log' || table === 'app_settings') return isAdmin();
+    if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'change_log' || table === 'app_settings' || table === 'report_subs') return isAdmin();
     return false;
   }
 
@@ -86,6 +87,7 @@
       if (this.op === 'insert') {
         const row = Object.assign({id: id(), created_at: now(), updated_at: now()}, clone(this.p));
         if (this.t === 'notify_subs' || this.t === 'push_devices') { if (!roleOf(uidNow()) || row.user_id !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; T.push(row); return this.out([row]); }
+        if (this.t === 'report_subs') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; row.created_by = uidNow(); T.push(row); return this.out([row]); }
         if (this.t === 'app_settings') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; if (T.some(r => r.key === row.key)) return {data: null, error: err('23505', 'duplicate key value')}; T.push(row); return this.out([row]); }
         if (this.t === 'profiles' || !canWrite() || row.created_by !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')};
         if ((this.t === 'collection' || this.t === 'enclosures') && T.some(r => r.name.trim().toLowerCase() === row.name.trim().toLowerCase())) return {data: null, error: err('23505', 'duplicate key value')};
@@ -199,6 +201,10 @@
       invoke: async (name, {body}) => {
         const fail = (status, code) => ({data: null, error: Object.assign(new Error('Edge Function returned a non-2xx status code'), {context: {json: async () => ({error: code}), status}})});
         if (!isAdmin()) return fail(403, 'forbidden');
+        if (name === 'report') { // e-mail reports: the test sends nothing here, it only answers like the Edge Function
+          const r = db.report_subs.find(x => x.id === body.id); if (!r) return fail(404, 'not_found');
+          __mock.calls.push({name, body}); return {data: {ok: true, sent: 1, count: db.records.length}, error: null};
+        }
         if (body.action === 'create') {
           if (!/^[a-z0-9._-]{2,32}$/.test(body.login)) return fail(400, 'bad_login');
           if (String(body.password).length < 8) return fail(400, 'short_password');
