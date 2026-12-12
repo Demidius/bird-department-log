@@ -1,6 +1,6 @@
 {
-  "name": "Bird Department Log",
-  "short_name": "Bird Log",
+  "name": "ZooJournal",
+  "short_name": "ZooJournal",
   "description": "Zoo bird department log: records, collection, species",
   "lang": "en",
   "id": "./",
