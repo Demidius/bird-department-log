@@ -56,7 +56,11 @@ function fedFoodFields(v) {
 }
 function fedForm() {
   const f = F(), v = f.fv, low = v.ate != null && v.ate < 4;
+  // when it was fed: right at the top (e.g. a snake fed a few days ago) — date and time, now by default
+  const when = fld(L('Kiedy karmiono', 'Когда кормили', 'When it was fed'), `<input class="inp fdat" type="datetime-local" data-in="at" value="${esc(f.at || localDT(Date.now()))}" max="${localDT(Date.now() + DAY)}">`);
+  const s0 = f.showAt; f.showAt = 0; const wp = whenPhoto().replace(/<button class="bl-btn" style="flex:1" data-showat="1">[\s\S]*?<\/button>/, ''); f.showAt = s0;
   return `<div class="formbody">${targetChip(!!f.edit)}
+  ${when}
   ${fieldHTML(['chips', 'ate', L('Ile zjadł', 'Сколько съел', 'How much was eaten'), 'fdate'])}
   ${low ? fieldHTML(['chips', 'frej', L('Możliwa przyczyna', 'Возможная причина', 'Possible reason'), 'fdrej']) : ''}
   ${fieldHTML(['toggle', 'regurg', L('Zwrócił pokarm', 'Срыгнул', 'Regurgitated'), L('po karmieniu', 'после кормления', 'after feeding')])}
@@ -64,7 +68,7 @@ function fedForm() {
   ${fieldHTML(['chips', 'fcond', L('Stan ogólny podczas jedzenia', 'Общее состояние во время еды', 'General state while eating'), 'fdcond'])}
   <label class="bl-field"><span>${descLbl()}</span>${area('note', f.note, L('Jak jadł, zachowanie, uwagi…', 'Как ел, поведение, замечания…', 'How it ate, behaviour, notes…'), 3)}</label>
   <div class="sec fdsec"><span>${L('Co podano', 'Что дали', 'What was given')}</span></div>
-  ${fedFoodFields(v)}${perAnimal()}${whenPhoto()}</div>${saveBtn()}`;
+  ${fedFoodFields(v)}${perAnimal()}${wp}</div>${saveBtn()}`;
 }
 const _genericFormFed = genericForm;
 genericForm = function () { const f = F(); return f && f.kind === 'fed' ? fedForm() : _genericFormFed(); };
@@ -140,4 +144,4 @@ animalCard = function () {
   const b = `<button class="bl-who flat2 fdlast" data-rec="${esc(r.id)}"><span class="bl-av">${ic('bowl', 20)}</span><span><b>${L('Ostatnie karmienie', 'Последнее кормление', 'Last feeding')} · ${ago}</b><small>${esc(sub)}</small></span><em>${ic('chev', 18, 2.4)}</em></button>`;
   return h.slice(0, j + 5) + b + h.slice(j + 5);
 };
-document.head.insertAdjacentHTML('beforeend', '<style>.fdsec{margin-top:6px}.fdplan{display:flex;flex-direction:column;gap:14px}.fdlast{width:100%;margin-top:10px}.fdlast>em{margin-left:auto;display:flex;color:var(--muted)}.fdlast .bl-av{background:var(--keep-soft);color:var(--keep)}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>.fdsec{margin-top:6px}.fdat{width:100%}.fdplan{display:flex;flex-direction:column;gap:14px}.fdlast{width:100%;margin-top:10px}.fdlast>em{margin-left:auto;display:flex;color:var(--muted)}.fdlast .bl-av{background:var(--keep-soft);color:var(--keep)}</style>');
