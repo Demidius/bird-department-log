@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     p.screenshot(path=str(out / "m_form.png"))
     esc_close(p)
     add_encl(p, "Авиарий 1", "aviary", "Тропический павильон", "6")
-    add_encl(p, "Клетка К-14", "cage", "Карантинный блок")
+    add_encl(p, "Клетка К-14", "cage", "Карантинный блок", "1")
     add_encl(p, "Инкубатор №2", "incubator", "Инкубаторная")
     p.click("#view-encls [data-encl-new]"); p.fill("#ef-name", "  авиарий 1 "); p.click("#ef-save"); print("dup err:", p.inner_text("#ef-err")); esc_close(p)
     print("list groups:", p.eval_on_selector_all("#encls-body .day", "e => e.map(x => x.textContent)"), "| chips:", p.inner_text("#ek-chips").replace("\n", " "))
