@@ -1,5 +1,5 @@
 # New phone interface (v2/): add flow, per-type forms, transfer, arrival, comments, edits, Back button.
-# Test data: the species, places and animals of the department (names only) plus a few made-up records.
+# Test data: species (public reference data), made-up enclosures and animals, plus a few made-up records; login tester@example.com.
 import json, pathlib, re, sys, os
 from playwright.sync_api import sync_playwright
 HERE = pathlib.Path(__file__).resolve().parent; src = HERE.parent / 'v2'; out = pathlib.Path(sys.argv[1]); out.mkdir(exist_ok=True)
@@ -37,7 +37,7 @@ def page(b, w=390, h=844, pre=None):
     p.goto("https://zoo.test/v2/"); p.wait_for_timeout(300)
     p.evaluate(SEED_JS + "(" + json.dumps(seed) + ")")
     if pre: p.evaluate(pre)
-    p.fill("#lgl", "diomid13a@gmail.com"); p.fill("#lgp", "secret123"); p.click("#loginf button[type=submit]"); p.wait_for_timeout(400)
+    p.fill("#lgl", "tester@example.com"); p.fill("#lgp", "secret123"); p.click("#loginf button[type=submit]"); p.wait_for_timeout(400)
     if p.is_visible("[data-claim]"): p.click("[data-claim]"); p.wait_for_timeout(500)
     return p
 
