@@ -1,0 +1,39 @@
+name: ZooJournal backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+      timezone: Europe/Warsaw
+permissions:
+  contents: read
+concurrency:
+  group: zoojournal-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.repository == 'Demidius/bird-department-log' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.BACKUP_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: zoo-backup
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/backup
+            v2/js
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rclone python3-cryptography
+          docker pull postgres:17
+      - name: Export, encrypt and verify Drive copy
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          VIEWER_LOGIN: ${{ secrets.VIEWER_LOGIN }}
+          VIEWER_PASSWORD: ${{ secrets.VIEWER_PASSWORD }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PRUNE: ${{ vars.BACKUP_PRUNE }}
+        run: /usr/bin/python3 .github/backup/run.py
