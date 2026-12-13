@@ -50,8 +50,8 @@ function rpSheet() {
   <button class="tgl2 ${v.active ? 'on' : ''}" data-rpactive="1"><span class="box">${v.active ? ic('check', 14, 3) : ''}</span><span><b>${L('Raport włączony', 'Отчёт включён', 'Report on')}</b><small>${L('wyłącz, żeby wstrzymać wysyłkę', 'выключи, чтобы приостановить отправку', 'turn off to pause sending')}</small></span></button>
   <p class="tip">${L('W raporcie: wpisy za ', 'В отчёте: записи за ', 'The report has the records of ')}${rpPeriod(v)}.</p>
   <p class="err" role="alert">${esc(f.err || '')}</p>
-  ${f.id ? `<div class="bl-row" style="gap:8px"><button class="bl-btn" style="flex:1" data-rptest="1" ${f.busy ? 'disabled' : ''}>${ic('share', 17)}${L('Wyślij próbny', 'Отправить пробный', 'Send a test')}</button><button class="bl-btn danger" style="flex:1" data-rpdel="1" ${f.busy ? 'disabled' : ''}>${ic('x', 17)}${L('Usuń', 'Удалить', 'Delete')}</button></div>` : ''}
-  <button class="bl-btn solid save wide" style="background:var(--fab);color:var(--on-fab);margin-top:8px" data-rpsave="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button></div>`;
+  <div class="rpfoot">${f.id ? `<div class="bl-row" style="gap:8px"><button class="bl-btn" style="flex:1" data-rptest="1" ${f.busy ? 'disabled' : ''}>${ic('share', 17)}${L('Wyślij próbny', 'Отправить пробный', 'Send a test')}</button><button class="bl-btn danger" style="flex:1" data-rpdel="1" ${f.busy ? 'disabled' : ''}>${ic('x', 17)}${L('Usuń', 'Удалить', 'Delete')}</button></div>` : ''}
+  <button class="bl-btn solid save wide" style="background:var(--fab);color:var(--on-fab);margin-top:8px" data-rpsave="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button></div></div>`;
 }
 const rpOpen = r => { st.rform = {id: r ? r.id : null, err: '', busy: 0, v: r ? {email: r.email, departments: (r.departments || []).slice(), kinds: (r.kinds || []).slice(), freq: r.freq || 'day', weekday: r.weekday ?? 0, month_day: r.month_day || 1, hour: r.hour ?? 7, lang: r.lang || 'pl', active: r.active !== false}
   : {email: '', departments: visibleDepartments().slice(0, 1), kinds: RP_TYPES().map(x => x[0]), freq: 'day', weekday: 0, month_day: 1, hour: 7, lang: lang, active: true}};
@@ -127,4 +127,4 @@ addEventListener('DOMContentLoaded', () => {
   };
   const _g = go; go = function (o) { if (o && o.scr) st.rform = null; return _g(o); };
 });
-document.head.insertAdjacentHTML('beforeend', '<style>.rprow .mt small{display:block}.rprow.off{opacity:.6}.rperr{color:var(--health)!important}.rpsh .bl-field{margin-bottom:12px}.rpsh select.inp{width:100%}.rpsh{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(12px + env(safe-area-inset-bottom))}.rpsh [data-rpsave]{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 16px var(--bg,#111)}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>.rprow .mt small{display:block}.rprow.off{opacity:.6}.rperr{color:var(--health)!important}.rpsh .bl-field{margin-bottom:12px}.rpsh select.inp{width:100%}.rpsh{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(12px + env(safe-area-inset-bottom))}.rpsh .rpfoot{position:sticky;bottom:0;z-index:2;background:var(--card);margin:0 -14px;padding:8px 14px 0;box-shadow:0 -10px 14px -6px var(--card)}</style>');
