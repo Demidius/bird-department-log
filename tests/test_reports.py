@@ -30,6 +30,8 @@ with sync_playwright() as pw:
     assert 'ostatnie 7 dni' in p.locator('.rpsh').inner_text()
     sb = p.evaluate("(() => { const b = document.querySelector('[data-rpsave]').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })()")
     assert sb, 'save button must be visible on the phone'
+    ov = p.evaluate("(() => { const r = q => document.querySelector(q).getBoundingClientRect(), s = r('[data-rpsave]'), t = r('[data-rptest]'); return t.bottom <= s.top + 1 && t.top >= 0; })()")
+    assert ov, 'test / delete buttons must sit above «Zapisz», not under it'
     click(p, '[data-rptest]', t=400); assert 'próbny' in p.locator('#toast').inner_text(), p.locator('#toast').inner_text()
     assert p.evaluate("__mock.calls.some(c => c.name === 'report' && c.body.action === 'test')")
     click(p, '[data-rpsave]', t=500)
