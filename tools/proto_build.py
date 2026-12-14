@@ -26,6 +26,9 @@ BOOT = """
   if (!P.empty) {
     (""" + SEED_JS + """)(""" + json.dumps(json.loads((T / 'seed_v2.json').read_text()), ensure_ascii=False) + """);
     """ + SAMPLE_JS + """;
+    // a day with all three calendar marks (records, expected by itself, to do): an incubation due today
+    (function () { var A = db.collection, eb2 = A.find(function (a, i) { return i > 14 && a.status === 'active' && !a.grp && ((db.species.find(function (x) { return x.id === a.species_id; }) || {}).info || {}).group === 'bird'; });
+      if (eb2) db.records.push({id: crypto.randomUUID(), type: 'incub', bird: eb2.name, species_id: eb2.species_id, f: {days: 18}, note: '', event_at: new Date(Date.now() - 18 * 864e5).toISOString(), created_by: me, created_at: new Date().toISOString()}); })();
     // notifications (notify.js): another device of the account and a few subscriptions
     var nowI = new Date().toISOString(), tx = db.records.filter(function (r) { return r.type === 'tstart'; }).sort(function (x, y) { return y.event_at < x.event_at ? -1 : 1; })[0];
     var an0 = db.collection.find(function (a) { return a.status === 'active' && tx && a.name === tx.bird; }) || db.collection[1];
@@ -117,6 +120,7 @@ body.pcmode .notes{display:none}
 <div class="ctl" role="toolbar" aria-label="Управление прототипом">
  <div class="grp"><b>Экран</b><button data-go="now">Сейчас</button><button data-go="add">+ Запись</button><button data-go="logs">Журнал</button><button data-go="cal">Календарь</button><button data-go="more">Ещё</button><button data-go="animal">Животное</button><button data-go="place">Вольер</button><button data-go="weather">Погода</button><button data-go="arrive">Поступление</button></div>
  <div class="grp"><b>Устройство</b><button data-dev="phone">Телефон</button><button data-dev="tab">Планшет ↕</button><button data-dev="tabh">Планшет ↔</button><button data-dev="pc">Компьютер</button></div>
+ <div class="grp"><b>Ноутбук / ПК</b><button data-dev="pc1280" title="экран 1280×720, окно браузера ≈1280×590">1280×720</button><button data-dev="pc1366" title="экран 1366×768, окно браузера ≈1366×640">1366×768</button><button data-dev="pc1440" title="экран 1440×900, окно браузера ≈1440×770">1440×900</button><button data-dev="pc1536" title="1920×1080 с масштабом 125 % (частый ноутбук на Windows), окно ≈1536×730">1536×864</button><button data-dev="pc1920" title="экран 1920×1080, окно браузера ≈1920×950">1920×1080</button></div>
  <div class="grp"><b>Язык</b><button data-lang="pl">PL</button><button data-lang="ru">RU</button><button data-lang="en">EN</button></div>
  <div class="grp"><b>Данные</b><button data-empty="0">База</button><button data-empty="1">Пусто</button></div>
  <div class="grp"><b>Сеть</b><button data-off="0">Есть</button><button data-off="1">Нет</button></div>
@@ -182,11 +186,22 @@ document.addEventListener('click', e => {
   if (d.off) { P.off = d.off === '1'; send('off', {v: P.off}); }
   if (d.empty) { P.empty = d.empty === '1'; load(); }
   if (d.reset) { P.empty = false; P.off = false; load(); }
-  if (d.dev) { document.body.dataset.dev = d.dev; document.body.classList.toggle('pcmode', d.dev === 'pc' || d.dev === 'tabh'); fit(); }
+  if (d.dev) { document.body.dataset.dev = d.dev; document.body.classList.toggle('pcmode', d.dev.startsWith('pc') || d.dev === 'tabh'); fit(); }
   mark();
 });
+// laptop / PC sizes: the browser window inside (screen minus the browser's own bars)
+const PCV = {pc1280: [1280, 590], pc1366: [1366, 640], pc1440: [1440, 770], pc1536: [1536, 730], pc1920: [1920, 950]};
 function fit() {
-  const dev = document.body.dataset.dev || 'phone', pc = dev === 'pc', tab = dev === 'tab', tabh = dev === 'tabh', bare = dev === 'phone' && innerWidth < 500, W0 = pc ? 1380 : tabh ? 1204 : tab ? 844 : bare ? 390 : 414, H0 = pc ? 840 : tabh ? 844 : tab ? 1204 : bare ? 844 : 868, st = document.getElementById('stage');
+  const dv = document.body.dataset.dev || 'phone', lap = PCV[dv];
+  fr.style.width = lap ? lap[0] + 'px' : ''; fr.style.height = lap ? lap[1] + 'px' : '';
+  if (lap) {
+    phone.classList.remove('bare', 'tab', 'tabh'); phone.classList.add('pc');
+    const W0 = lap[0] + 20, H0 = lap[1] + 20, s = Math.min(1, (innerWidth - 32) / W0), st = document.getElementById('stage');
+    phone.style.width = W0 + 'px'; phone.style.height = H0 + 'px'; phone.style.transformOrigin = 'top left'; phone.style.transform = s < 1 ? `scale(${s})` : '';
+    st.style.width = (W0 * s) + 'px'; st.style.height = (H0 * s) + 'px'; return;
+  }
+  phone.style.width = ''; phone.style.height = '';
+  const dev = dv, pc = dev === 'pc', tab = dev === 'tab', tabh = dev === 'tabh', bare = dev === 'phone' && innerWidth < 500, W0 = pc ? 1380 : tabh ? 1204 : tab ? 844 : bare ? 390 : 414, H0 = pc ? 840 : tabh ? 844 : tab ? 1204 : bare ? 844 : 868, st = document.getElementById('stage');
   phone.classList.toggle('bare', bare); phone.classList.toggle('pc', pc); phone.classList.toggle('tab', tab); phone.classList.toggle('tabh', tabh);
   const avail = innerHeight - document.querySelector('.ctl').offsetHeight - (bare ? 0 : 40);
   const s = bare ? Math.min(1, innerWidth / W0) : pc || tabh ? Math.min(1, (innerWidth - 32) / W0) : Math.min(1, Math.max(tab ? 0.3 : 0.5, Math.min(avail / H0, (innerWidth - 32) / W0)));
