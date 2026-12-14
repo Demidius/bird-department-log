@@ -31,9 +31,10 @@ with sync_playwright() as pw:
             const cell = b.getBoundingClientRect(), count = e.getBoundingClientRect();
             return count.left >= cell.left && count.right <= cell.right && count.bottom <= cell.bottom;
         })""")
+        # one row of marks, except the narrow month on computers (calpc.js), where marks go one under another to fit
         assert day(15).evaluate("""b => {
             const [recorded, expected] = b.querySelectorAll('.cal-count');
-            return recorded.offsetTop === expected.offsetTop;
+            return !!b.closest('.pccalfull') || recorded.offsetTop === expected.offsetTop;
         }""")
         expected = day(16).locator('.cal-count.expected')
         colours = lambda: expected.evaluate("""e => [e, e.querySelector('svg')].map(n => getComputedStyle(n).color)""")
