@@ -3,7 +3,7 @@
 // the cached copy is used only when there is no connection.
 // 'no-cache' asks the server every time (a cheap 304 when nothing changed),
 // otherwise the browser keeps GitHub Pages files for up to 10 minutes after a release.
-const CACHE = 'zoo-log-v83';
+const CACHE = 'zoo-log-v84';
 const SHELL = ['./', 'index.html', 'v2/', 'v2/index.html', 'v2/app.css', 'v2/js/orient.js', 'v2/js/ds.js', 'v2/js/base.js', 'v2/js/model.js', 'v2/js/views.js', 'v2/js/forms.js', 'v2/js/breed.js', 'v2/js/temp.js', 'v2/js/weather.js', 'v2/js/groups.js', 'v2/js/avatars.js', 'v2/js/dept.js', 'v2/js/picker.js', 'v2/js/polish.js', 'v2/js/schedule.js', 'v2/js/tints.js', 'v2/js/links.js', 'v2/js/refs.js', 'v2/js/drugs.js', 'v2/js/ux.js', 'v2/js/ux2.js', 'v2/js/pc.js', 'v2/js/ux3.js', 'v2/js/qrcode.js', 'v2/js/qrcard.js', 'v2/js/report.js', 'v2/js/settings.js', 'v2/js/frame.js', 'v2/js/expect.js', 'v2/js/select.js', 'v2/js/departments.js', 'v2/js/sync.js', 'v2/js/feeding.js', 'v2/js/exports.js', 'v2/js/notify.js', 'v2/js/ux4.js', 'v2/js/place.js', 'v2/js/plans.js', 'v2/js/weigh.js', 'v2/js/planntf.js', 'v2/js/anprint.js', 'v2/js/planfeed.js', 'v2/js/fedform.js', 'v2/js/addnew.js', 'v2/js/clognav.js', 'v2/js/qrcopy.js', 'v2/js/reports.js', 'v2/js/arrdate.js', 'v2/js/appname.js', 'v2/js/appshare.js', 'v2/js/photoswipe.js', 'v2/js/main.js', 'manifest.webmanifest', 'manifest-phone.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(req, {cache: 'no-cache'}).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req, {ignoreSearch: true}).then(r => r || (req.mode === 'navigate' ? caches.match('v2/index.html') : Response.error()))));
+  }).catch(() => caches.match(req, {ignoreSearch: true}).then(r => r || (req.mode === 'navigate' ? caches.match('./') : Response.error()))));
 });
 // Push notifications (v2/js/notify.js, supabase/functions/notify): show it; a tap opens the app on the card it is about.
 // Icons as small PNG data (notifications cannot show the SVG app icon): app icon 128 px and the white bird for the status bar.
@@ -27,13 +27,19 @@ const NTF_BADGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABIBAMAAAC
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {body: e.data ? e.data.text() : ''}; }
-  e.waitUntil(self.registration.showNotification(d.title || 'ZooJournal', {body: d.body || '', icon: NTF_ICON, badge: NTF_BADGE, tag: d.tag || undefined, data: {url: d.url || './v2/'}}));
+  e.waitUntil(self.registration.showNotification(d.title || 'ZooJournal', {body: d.body || '', icon: NTF_ICON, badge: NTF_BADGE, tag: d.tag || undefined, data: {url: d.url || './'}}));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './v2/', self.registration.scope).href;
+  const root = new URL(self.registration.scope);
+  const target = new URL(e.notification.data?.url || './', root);
+  if (target.origin !== root.origin) return;
+  // Older push payloads still name the v2 directory.
+  const paths = ['', 'index.html', 'v2', 'v2/', 'v2/index.html'].map(p => root.pathname + p);
+  if (paths.includes(target.pathname)) target.pathname = root.pathname;
+  const url = target.href;
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
-    const c = list.find(x => new URL(x.url).pathname.includes('/v2/'));
+    const c = list.find(x => paths.includes(new URL(x.url).pathname));
     if (c) { c.postMessage({ntfOpen: url}); return c.focus(); }
     return self.clients.openWindow(url);
   }));

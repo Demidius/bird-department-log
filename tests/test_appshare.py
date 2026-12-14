@@ -11,10 +11,10 @@ with sync_playwright() as pw:
     shot(p, 'appshare')
     p.evaluate("window.__sh = null; navigator.share = d => { window.__sh = d; return Promise.resolve(); }")
     click(p, '[data-appshare]', t=300)
-    sh = p.evaluate("window.__sh"); assert sh and sh['url'] == 'https://demidius.github.io/bird-department-log/v2/' and sh['title'] == 'ZooJournal', sh
+    sh = p.evaluate("window.__sh"); assert sh and sh['url'] == 'https://zoojournal.pl/' and sh['title'] == 'ZooJournal', sh
     p.evaluate("delete navigator.share; Object.defineProperty(navigator, 'share', {value: undefined, configurable: true}); window.__cp = null; navigator.clipboard.writeText = t => { window.__cp = t; return Promise.resolve(); }")
     click(p, '[data-appshare]', t=300)
-    assert p.evaluate("window.__cp") == 'https://demidius.github.io/bird-department-log/v2/' and 'skopiowany' in p.locator('#toast').inner_text()
+    assert p.evaluate("window.__cp") == 'https://zoojournal.pl/' and 'skopiowany' in p.locator('#toast').inner_text()
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
 print('appshare passed: button only in «More», system share sheet, copy fallback.')

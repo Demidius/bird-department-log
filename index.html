@@ -3,12 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ZooJournal</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest">
+<script src="v2/js/orient.js"></script>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#f4f5f1">
-<meta http-equiv="refresh" content="0; url=v2/">
-<script>location.replace('v2/' + location.search + location.hash);</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ZooJournal">
+<title>ZooJournal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="v2/app.css">
+<style>.mrow[data-old]{display:none}</style>
 </head>
-<body><p><a href="v2/">ZooJournal</a></p></body>
+<body>
+<div id="shell"><div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="v2/js/ds.js"></script>
+<script src="v2/js/base.js"></script>
+<script src="v2/js/model.js"></script>
+<script src="v2/js/views.js"></script>
+<script src="v2/js/forms.js"></script>
+<script src="v2/js/breed.js"></script>
+<script src="v2/js/temp.js"></script>
+<script src="v2/js/weather.js"></script>
+<script src="v2/js/groups.js"></script>
+<script src="v2/js/avatars.js"></script>
+<script src="v2/js/dept.js"></script>
+<script src="v2/js/picker.js"></script>
+<script src="v2/js/polish.js"></script>
+<script src="v2/js/schedule.js"></script>
+<script src="v2/js/tints.js"></script>
+<script src="v2/js/links.js"></script>
+<script src="v2/js/refs.js"></script>
+<script src="v2/js/drugs.js"></script>
+<script src="v2/js/ux.js"></script>
+<script src="v2/js/ux2.js"></script>
+<script src="v2/js/pc.js"></script>
+<script src="v2/js/ux3.js"></script>
+<script src="v2/js/qrcode.js"></script>
+<script src="v2/js/qrcard.js"></script>
+<script src="v2/js/report.js"></script>
+<script src="v2/js/settings.js"></script>
+<script src="v2/js/frame.js"></script>
+<script src="v2/js/expect.js"></script>
+<script src="v2/js/select.js"></script>
+<script src="v2/js/departments.js"></script>
+<script src="v2/js/sync.js"></script>
+<script src="v2/js/feeding.js"></script>
+<script src="v2/js/exports.js"></script>
+<script src="v2/js/notify.js"></script>
+<script src="v2/js/ux4.js"></script>
+<script src="v2/js/place.js"></script>
+<script src="v2/js/plans.js"></script>
+<script src="v2/js/weigh.js"></script>
+<script src="v2/js/planntf.js"></script>
+<script src="v2/js/anprint.js"></script>
+<script src="v2/js/planfeed.js"></script>
+<script src="v2/js/fedform.js"></script>
+<script src="v2/js/addnew.js"></script>
+<script src="v2/js/clognav.js"></script>
+<script src="v2/js/qrcopy.js"></script>
+<script src="v2/js/reports.js"></script>
+<script src="v2/js/arrdate.js"></script>
+<script src="v2/js/appname.js"></script>
+<script src="v2/js/appshare.js"></script>
+<script src="v2/js/photoswipe.js"></script>
+<script src="v2/js/main.js"></script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+</body>
 </html>

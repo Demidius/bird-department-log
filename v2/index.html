@@ -2,75 +2,21 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="../manifest.webmanifest">
-<script src="js/orient.js"></script>
-<link rel="icon" href="../icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#f4f5f1">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ZooJournal">
 <title>ZooJournal</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css">
-<style>.mrow[data-old]{display:none}</style>
+<script>
+// Installed apps, bookmarks and printed labels can still use the old path.
+// Preserve auth fragments on the original origin. Only forward public card
+// identifiers from the old GitHub Pages site to the new domain.
+const target = new URL('../', location.href);
+target.search = location.search;
+target.hash = location.hash;
+if (location.hostname === 'demidius.github.io' && !location.hash &&
+    /^\?(a=|n=(an|pl|sp|rec|task|ntf)(:|%3A))[0-9a-f-]{36}$/i.test(location.search)) {
+  location.replace('https://zoojournal.pl/' + location.search);
+} else {
+  location.replace(target.href);
+}
+</script>
 </head>
-<body>
-<div id="shell"><div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="js/ds.js"></script>
-<script src="js/base.js"></script>
-<script src="js/model.js"></script>
-<script src="js/views.js"></script>
-<script src="js/forms.js"></script>
-<script src="js/breed.js"></script>
-<script src="js/temp.js"></script>
-<script src="js/weather.js"></script>
-<script src="js/groups.js"></script>
-<script src="js/avatars.js"></script>
-<script src="js/dept.js"></script>
-<script src="js/picker.js"></script>
-<script src="js/polish.js"></script>
-<script src="js/schedule.js"></script>
-<script src="js/tints.js"></script>
-<script src="js/links.js"></script>
-<script src="js/refs.js"></script>
-<script src="js/drugs.js"></script>
-<script src="js/ux.js"></script>
-<script src="js/ux2.js"></script>
-<script src="js/pc.js"></script>
-<script src="js/ux3.js"></script>
-<script src="js/qrcode.js"></script>
-<script src="js/qrcard.js"></script>
-<script src="js/report.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/frame.js"></script>
-<script src="js/expect.js"></script>
-<script src="js/select.js"></script>
-<script src="js/departments.js"></script>
-<script src="js/sync.js"></script>
-<script src="js/feeding.js"></script>
-<script src="js/exports.js"></script>
-<script src="js/notify.js"></script>
-<script src="js/ux4.js"></script>
-<script src="js/place.js"></script>
-<script src="js/plans.js"></script>
-<script src="js/weigh.js"></script>
-<script src="js/planntf.js"></script>
-<script src="js/anprint.js"></script>
-<script src="js/planfeed.js"></script>
-<script src="js/fedform.js"></script>
-<script src="js/addnew.js"></script>
-<script src="js/clognav.js"></script>
-<script src="js/qrcopy.js"></script>
-<script src="js/reports.js"></script>
-<script src="js/arrdate.js"></script>
-<script src="js/appname.js"></script>
-<script src="js/appshare.js"></script>
-<script src="js/photoswipe.js"></script>
-<script src="js/main.js"></script>
-<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js').catch(() => {}));</script>
-</body>
+<body><a href="../">ZooJournal</a></body>
 </html>

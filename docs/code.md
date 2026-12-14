@@ -1,13 +1,13 @@
 # Код: структура, договорённости, дизайн
 
-Чистый HTML/CSS/JS без сборки и фреймворков. Supabase JS v2 с CDN (с `integrity`). Работающее приложение — папка **`v2/`** (телефон). Корневой `index.html` только перекидывает на `v2/`.
+Чистый HTML/CSS/JS без сборки и фреймворков. Supabase JS v2 с CDN (с `integrity`). Работающее приложение — папка **`v2/`** (телефон). Вход через https://zoojournal.pl/ без переадресации.
 
 ## Файлы
 ```
-index.html          перенаправление на v2/
+index.html          скелет приложения и список скриптов
 sw.js               офлайн-кэш (network-first, cache:'no-cache'); SHELL = файлы v2; меняешь список файлов — подними CACHE 'zoo-log-vN'
-manifest.webmanifest / manifest-phone.webmanifest  PWA, start_url ./v2/. На телефоне orient.js выбирает вариант portrait-primary.
-v2/index.html       скелет + список скриптов (порядок важен, см. ниже)
+manifest.webmanifest / manifest-phone.webmanifest  PWA, start_url ./. На телефоне orient.js выбирает вариант portrait-primary.
+v2/index.html       совместимость со старыми ссылками и установленными приложениями
 v2/app.css          все стили: токены и компоненты Design System + в конце раздел «v2.css» (правила сайта). Правь этот файл
 v2/v2.css           копия последнего раздела app.css (не подключён)
 v2/js/ds.js         Design System: BirdLog.icons / BirdLog.icon(name, size, stroke)
@@ -68,7 +68,7 @@ tests/test_newui.py браузерный тест v2 (Playwright + tests/mock_su
 **Старая версия (не используется, к удалению):** `js/*.js`, `i18n*.js`, `desktop.css`, `pwa.js`, `docs/codemap.md`, `tools/codemap.py`, остальные `tests/test_*.py`. Не править.
 
 ## Как устроено
-- Обычные скрипты с общей глобальной областью; порядок — в `v2/index.html` и `SHELL` в `sw.js` (новый файл — в оба места + поднять `CACHE`).
+- Обычные скрипты с общей глобальной областью; порядок в `index.html` и `SHELL` в `sw.js` (новый файл — в оба места + поднять `CACHE`).
 - Весь экран перерисовывается `render()` из состояния `st`. Поля пишут в состояние по `data-in` (форма записи → `st.add`), `data-ein`/`data-etr` (правка карточки → `st.ed`); фокус и курсор сохраняются.
 - Клики — один обработчик в `main.js` по атрибутам `data-*`. Новая функция = новый `data-атрибут` + ветка в обработчике (или свой `document.addEventListener('click')` в модуле-расширении).
 - **Модуль-расширение** (как `breed.js`, `temp.js`): добавляет тип в `KINDS`, иконку в `BirdLog.icons`, и оборачивает функции-объявления (`genericForm`, `saveForm`, `recTitle`, `recDetails`, `placeCard`, `stepWhat`): `const _f = f; f = function () { …; return _f(); }`. Так новые функции не требуют правок больших файлов.

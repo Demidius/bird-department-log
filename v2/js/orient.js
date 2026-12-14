@@ -6,7 +6,7 @@
 const isPhoneDev = () => Math.min(screen.width, screen.height) < 600 &&
   (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches);
 
-if (isPhoneDev()) document.querySelector('link[rel="manifest"]').href = '../manifest-phone.webmanifest';
+if (isPhoneDev()) document.querySelector('link[rel="manifest"]').href = './manifest-phone.webmanifest';
 
 function phoneUpright() {
   const h = document.documentElement, orientation = screen.orientation;

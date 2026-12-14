@@ -67,14 +67,16 @@ with sync_playwright() as pw:
     r = b.new_page(viewport={"width": 390, "height": 844}, locale="pl-PL")
     r.on("pageerror", lambda e: errors.append(str(e)))
     r.route("**/fonts.g*/**", lambda x: x.abort())
-    r.route(_re.compile(r"https://zoo\.test/v2/(\?.*)?$"), lambda x: x.fulfill(status=200, content_type="text/html", body=html))
+    r.route(_re.compile(r"https://zoo\.test/(\?.*)?$"), lambda x: x.fulfill(status=200, content_type="text/html", body=html))
     r.route("https://zoo.test/mock.js", lambda x: x.fulfill(status=200, content_type="text/javascript", body=mock))
     r.route("https://zoo.test/v2/app.css", lambda x: x.fulfill(status=200, content_type="text/css", body=(src / 'app.css').read_text()))
-    for fn in _re.findall(r'<script src="(js/[^"]+\.js)"></script>', html):
+    for fn in _re.findall(r'<script src="v2/(js/[^"]+\.js)"></script>', html):
         body = (src / fn).read_text()
         r.route("https://zoo.test/v2/" + fn, (lambda bb: (lambda x: x.fulfill(status=200, content_type="text/javascript", body=bb)))(body))
     ID = '11111111-2222-4333-8444-555555555555'
+    r.route("https://zoo.test/v2/?a=*", lambda x: x.fulfill(content_type="text/html", body=(src / "index.html").read_text()))
     r.goto("https://zoo.test/v2/?a=" + ID); r.wait_for_timeout(300)
+    assert r.url == "https://zoo.test/"
     print("param stripped:", r.evaluate("location.search === ''"))
     r.evaluate(SEED_JS + "(" + json.dumps(seed) + ")"); nm = r.evaluate(f"(() => {{ const a = __mock.db.collection[7]; a.id = '{ID}'; return a.name; }})()")
     r.fill("#lgl", "tester@example.com"); r.fill("#lgp", "secret123"); r.click("#loginf button[type=submit]"); r.wait_for_timeout(500)

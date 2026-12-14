@@ -1,5 +1,5 @@
 // qrcard.js — v2: QR code of the animal card (loads after ux3.js; uses qrcode.js).
-// Button next to the pencil → a window with the code of the link to this card (…/v2/?a=<id>), name, species, mark / ring;
+// Button next to the pencil → a window with the code of the link to this card (…/?a=<id>), name, species, mark / ring;
 // Download (PNG label), Print (label only), Share (picture + link; or the link is copied).
 // Opening such a link (phone camera) shows this card; without a session — after signing in. Access is still by account.
 // Print options (owner's request): code size — whole page, or the side of the code square in cm (1,5–18); number of copies.
@@ -9,8 +9,8 @@
 // get a short note. BarcodeDetector where the browser has it (Chrome, Android), otherwise jsQR 1.4.0 from the CDN (with SRI, first use).
 
 BirdLog.icons.qr = '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM19 14h1M14 19v1M18 18h2v2h-2z"/>';
-const QR_SITE = 'https://demidius.github.io/bird-department-log/v2/';
-const qrUrl = a => (/\.github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : QR_SITE) + '?a=' + a.id;
+const QR_SITE = 'https://zoojournal.pl/';
+const qrUrl = a => QR_SITE + '?a=' + encodeURIComponent(a.id);
 let QR_OPEN = null;
 try {
   const q = new URLSearchParams(location.search).get('a');
@@ -37,7 +37,7 @@ function qrSvg(q) {
 const qrLines = a => { const s = spBy(a.species_id), sp = s ? spName(s) : '', lat = s && s.latin && s.latin !== sp ? s.latin : '';
   return [[a.name, 'b'], [sp && sp !== a.name ? sp : '', ''], [lat, 'i'], [a.ring ? L('Znak / obrączka', 'Знак / кольцо', 'Mark / ring') + ': ' + a.ring : '', '']].filter(x => x[0]); };
 function qrCanvas(a) {
-  const q = qrMake(a), n = q.getModuleCount(), W = 640, k = Math.floor(W / (n + 8)), qs = n * k, x0 = (W - qs) / 2, y0 = 4 * k;
+  const q = qrMake(a), n = q.getModuleCount(), W = 640, k = Math.floor(W / (n + 8)), qs = n * k, x0 = Math.floor((W - qs) / 2), y0 = 4 * k;
   const lines = qrLines(a), spec = {b: [36, '800', ''], i: [24, '500', 'italic '], '': [26, '600', '']};
   const H = y0 + qs + 20 + lines.reduce((s, [, t]) => s + spec[t][0] * 1.35, 0) + 30;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round(H); const g = cv.getContext('2d');

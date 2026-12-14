@@ -6,7 +6,7 @@ HERE = pathlib.Path(__file__).resolve().parent; src = HERE.parent / 'v2'; out = 
 CHROME = {'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {}
 mock = (HERE / 'mock_supabase.js').read_text()
 seed = json.loads((HERE / 'seed_v2.json').read_text())
-html = re.sub(r'<script src="https://cdn\.jsdelivr[^>]*></script>', '<script src="https://zoo.test/mock.js"></script>', (src / 'index.html').read_text())
+html = re.sub(r'<script src="https://cdn\.jsdelivr[^>]*></script>', '<script src="https://zoo.test/mock.js"></script>', (src.parent / 'index.html').read_text())
 errors = []
 
 SEED_JS = """(s => {
@@ -29,12 +29,12 @@ def page(b, w=390, h=844, pre=None):
     p.on("console", lambda m: m.type == "error" and "ERR_" not in m.text and errors.append(m.text))
     p.route("**/fonts.g*/**", lambda r: r.abort())
     p.route("https://zoo.test/mock.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=mock))
-    p.route("https://zoo.test/v2/", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+    p.route("https://zoo.test/", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
     p.route("https://zoo.test/v2/app.css", lambda r: r.fulfill(status=200, content_type="text/css", body=(src / 'app.css').read_text()))
-    for fn in re.findall(r'<script src="(js/[^"]+\.js)"></script>', html):
+    for fn in re.findall(r'<script src="v2/(js/[^"]+\.js)"></script>', html):
         body = (src / fn).read_text()
         p.route("https://zoo.test/v2/" + fn, (lambda bb: (lambda r: r.fulfill(status=200, content_type="text/javascript", body=bb)))(body))
-    p.goto("https://zoo.test/v2/"); p.wait_for_timeout(300)
+    p.goto("https://zoo.test/"); p.wait_for_timeout(300)
     p.evaluate(SEED_JS + "(" + json.dumps(seed) + ")")
     if pre: p.evaluate(pre)
     p.fill("#lgl", "tester@example.com"); p.fill("#lgp", "secret123"); p.click("#loginf button[type=submit]"); p.wait_for_timeout(400)

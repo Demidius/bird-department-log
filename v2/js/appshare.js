@@ -1,6 +1,6 @@
 // appshare.js — «Więcej»: a share button in the header (before «refresh»). On a phone it opens the system share sheet with the
 // link to the app; where there is none (computer) it copies the link. For sending the app to a new person.
-const APP_URL = 'https://demidius.github.io/bird-department-log/v2/';
+const APP_URL = 'https://zoojournal.pl/';
 const shareBtn = () => { const lab = L('Udostępnij aplikację', 'Поделиться приложением', 'Share the app'); return `<button class="appshare" data-appshare="1" aria-label="${lab}" title="${lab}">${ic('share', 18, 2.2)}</button>`; };
 async function appShare() {
   const text = L('Dziennik działu w ZooJournal — zaloguj się kontem od administratora.', 'Журнал отдела в ZooJournal — входи аккаунтом от администратора.', 'The department journal in ZooJournal — sign in with the account from the administrator.');

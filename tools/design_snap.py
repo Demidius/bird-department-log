@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent; T = ROOT / 'tests'; SRC = ROOT / 'v2'
 OUT = pathlib.Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True); CSS = sys.argv[2]
 mock = (T / 'mock_supabase.js').read_text(); seed = json.loads((T / 'seed_v2.json').read_text())
-html = re.sub(r'<script src="https://cdn\.jsdelivr[^>]*></script>', '<script src="https://zoo.test/mock.js"></script>', (SRC / 'index.html').read_text())
+html = re.sub(r'<script src="https://cdn\.jsdelivr[^>]*></script>', '<script src="https://zoo.test/mock.js"></script>', (ROOT / 'index.html').read_text())
 SEED_JS = (T / 'test_newui.py').read_text().split('SEED_JS = """', 1)[1].split('"""', 1)[0]
 
 SAMPLE_JS = """(() => { const db = __mock.db, me = __mock.users[0].id, A = db.collection, P = db.enclosures, D = 864e5, now = Date.now(), id = () => crypto.randomUUID();
@@ -61,12 +61,12 @@ def page(b):
     p = b.new_page(viewport={"width": 390, "height": 844}, locale="pl-PL")
     p.route("**/fonts.g*/**", lambda r: r.abort())
     p.route("https://zoo.test/mock.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=mock))
-    p.route("https://zoo.test/v2/", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+    p.route("https://zoo.test/", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
     p.route("https://zoo.test/v2/app.css", lambda r: r.fulfill(status=200, content_type="text/css", body=(SRC / 'app.css').read_text()))
-    for fn in re.findall(r'<script src="(js/[^"]+\.js)"></script>', html):
+    for fn in re.findall(r'<script src="v2/(js/[^"]+\.js)"></script>', html):
         body = (SRC / fn).read_text()
         p.route("https://zoo.test/v2/" + fn, (lambda bb: (lambda r: r.fulfill(status=200, content_type="text/javascript", body=bb)))(body))
-    p.goto("https://zoo.test/v2/"); p.wait_for_timeout(300)
+    p.goto("https://zoo.test/"); p.wait_for_timeout(300)
     p.evaluate(SEED_JS + "(" + json.dumps(seed) + ")")
     p.fill("#lgl", "tester@example.com"); p.fill("#lgp", "secret123"); p.click("#loginf button[type=submit]"); p.wait_for_timeout(400)
     if p.is_visible("[data-claim]"): p.click("[data-claim]"); p.wait_for_timeout(500)

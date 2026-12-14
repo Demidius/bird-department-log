@@ -1,9 +1,9 @@
 # Dziennik działu ptaków · Журнал отдела птиц
 
 PWA для документации отдела птиц зоопарка: записи событий, календарь, коллекция, места содержания, справочник видов.
-Сайт: https://demidius.github.io/bird-department-log/
+Сайт: https://zoojournal.pl/
 
-- `index.html`, `desktop.css`, `i18n*.js`, `js/*.js` — приложение (без сборки)
+- `index.html`, `v2/app.css`, `v2/js/*.js` - приложение (без сборки)
 - `supabase/` — схема базы, миграции, Edge Function
 - `docs/` — документация; для AI-агентов начинать с `AGENTS.md`
 - `tests/` — браузерные тесты

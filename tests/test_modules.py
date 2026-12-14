@@ -1,10 +1,10 @@
 # Quick structure check (no browser): the module list agrees everywhere.
-# The root redirects to v2, whose scripts must match the v2 offline shell.
+# The root page and offline shell share the v2 modules.
 import re, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-html = (ROOT / 'v2' / 'index.html').read_text(encoding='utf-8')
+html = (ROOT / 'index.html').read_text(encoding='utf-8')
 sw = (ROOT / 'sw.js').read_text(encoding='utf-8')
-in_html = re.findall(r'<script src="(js/[\w-]+\.js)"></script>', html)
+in_html = re.findall(r'<script src="v2/(js/[\w-]+\.js)"></script>', html)
 on_disk = sorted('js/' + p.name for p in (ROOT / 'v2' / 'js').glob('*.js'))
 in_sw = re.findall(r"'v2/(js/[\w-]+\.js)'", sw)
 problems = []

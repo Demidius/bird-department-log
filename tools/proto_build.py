@@ -10,9 +10,9 @@ SAMPLE_JS = snap.split('SAMPLE_JS = """', 1)[1].split('"""', 1)[0].replace('retu
 def js(s): return s.replace('</script', '<\\/script')
 
 POLY = "if (!(window.crypto && crypto.randomUUID)) { var c = window.crypto || {}; c.randomUUID = function () { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) { var r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }); }; }"
-app = (SRC / 'index.html').read_text()
+app = (ROOT / 'index.html').read_text()
 app = re.sub(r'<link rel="(manifest|icon)"[^>]*>\n?', '', app)
-app = app.replace('<link rel="stylesheet" href="app.css">', '<style>' + (SRC / 'app.css').read_text() + '</style>')
+app = app.replace('<link rel="stylesheet" href="v2/app.css">', '<style>' + (SRC / 'app.css').read_text() + '</style>')
 BOOT = """
 (function () {
   var P = window.__PROTO || {};
@@ -41,7 +41,7 @@ BOOT = """
 })();
 """
 app = re.sub(r'<script src="https://cdn\.jsdelivr[^>]*></script>', lambda m: '<script>' + POLY + '</script>\n<script>' + js((T / 'mock_supabase.js').read_text()) + '</script>\n<script>' + js(BOOT) + '</script>', app)
-app = re.sub(r'<script src="(js/[^"]+\.js)"></script>', lambda m: '<script>' + js((SRC / m.group(1)).read_text()) + '</script>', app)
+app = re.sub(r'<script src="v2/(js/[^"]+\.js)"></script>', lambda m: '<script>' + js((SRC / m.group(1)).read_text()) + '</script>', app)
 
 CTRL = """
 // prototype controls: the page around the phone sends commands with postMessage (works across origins)
@@ -74,7 +74,7 @@ CTRL = """
 app = re.sub(r'<script>if \(\'serviceWorker\'[^<]*</script>\n?', '', app)
 app = app.replace('</body>', '<script>' + js(CTRL) + '</script>\n</body>')
 app = app.replace('<head>', '<head>\n<script>window.__PROTO = __CFG__;</script>', 1)
-assert 'src="js/' not in app and '<script src="https://cdn.jsdelivr' not in app
+assert 'src="v2/js/' not in app and '<script src="https://cdn.jsdelivr' not in app
 
 TOKENS = '\n'.join((SRC / 'app.css').read_text().split('\n')[1:4])  # light, dark and size tokens
 

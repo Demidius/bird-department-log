@@ -10,7 +10,7 @@ for t in tests/test_*.py; do python3 "$t" /tmp/shots || echo "FAIL $t"; done
 Строка `ERRORS: ['An unknown error occurred when fetching the script.']` — service worker в тестах, не ошибка.
 
 ## Публикация
-- Сайт: GitHub Pages, ветка `main`, корень репозитория → https://demidius.github.io/bird-department-log/
+- Основной сайт https://zoojournal.pl/ публикуется через Cloudflare Workers из ветки `main`. GitHub Pages остаётся для совместимости со старыми ссылками.
 - `git -c push.negotiate=true push origin <ветка>:main`. Если 403 — GitHub API / MCP (`push_files`, или `create_or_update_file` с полным содержимым и актуальным `sha`).
 - Связанные файлы (CSS + JS, `index.html` + новый модуль + `sw.js`) — **одним коммитом**, иначе на сайте полуготовое состояние.
 - Проверить: `git fetch -q origin main && git diff --stat origin/main` (пусто = совпадает).
