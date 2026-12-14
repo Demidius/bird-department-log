@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     print("saved times:", p.evaluate("__mock.db.records.filter(r => r.f && r.f.drug === 'Lek C').map(r => r.f.times)"))
     # tints: animal / species / enclosure / record windows differ; species card opens on «In the zoo» (first tab)
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); a = p.evaluate("document.getElementById('app').dataset.wt")
-    click(p, ".scroll [data-ani]"); click(p, ".splink"); s = p.evaluate("document.getElementById('app').dataset.wt")
+    click(p, ".scroll [data-ani]"); click(p, ".splink"); click(p, "[data-spdesc]"); s = p.evaluate("document.getElementById('app').dataset.wt")
     print("tints:", a, s, "| zoo tab first & on:", p.locator('.bl-seg [data-sptab]').first.get_attribute('data-sptab'), p.evaluate("st.spTab"))
     print("section title size:", p.evaluate("getComputedStyle(document.querySelector('.cardscr .sec')).fontSize"))
     shot(p, "c3_species_card")

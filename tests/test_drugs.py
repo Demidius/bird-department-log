@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     click(p, '[data-dedit]'); click(p, '[data-ddel]'); print("ask:", p.locator('.ddel.ask').count()); click(p, '[data-ddel]', t=500)
     print("deleted:", p.evaluate("__mock.db.drugs.length"), "| screen:", p.evaluate("st.scr"))
     # species sources
-    click(p, "[data-scr=more]"); click(p, "[data-scr=species]"); click(p, f'[data-sp="{p.evaluate("window.__sp")}"]'); click(p, '[data-sptab=wild]'); click(p, '[data-acc=diet_wild]')
+    click(p, "[data-scr=more]"); click(p, "[data-scr=species]"); click(p, f'[data-sp="{p.evaluate("window.__sp")}"]'); click(p, '[data-spdesc]'); click(p, '[data-sptab=wild]'); click(p, '[data-acc=diet_wild]')
     print("refs:", p.locator('.accb .ref').count(), "| (3) stays text:", '(3)' in p.inner_text('.accb'), "| sources:", p.locator('.srcl li').count(), "| last section:", p.locator('.cardscr .sec').last.inner_text().split(chr(10))[0])
     click(p, '.accb .ref'); p.wait_for_timeout(300); print("highlight:", p.locator('#src-1.hi').count()); shot(p, "d3_sources")
     print("ERRORS:", [e for e in errors if 'fetching the script' not in e])

@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); click(p, f'.scroll [data-ani="{ids[0]}"]')
     print("animal card own row (no +):", p.locator('.cardscr .bl-rec').filter(has_text='+').count() == 0)
     # species card: General section with sex / breeding / health; zoo tab without health
-    click(p, ".splink"); click(p, "[data-sptab=zoo]")
+    click(p, ".splink"); click(p, "[data-spdesc]"); click(p, "[data-sptab=zoo]")
     secs = p.locator('.cardscr .sec').all_inner_texts(); print("general section:", any('OGÓLNE' in s.upper() for s in secs), "| general rows:", p.evaluate("[...document.querySelectorAll('.accs')].pop().querySelectorAll('[data-acc]').length"))
     print("zoo tab rows:", p.evaluate("[...document.querySelectorAll('.accs')][0].querySelectorAll('[data-acc]').length"))
     # species edit: empty fields tinted
