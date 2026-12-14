@@ -1,7 +1,7 @@
 // reports.js — v2: e-mail reports of the journal (admin only). «Więcej» → «Raporty e-mail» (scr 'reports'): list of reports,
 // «New report» → sheet: address, departments, what to include, how often (every day / week / month), hour, language, on / off,
 // «Send a test now». Table public.report_subs (admins only, RLS); the Edge Function «report» (pg_cron every hour) sends each
-// report at its hour for the finished period (yesterday / last 7 days / last month) by Gmail SMTP and writes last_sent / last_error.
+// report at its hour for the finished period (yesterday / last 7 days / last month) by SMTP and writes last_sent / last_error.
 // Types of information (f.k → type): health, move (arrival / departure), obs, breed, feed, keep, dept.
 const RP_TYPES = () => [['health', L('Zdrowie i leczenie', 'Здоровье и лечение', 'Health and treatment'), 'cross'],
   ['move', L('Przybycia i wyjścia ze stanu', 'Поступления и выбытия', 'Arrivals and departures'), 'plus'],
@@ -84,7 +84,7 @@ async function rpTest() {
   try {
     const {data, error} = await sb.functions.invoke('report', {body: {action: 'test', id: f.id}});
     let code = data && data.error; if (error) { try { code = (await error.context.json()).error; } catch (x) { code = 'server'; } }
-    if (code) f.err = code === 'not_configured' ? L('Poczta nie jest jeszcze skonfigurowana na serwerze (Gmail).', 'Почта на сервере ещё не настроена (Gmail).', 'The mail is not set up on the server yet (Gmail).') : code === 'send_failed' ? L('Gmail odrzucił wysyłkę — sprawdź adres i hasło aplikacji.', 'Gmail не принял письмо — проверь адрес и пароль приложения.', 'Gmail refused to send — check the address and the app password.') : L('Nie udało się wysłać: ', 'Не удалось отправить: ', 'Could not send: ') + code;
+    if (code) f.err = code === 'not_configured' ? L('Poczta nie jest jeszcze skonfigurowana na serwerze.', 'Почта на сервере ещё не настроена.', 'The mail is not set up on the server yet.') : code === 'send_failed' ? L('Nie udało się wysłać raportu. Sprawdź adres i ustawienia SMTP.', 'Не удалось отправить отчёт. Проверь адрес и настройки SMTP.', 'Could not send the report. Check the address and SMTP settings.') : L('Nie udało się wysłać: ', 'Не удалось отправить: ', 'Could not send: ') + code;
     else toast(L('Wysłano raport próbny na ', 'Пробный отчёт отправлен на ', 'Test report sent to ') + f.v.email + (data && data.count != null ? ' · ' + data.count + ' ' + L('wpisów', 'записей', 'records') : ''));
   } catch (x) { f.err = errText(x); }
   f.busy = 0; render();

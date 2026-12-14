@@ -3,12 +3,12 @@
 //   whose hour (and weekday / day of the month) is now in Europe/Warsaw gets the records of the finished period:
 //   day — yesterday, week — the last 7 days, month — since the same day of the previous month (up to today 00:00).
 // action 'test' — a signed-in admin (JWT) sends one report now (same period), the subject starts with «[test]».
-// Mail: Gmail SMTP (port 465) with an app password — Edge Function secrets GMAIL_USER and GMAIL_APP_PASSWORD.
+// Mail: OVH_REPORT_PASSWORD enables Zimbra. Scheduled reports can use Gmail if OVH preflight fails.
 // Records are read with the service role but only of the report's departments and types; the text is escaped.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import nodemailer from "npm:nodemailer@6.9.16";
 
-const TZ = "Europe/Warsaw", DAY = 864e5, SITE = "https://demidius.github.io/bird-department-log/v2/", MAX_ROWS = 400;
+const TZ = "Europe/Warsaw", DAY = 864e5, SITE = "https://zoojournal.pl/", MAX_ROWS = 400;
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -138,11 +138,34 @@ async function recordsFor(db: Row, sub: Row, start: number, end: number): Promis
   return rows.map((r) => ({ id: r.id, k: (r.f && r.f.k) || r.type, bird: r.bird || "", dep: r.department || "ptaszarnia", at: Date.parse(r.event_at), f: r.f || {}, note: r.note || "", by: r.created_by }))
     .filter((r) => (sub.kinds || []).includes(typeOf(r.k)));
 }
-function mailer() {
+async function mailer(test: boolean) {
+  function transport(host: string, user: string, pass: string) {
+    const tr = nodemailer.createTransport({
+      host, port: 465, secure: true, auth: { user, pass },
+      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
+    });
+    const send = async (to: string, b: Built) => {
+      await tr.sendMail({ from: `"ZooJournal" <${user}>`, to, subject: b.subject, text: b.text, html: b.html });
+      console.log("report accepted", host);
+    };
+    return { tr, send };
+  }
+
+  const password = Deno.env.get("OVH_REPORT_PASSWORD");
+  if (password) {
+    const ovh = transport("smtp.mail.ovh.net", "raporty@zoojournal.pl", password);
+    // An admin test must expose an OVH failure. Never retry after sendMail starts.
+    if (test) return ovh.send;
+    try {
+      await ovh.tr.verify();
+      return ovh.send;
+    } catch {
+      console.warn("OVH SMTP verification failed before delivery; checking Gmail fallback");
+    }
+  }
   const user = Deno.env.get("GMAIL_USER"), pass = Deno.env.get("GMAIL_APP_PASSWORD");
   if (!user || !pass) return null;
-  const tr = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") } });
-  return async (to: string, b: Built) => { await tr.sendMail({ from: `"ZooJournal" <${user}>`, to, subject: b.subject, text: b.text, html: b.html }); };
+  return transport("smtp.gmail.com", user, pass.replace(/\s+/g, "")).send;
 }
 
 Deno.serve(async (req: Request) => {
@@ -151,7 +174,7 @@ Deno.serve(async (req: Request) => {
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
     const body = await req.json().catch(() => ({}));
-    const now = Date.now(), send = mailer();
+    const now = Date.now();
     const profiles = async () => new Map<string, Row>((await all(() => db.from("profiles").select("id, login, display_name").order("id"))).map((p: Row) => [p.id, p]));
 
     if (body.action === "test") {
@@ -162,9 +185,10 @@ Deno.serve(async (req: Request) => {
       if (!me || !me.active || me.role !== "admin") return json({ error: "forbidden" }, 403);
       const { data: sub } = await db.from("report_subs").select("*").eq("id", String(body.id || "")).maybeSingle();
       if (!sub) return json({ error: "not_found" }, 404);
+      const send = await mailer(true);
       if (!send) return json({ error: "not_configured" }, 400);
       const { start, end } = period(sub, now), b = build(sub, await recordsFor(db, sub, start, end), await profiles(), start, end, true);
-      try { await send(sub.email, b); } catch (e) { console.log("send failed", String(e).slice(0, 300)); return json({ error: "send_failed" }, 502); }
+      try { await send(sub.email, b); } catch { console.log("test send failed"); return json({ error: "send_failed" }, 502); }
       return json({ ok: true, sent: 1, count: b.count });
     }
 
@@ -175,16 +199,17 @@ Deno.serve(async (req: Request) => {
     const due = (subs || []).filter((s: Row) => s.hour === p.h && (s.freq === "day" || (s.freq === "week" && s.weekday === wd) || (s.freq === "month" && s.month_day === p.d))
       && !(s.last_sent && now - Date.parse(s.last_sent) < 20 * 3600e3));
     if (!due.length) return json({ sent: 0 });
+    const send = await mailer(false);
     const prof = await profiles();
     let sent = 0;
     for (const s of due) {
-      if (!send) { await db.from("report_subs").update({ last_error: "Gmail not configured" }).eq("id", s.id); continue; }
+      if (!send) { await db.from("report_subs").update({ last_error: "SMTP unavailable" }).eq("id", s.id); continue; }
       try {
         const { start, end } = period(s, now), b = build(s, await recordsFor(db, s, start, end), prof, start, end, false);
         await send(s.email, b); sent++;
         await db.from("report_subs").update({ last_sent: new Date(now).toISOString(), last_count: b.count, last_error: null }).eq("id", s.id);
-      } catch (e) {
-        console.log("report failed", s.id, String(e).slice(0, 300));
+      } catch {
+        console.log("report failed", s.id);
         await db.from("report_subs").update({ last_error: "send failed" }).eq("id", s.id);
       }
     }
