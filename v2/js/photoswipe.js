@@ -53,7 +53,7 @@ let psT = null;
 document.addEventListener('touchstart', e => { psT = e.touches.length === 1 && e.target.closest('#app .lbx:not(.frview)') && !st.frame ? {x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now()} : null; }, {passive: true});
 document.addEventListener('touchmove', e => { if (psT && e.touches.length > 1) psT = null; }, {passive: true});
 document.addEventListener('touchend', e => {
-  if (!psT) return; const t = e.changedTouches[0], dx = t.clientX - psT.x, dy = t.clientY - psT.y; psT = null;
+  if (!psT) return; if (typeof pzBusy === 'function' && pzBusy()) { psT = null; return; } const t = e.changedTouches[0], dx = t.clientX - psT.x, dy = t.clientY - psT.y; psT = null;
   if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) psGo(dx < 0 ? 1 : -1);
 }, {passive: true});
 document.head.insertAdjacentHTML('beforeend', `<style>
