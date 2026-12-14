@@ -87,43 +87,152 @@ function detail(r: Row): string {
 
 /* ---------- the letter ---------- */
 type Built = { subject: string; html: string; text: string; count: number };
+// Match the journal's animal key within the selected department. Never guess a
+// card from a species, a ZIMS number, or an enclosure shared by several animals.
+const nameKey = (name: string) => String(name || "").trim().toLowerCase();
+const cardKey = (dep: string, name: string) => JSON.stringify([dep, nameKey(name)]);
+function attachCards(rows: Row[], animals: Row[]) {
+  const ids = new Map<string, string | null>();
+  for (const animal of animals) {
+    const key = cardKey(animal.department, animal.name);
+    ids.set(key, ids.has(key) ? null : animal.id);
+  }
+  for (const r of rows) {
+    if (!r.f.place && r.k !== "dept" && nameKey(r.bird)) r.card = ids.get(cardKey(r.dep, r.bird));
+  }
+}
+
+const colors: Record<string, string> = {
+  health: "#096853", obs: "#674590", move: "#90501b", breed: "#99557a",
+  feed: "#586725", keep: "#245e84", dept: "#4b625d",
+};
+
 function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end: number, test: boolean): Built {
-  const lang = (sub.lang || "pl") as Lang, multiDay = end - start > DAY + 3600e3, deps: string[] = sub.departments || [];
-  const span = multiDay ? `${dmy(start)} – ${dmy(end - 1)}` : dmy(start);
-  const title = L(lang, "ZooJournal — raport", "ZooJournal — отчёт", "ZooJournal — report");
-  const subject = `${test ? "[test] " : ""}${title} · ${span}`;
-  const who = (id: string | null) => { const p = id ? prof.get(id) : null; return p ? p.display_name || p.login || "" : ""; };
-  const shown = recs.slice(0, MAX_ROWS), more = recs.length - shown.length;
-  const counts = TYPES.filter(([k]) => (sub.kinds || []).includes(k)).map(([k, n]) => [L(lang, ...n), recs.filter((r) => typeOf(r.k) === k).length] as [string, number]);
-  const th = "text-align:left;padding:6px 8px;font:600 12px Arial,sans-serif;color:#5a6660;border-bottom:1px solid #dfe5e1";
-  const td = "padding:6px 8px;font:13px Arial,sans-serif;color:#1c2420;border-bottom:1px solid #eef1ef;vertical-align:top";
-  let html = `<div style="max-width:760px;margin:0 auto;font-family:Arial,sans-serif;color:#1c2420">
-<h1 style="font-size:20px;margin:0 0 4px">${esc(title)}</h1>
-<p style="margin:0 0 4px;color:#5a6660">${esc(span)} · ${esc(deps.map((d) => depName(lang, d)).join(", "))}</p>
-<p style="margin:0 0 14px;color:#5a6660">${counts.map(([n, c]) => `${esc(n)}: <b>${c}</b>`).join(" · ")}</p>`;
-  let text = `${title}\n${span} · ${deps.map((d) => depName(lang, d)).join(", ")}\n${counts.map(([n, c]) => `${n}: ${c}`).join(" · ")}\n`;
-  if (!recs.length) {
-    const none = L(lang, "Brak wpisów w tym okresie.", "За этот период записей нет.", "No records in this period.");
-    html += `<p>${esc(none)}</p>`; text += `\n${none}\n`;
+  const lang = (sub.lang || "pl") as Lang, multiDay = dmy(start) !== dmy(end - 1);
+  const tr = (pl: string, ru: string, en: string) => L(lang, pl, ru, en);
+  const span = multiDay ? `${dmy(start)} - ${dmy(end - 1)}` : dmy(start);
+  const title = sub.freq === "month" ? tr("Raport miesięczny", "Рапорт за месяц", "Monthly report")
+    : sub.freq === "week" ? tr("Raport tygodniowy", "Рапорт за неделю", "Weekly report")
+    : tr("Raport dzienny", "Рапорт за день", "Daily report");
+  const subject = `${test ? "[test] " : ""}ZooJournal - ${title} · ${span}`;
+  const date = multiDay ? span : new Intl.DateTimeFormat(tr("pl-PL", "ru-RU", "en-GB"),
+    { timeZone: TZ, dateStyle: "full" }).format(start).replace(/^./u, (c) => c.toUpperCase());
+  const cardLabel = tr("Otwórz kartę zwierzęcia", "Перейти к карточке животного", "Open animal record");
+  const author = (r: Row) => {
+    const p = prof.get(r.by);
+    return p?.display_name || p?.login || "";
+  };
+  const names = new Set(recs.map(author));
+  const common = names.size === 1 ? author(recs[0]) : "";
+  const summaryAuthor = common ? tr("Autor", "Автор", "Author") + " · " + common : "";
+  const plurals = new Intl.PluralRules(lang);
+  const numberOf = (n: number, one: string, few: string, many: string) => {
+    const form = plurals.select(n);
+    return n + " " + (form === "one" ? one : form === "few" ? few : many);
+  };
+  const groups = new Map<string, Map<string, Row[]>>();
+  for (const dep of sub.departments || []) groups.set(dep, new Map());
+  // recordsFor returns chronological rows. Keep their order inside each card.
+  for (const r of recs.slice(0, MAX_ROWS)) {
+    const dep = groups.get(r.dep);
+    if (!dep) continue;
+    const key = r.f.place ? "place:" + nameKey(r.f.place) : r.card ? "card:" + r.card : "note:" + nameKey(r.bird);
+    if (!dep.has(key)) dep.set(key, []);
+    dep.get(key)!.push(r);
   }
-  for (const d of deps) for (const [k, n] of TYPES) {
-    if (!(sub.kinds || []).includes(k)) continue;
-    const rows = shown.filter((r) => r.dep === d && typeOf(r.k) === k); if (!rows.length) continue;
-    const h = (deps.length > 1 ? depName(lang, d) + " · " : "") + L(lang, ...n);
-    html += `<h2 style="font-size:15px;margin:18px 0 6px">${esc(h)} <span style="color:#5a6660;font-weight:400">(${rows.length})</span></h2>
-<table style="width:100%;border-collapse:collapse"><tr><th style="${th}">${esc(L(lang, "Kiedy", "Когда", "When"))}</th><th style="${th}">${esc(L(lang, "Kto / gdzie", "Кто / где", "Who / where"))}</th><th style="${th}">${esc(L(lang, "Wpis", "Запись", "Record"))}</th><th style="${th}">${esc(L(lang, "Autor", "Автор", "Author"))}</th></tr>`;
-    text += `\n== ${h} (${rows.length}) ==\n`;
-    for (const r of rows) {
-      const when = (multiDay ? dmy(r.at) + " " : "") + hm(r.at), subj = r.f.place || r.bird || "", what = kindName(lang, r.k), det = detail(r), a = who(r.by);
-      html += `<tr><td style="${td};white-space:nowrap">${esc(when)}</td><td style="${td}">${esc(subj)}</td><td style="${td}"><a href="${SITE}?n=rec:${encodeURIComponent(r.id)}" style="color:#1c6b57;text-decoration:none"><b>${esc(what)}</b></a>${det ? `<br><span style="color:#3c4742">${esc(det)}</span>` : ""}${r.note ? `<br><span style="color:#5a6660">${esc(r.note)}</span>` : ""}</td><td style="${td}">${esc(a)}</td></tr>`;
-      text += `${when} · ${subj} · ${what}${det ? " · " + det : ""}${r.note ? " — " + r.note : ""}${a ? " (" + a + ")" : ""}\n`;
+
+  const table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;font-family:Arial,Helvetica,sans-serif;color:#1b332f">';
+  let html = `<!doctype html><html lang="${esc(lang)}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>@media only screen and (max-width:540px){.pad{padding-left:12px!important;padding-right:12px!important}.cardlink{display:block!important;margin-top:3px!important}.action{display:block!important;text-align:center!important}.outer{padding:0!important}}</style></head>
+<body style="margin:0;background:#edf2f0">${table}<tr><td class="outer" align="center" bgcolor="#edf2f0" style="padding:16px 6px">
+<div style="max-width:680px;background:#fff;text-align:left;border-radius:16px;font:15px/1.5 Arial,Helvetica,sans-serif;color:#1b332f">
+<div class="pad" style="background:#104c40;color:#fff;padding:22px 26px;border-radius:16px 16px 0 0">
+<strong style="font-size:17px;color:#e3fcf1">ZooJournal</strong>${test ? ' &nbsp; <small style="color:#d1ede2">TEST</small>' : ""}
+<h1 style="font-size:28px;line-height:34px;margin:14px 0 3px;color:#fff">${esc(title)}</h1>
+<div style="color:#d1ede2;font-size:16px">${esc(date)}</div></div><div class="pad" style="padding:2px 26px 24px">`;
+  let text = `${subject}\n`;
+  const more = Math.max(0, recs.length - MAX_ROWS);
+  if (more) {
+    const msg = tr(`Pierwsze ${MAX_ROWS} z ${recs.length} wpisów. Pełna lista w dzienniku.`,
+      `Первые ${MAX_ROWS} из ${recs.length} записей. Все записи доступны в журнале.`,
+      `First ${MAX_ROWS} of ${recs.length} entries. See the journal for the full list.`);
+    html += `<p>${esc(msg)}</p>`;
+    text += msg + "\n";
+  }
+  for (const [dep, cards] of groups) {
+    const rows = [...cards.values()].flat();
+    const dept = depName(lang, dep);
+    if (!rows.length) {
+      const empty = recs.some((r) => r.dep === dep)
+        ? tr("Pozostałe wpisy w dzienniku", "Остальные записи в журнале", "See the journal for remaining entries")
+        : tr("Brak wpisów w tym okresie", "За этот период записей нет", "No entries for this period");
+      html += `<div style="padding:16px 0;border-top:1px solid #dce7e3;color:#506960"><b style="color:#133c33;font-size:18px">${esc(dept)}</b> &nbsp; ${esc(empty)}</div>`;
+      text += `\n${dept} · ${empty}\n`;
+      continue;
     }
-    html += `</table>`;
+    const count = [...cards.values()].filter((rs) => rs[0].card).length;
+    const stats = [count ? numberOf(count, tr("karta", "карточка", "card"), tr("karty", "карточки", "cards"), tr("kart", "карточек", "cards")) : "",
+      numberOf(rows.length, tr("wpis", "запись", "entry"), tr("wpisy", "записи", "entries"), tr("wpisów", "записей", "entries"))].filter(Boolean).join(" · ");
+    html += `<div style="margin:18px 0 5px;color:#506960"><b style="font-size:21px;color:#133c33">${esc(dept)}</b> &nbsp; ${esc(stats)}</div>
+<div style="font-size:14px;line-height:23px;margin-bottom:16px">`;
+    text += `\n${dept} · ${stats}\n`;
+    for (const [key, labels] of TYPES) {
+      const n = rows.filter((r) => typeOf(r.k) === key).length;
+      if (!n) continue;
+      const label = key === "health" && rows.filter((r) => r.k === "tdose").length === n
+        ? tr("Podania leków", "Введения препаратов", "Medication given") : tr(...labels);
+      html += `<b style="display:inline-block;margin-right:14px;color:${colors[key]}">●&nbsp; ${esc(label)} · ${n}</b>`;
+      text += `${label} · ${n}\n`;
+    }
+    if (common) {
+      html += `<span style="display:inline-block;color:#536861">${esc(summaryAuthor)}</span>`;
+      text += summaryAuthor + "\n";
+    }
+    html += "</div>";
+    for (const events of cards.values()) {
+      const first = events[0];
+      const raw = first.f.place || first.bird || "";
+      const heading = !raw || /^[—-]$/.test(raw) ? tr("Wpisy działu", "Записи отдела", "Department notes") : raw;
+      const match = !first.f.place && String(heading).match(/^(.+?)\s*[-–—·]\s*Nr\s*kw\.?\s*:?\s*(\d+\/\d+)$/i);
+      const label = match
+        ? `<span style="display:inline-block;margin-right:12px;color:#0c5844"><small>${tr("Nr kw.", "Карантин №", "Quarantine ID")}</small> ${esc(match[2])}</span>${esc(match[1])}`
+        : esc(heading);
+      const url = first.card ? SITE + "?a=" + encodeURIComponent(first.card) : "";
+      html += `<div style="border:1px solid #d6e3df;border-radius:12px;margin:0 0 16px;overflow:hidden">
+<div style="background:#eff6f3;border-radius:11px 11px 0 0;padding:10px 13px;font-size:17px;line-height:24px;overflow-wrap:anywhere"><b>${label}</b>`;
+      text += `\n${heading}\n`;
+      if (url) {
+        html += ` <a class="cardlink" href="${esc(url)}" style="display:inline-block;color:#0c5948;font-size:14px;font-weight:bold;padding:5px 8px;text-decoration:underline">${esc(cardLabel)}&nbsp;›</a>`;
+        text += `${cardLabel} · ${url}\n`;
+      }
+      html += "</div>" + table;
+      for (const r of events) {
+        const when = (multiDay ? dmy(r.at) + " " : "") + hm(r.at);
+        const title = r.k === "obs" ? tr("Obserwacja", "Наблюдение", "Observation") : kindName(lang, r.k);
+        const det = detail(r), by = common ? "" : author(r);
+        const note = String(r.note || "");
+        // Drop only the exact repeated drug prefix in the display, not in the journal.
+        const rest = r.k === "tdose" && det && note.startsWith(det + " ") ? note.slice(det.length + 1) : note;
+        const recUrl = SITE + "?n=rec:" + encodeURIComponent(r.id);
+        const dateLine = multiDay ? `<span style="display:block;font-size:12px">${esc(dmy(r.at))}</span>` : "";
+        html += `<tr><td valign="top" width="${multiDay ? 70 : 44}" style="border-top:1px solid #e6edeb;padding:10px 9px 10px 12px;color:#4b625d;font-size:14px;line-height:22px;white-space:nowrap">${dateLine}${esc(hm(r.at))}</td>
+<td valign="top" style="border-top:1px solid #e6edeb;padding:10px 12px 10px 0;font-size:15px;line-height:22px;overflow-wrap:anywhere">
+<a href="${esc(recUrl)}" style="font-size:14px;font-weight:bold;text-decoration:none;color:${colors[typeOf(r.k)] || colors.obs}">${esc(title)}</a>`;
+        if (det) html += ` <strong>${esc(det)}</strong>`;
+        if (rest) html += (det ? " · " : "<br>") + esc(rest).replace(/\r?\n/g, "<br>");
+        if (by) html += `<div style="font-size:13px;color:#536861">${esc(by)}</div>`;
+        html += "</td></tr>";
+        text += [when, title, det, rest, by].filter(Boolean).join(" · ") + "\n";
+      }
+      html += "</table></div>";
+    }
   }
-  if (more > 0) { const m = L(lang, `…i jeszcze ${more} wpisów — w dzienniku.`, `…и ещё ${more} записей — в журнале.`, `…and ${more} more records — in the journal.`); html += `<p>${esc(m)}</p>`; text += `\n${m}\n`; }
-  const foot = L(lang, "Raport wysyła się sam. Zmienić lub wyłączyć go może administrator: Więcej → Raporty e-mail.", "Отчёт приходит сам. Изменить или выключить его может администратор: Ещё → Отчёты на почту.", "This report is sent automatically. An administrator can change or turn it off: More → E-mail reports.");
-  html += `<p style="margin-top:22px;font-size:12px;color:#5a6660">${esc(foot)} <a href="${SITE}" style="color:#1c6b57">${esc(SITE)}</a></p></div>`;
-  text += `\n${foot}\n${SITE}\n`;
+  const action = tr("Otwórz ZooJournal", "Открыть ZooJournal", "Open ZooJournal");
+  const foot = tr("Ustawienia wysyłki znajdziesz w sekcji Więcej / Raporty e-mail.",
+    "Настройки рассылки находятся в разделе «Ещё / Отчёты на почту».", "Manage delivery under More / E-mail reports.");
+  html += `<a class="action" href="${SITE}" style="background:#14624f;color:#fff;display:inline-block;font-size:15px;font-weight:bold;text-decoration:none;padding:12px 18px;border-radius:9px">${action}</a>
+<div style="font-size:13px;line-height:19px;color:#576d67;margin-top:15px">${foot}</div></div></div></td></tr></table></body></html>`;
+  text += `\n${action} · ${SITE}\n${foot}\n`;
   return { subject, html, text, count: recs.length };
 }
 
@@ -135,8 +244,19 @@ async function all(q: () => any): Promise<Row[]> {
 async function recordsFor(db: Row, sub: Row, start: number, end: number): Promise<Row[]> {
   const rows = await all(() => db.from("records").select("id, type, bird, department, event_at, f, note, created_by")
     .in("department", sub.departments || []).gte("event_at", new Date(start).toISOString()).lt("event_at", new Date(end).toISOString()).order("event_at").order("id"));
-  return rows.map((r) => ({ id: r.id, k: (r.f && r.f.k) || r.type, bird: r.bird || "", dep: r.department || "ptaszarnia", at: Date.parse(r.event_at), f: r.f || {}, note: r.note || "", by: r.created_by }))
+  const selected: Row[] = rows.map((r) => ({ id: r.id, k: (r.f && r.f.k) || r.type, bird: r.bird || "", dep: r.department || "ptaszarnia", at: Date.parse(r.event_at), f: r.f || {}, note: r.note || "", by: r.created_by }))
     .filter((r) => (sub.kinds || []).includes(typeOf(r.k)));
+  if (selected.some((r) => r.bird && !r.f.place && r.k !== "dept")) {
+    try {
+      const animals = await all(() => db.from("collection").select("id, name, department")
+        .in("department", sub.departments || []).order("id"));
+      attachCards(selected, animals);
+    } catch {
+      // A lookup outage must not suppress the scheduled journal report.
+      console.warn("Animal links unavailable for this report");
+    }
+  }
+  return selected;
 }
 async function mailer(test: boolean) {
   function transport(host: string, user: string, pass: string) {
