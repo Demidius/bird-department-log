@@ -1,6 +1,6 @@
 // One immutable inventory for both mail and Excel. Only explicitly labelled import fields leave the card.
 type Item = Record<string, any>;
-type Inventory = { title: string; rows: string[][]; download: string };
+type Inventory = { title: string; rows: string[][]; attachmentNote: string };
 const html = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const norm = (v: string) => String(v || "").trim().toLowerCase();
 const key = (department: string, name: string) => department + ":" + norm(name);
@@ -15,7 +15,7 @@ export function inventory(lang: keyof typeof headers, departments: string[], dat
   const tr = (pl: string, ru: string, en: string) => lang === "ru" ? ru : lang === "en" ? en : pl;
   const dep = (d: string) => d === "cites" ? "CITES" : tr("Ptaszarnia", "Птичник", "Bird House");
   const title = tr("Spis zwierząt", "Список животных", "Animal inventory") + " · " + departments.map(dep).join(", ") + " · " + date;
-  const download = tr("Pobierz Excel (.xlsx) · 7 dni", "Скачать Excel (.xlsx) · 7 дней", "Download Excel (.xlsx) · 7 days");
+  const attachmentNote = tr("Plik Excel (.xlsx) w załączniku", "Файл Excel (.xlsx) во вложении", "Excel file (.xlsx) attached");
   const sp = new Map(species.map(s => [s.id, s]));
   const byId = new Map(places.map(p => [p.id, p]));
   const byName = new Map(places.map(p => [key(p.department, p.name), p]));
@@ -57,20 +57,18 @@ export function inventory(lang: keyof typeof headers, departments: string[], dat
   const sort = new Intl.Collator(lang, {numeric: true});
   rows.sort((a,b) => sort.compare(a[4],b[4]) || sort.compare(a[2],b[2]));
   rows.forEach((r,i) => r[0] = String(i + 1));
-  return {title, rows: [headers[lang], ...rows], download};
+  return {title, rows: [headers[lang], ...rows], attachmentNote};
 }
 
-export function inventoryMail(inv: Inventory, url: string) {
-  const {title, rows, download} = inv;
-  const link = '<a style="display:inline-block;background:#14624f;color:white;padding:10px 14px;border-radius:8px;font-weight:bold" href="' + html(url) + '">' + html(download) + '</a>';
+export function inventoryMail({title, rows, attachmentNote}: Inventory) {
   const grid = rows.map((row,i) => {
     const tag = i ? "td" : "th";
     return '<tr bgcolor="' + (!i ? "#cfe8df" : i % 2 ? "#ffffff" : "#eef6f3") + '"><' + tag + '>' +
       row.map(html).join('</' + tag + '><' + tag + '>') + '</' + tag + '></tr>';
   }).join("");
-  return {link, table: '<h2 style="font-size:18px">' + html(title) + '</h2>' + link +
+  return {table: '<h2 style="font-size:18px">' + html(title) + '</h2><p style="font-size:14px">' + html(attachmentNote) + '</p>' +
     '<div style="overflow-x:auto;margin:12px 0 24px"><table cellpadding="5" cellspacing="0" style="font:12px Arial;text-align:left;border-collapse:collapse;min-width:880px">' + grid + '</table></div>',
-    text: [title, download + " · " + url, ...rows.map(r => r.join("\t"))].join("\n") + "\n"};
+    text: [title, attachmentNote, ...rows.map(r => r.join("\t"))].join("\n") + "\n"};
 }
 const XL_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const xlCrc = (b: Uint8Array) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = XL_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };

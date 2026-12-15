@@ -5,6 +5,7 @@
 // Mail: OVH_REPORT_PASSWORD enables Zimbra. Scheduled reports can use Gmail if OVH preflight fails.
 // Records are read with the service role but only of the report's departments and types; the text is escaped.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
+import { Buffer } from "node:buffer";
 import { period, isDue, cleanupHour, hm, dmy } from "./period.ts";
 import { inventory, inventoryMail, inventoryExcel } from "./inventory.ts";
 import nodemailer from "npm:nodemailer@6.9.16";
@@ -69,7 +70,7 @@ function detail(r: Row): string {
 }
 
 /* ---------- the letter ---------- */
-type Built = { subject: string; html: string; text: string; count: number };
+type Built = { subject: string; html: string; text: string; count: number; attachments?: {filename: string; content: Buffer; contentType: string}[] };
 // Match the journal's animal key within the selected department. Never guess a
 // card from a species, a ZIMS number, or an enclosure shared by several animals.
 const nameKey = (name: string) => String(name || "").trim().toLowerCase();
@@ -246,7 +247,7 @@ async function mailer(test: boolean) {
       connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
     });
     const send = async (to: string, b: Built) => {
-      await tr.sendMail({ from: `"ZooJournal" <${user}>`, to, subject: b.subject, text: b.text, html: b.html });
+      await tr.sendMail({ from: `"ZooJournal" <${user}>`, to, subject: b.subject, text: b.text, html: b.html, attachments: b.attachments });
       console.log("report accepted", host);
     };
     return { tr, send };
@@ -269,6 +270,7 @@ async function mailer(test: boolean) {
   return transport("smtp.gmail.com", user, pass.replace(/\s+/g, "")).send;
 }
 
+// Expire files referenced by older messages without breaking their links.
 const BUCKET = "report-inventory";
 async function cleanInventory(db: Row, now: number) {
   const bucket = db.storage.from(BUCKET);
@@ -292,16 +294,14 @@ async function prepare(db: Row, sub: Row, prof: Map<string, Row>, now: number, t
       .lte("event_at", new Date(now).toISOString()).or("type.eq.expo,f->>k.eq.expo,f->>w.not.is.null").order("event_at").order("id")),
   ]);
   const inv = inventory(sub.lang, deps, dmy(now), animals, species, places, events);
-  const bucket = db.storage.from(BUCKET), name = crypto.randomUUID() + ".xlsx";
   const file = inventoryExcel(inv);
-  const upload = await bucket.upload(name, file, {contentType: file.type, cacheControl: "0"});
-  if (upload.error) throw upload.error;
-  const signed = await bucket.createSignedUrl(name, 7 * 86400, {download: "ZooJournal-" + dmy(now) + ".xlsx"});
-  if (!signed.data?.signedUrl) throw signed.error || new Error("Inventory link unavailable");
-  const extra = inventoryMail(inv, signed.data.signedUrl);
-  // Keep the link visible even if a mail reader clips a long message.
-  report.html = report.html.replace("</h1>", () => "</h1><p>" + extra.link + "</p>")
-    .replace('<a class="action"', () => extra.table + '<a class="action"');
+  report.attachments = [{
+    filename: "ZooJournal-" + dmy(now) + ".xlsx",
+    content: Buffer.from(await file.arrayBuffer()),
+    contentType: file.type,
+  }];
+  const extra = inventoryMail(inv);
+  report.html = report.html.replace('<a class="action"', () => extra.table + '<a class="action"');
   report.text += "\n" + extra.text;
   return report;
 }

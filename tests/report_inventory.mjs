@@ -15,12 +15,13 @@ for (const lang of ["pl","ru","en"]) {
   assert.deepEqual(inv.rows[1].slice(0,7),["1","001","01/26","01.03.2026","Agama","Agama sp.","<A> & B"]);
   assert.deepEqual(inv.rows[1].slice(8),["650 g","CITES","CITES / 2"]);
   assert.match(inv.rows[2][7],/× 3/);
-  const mail = inventoryMail(inv,"https://example.org/?a=b&c=d");
-  assert.ok(mail.table.includes("&lt;A&gt; &amp; B") && mail.table.includes("&amp;c=d"));
+  const mail = inventoryMail(inv);
+  assert.ok(mail.table.includes("&lt;A&gt; &amp; B"));
   assert.ok(!mail.text.includes("PRIVATE"));
   const doc = inventoryExcel(inv);
   assert.equal(doc.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  assert.ok(mail.table.includes(".xlsx"));
+  assert.ok(mail.table.includes(".xlsx") && mail.text.includes(".xlsx"));
+  assert.doesNotMatch(mail.table + mail.text, /href=|7 (dni|дней|days)/);
   assert.ok(doc.size > 1000);
   if (process.argv[2] && lang === "pl") await writeFile(process.argv[2],new Uint8Array(await doc.arrayBuffer()));
 }
