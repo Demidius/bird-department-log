@@ -1,11 +1,11 @@
-// One immutable inventory for both mail and Word. Only explicitly labelled import fields leave the card.
+// One immutable inventory for both mail and Excel. Only explicitly labelled import fields leave the card.
 type Item = Record<string, any>;
 type Inventory = { title: string; rows: string[][]; download: string };
 const html = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const norm = (v: string) => String(v || "").trim().toLowerCase();
 const key = (department: string, name: string) => department + ":" + norm(name);
 const headers = {
-  pl: ["Lp.", "Nr ZIMS", "Nr KW", "Data", "Gatunek", "Łacina", "Stan zwierzęcia", "Płeć", "Masa c.", "Ad/eut/?", "Pokój"],
+  pl: ["", "nr zims", "nr kw", "data", "gatunek", "łacina", "stan zwierzęcia", "płeć", "masa c.", "ad/eut/?", "pokój"],
   ru: ["№", "№ ZIMS", "№ KW", "Дата", "Вид", "Латынь", "Состояние животного", "Пол", "Масса", "Ad/eut/?", "Помещение"],
   en: ["No.", "ZIMS No.", "KW No.", "Date", "Species", "Latin name", "Animal condition", "Sex", "Weight", "Ad/eut/?", "Room"],
 };
@@ -15,7 +15,7 @@ export function inventory(lang: keyof typeof headers, departments: string[], dat
   const tr = (pl: string, ru: string, en: string) => lang === "ru" ? ru : lang === "en" ? en : pl;
   const dep = (d: string) => d === "cites" ? "CITES" : tr("Ptaszarnia", "Птичник", "Bird House");
   const title = tr("Spis zwierząt", "Список животных", "Animal inventory") + " · " + departments.map(dep).join(", ") + " · " + date;
-  const download = tr("Pobierz Word (.docx) · 7 dni", "Скачать Word (.docx) · 7 дней", "Download Word (.docx) · 7 days");
+  const download = tr("Pobierz Excel (.xlsx) · 7 dni", "Скачать Excel (.xlsx) · 7 дней", "Download Excel (.xlsx) · 7 days");
   const sp = new Map(species.map(s => [s.id, s]));
   const byId = new Map(places.map(p => [p.id, p]));
   const byName = new Map(places.map(p => [key(p.department, p.name), p]));
@@ -85,27 +85,56 @@ function xlZip(files: string[][]) {
     off += head.length + nb.length + data.length;
   }
   const cs = cen.reduce((n, x) => n + x.length, 0);
-  return new Blob([...parts, ...cen, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), ...u16(0)])], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  return new Blob([...parts, ...cen, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), ...u16(0)])], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
-export function inventoryWord({title, rows}: Inventory) {
-  // A4 landscape, 720 twips on either side.
-  const widths = [510,1250,880,1240,2100,2080,2490,1050,990,1050,1758];
-  const xml = (s: string) => html(s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ""));
-  const grid = widths.map(w => `<w:gridCol w:w="${w}"/>`).join("");
-  const body = rows.map((row,i) => {
-    const shade = !i ? "104C40" : i % 2 ? "FFFFFF" : "EAF4F0";
-    const cells = row.map((v,j) => `<w:tc><w:tcPr><w:tcW w:w="${widths[j]}" w:type="dxa"/><w:shd w:fill="${shade}"/></w:tcPr>
-<w:p><w:pPr><w:spacing w:before="65" w:after="65"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${i ? "" : "<w:b/>"}${j === 5 && i ? "<w:i/>" : ""}<w:color w:val="${i ? "193831" : "FFFFFF"}"/><w:sz w:val="17"/></w:rPr><w:t xml:space="preserve">${xml(v)}</w:t></w:r></w:p></w:tc>`).join("");
-    return `<w:tr><w:trPr><w:cantSplit/>${i ? "" : "<w:tblHeader/>"}</w:trPr>${cells}</w:tr>`;
+// Match the Spis Zwierząt worksheet. Store identifiers as text even if Excel would infer dates.
+export function inventoryExcel({rows}: Inventory) {
+  const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+  const widths = [8.89,12.21875,8.88671875,11.88671875,25.5546875,29.5546875,59.21875,8.88671875,11.109375,17.44140625,11.5546875];
+  const cols = widths.map((w,i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
+  const data = rows.map((row,i) => {
+    const cells = row.map((v,j) => {
+      const ref = String.fromCharCode(65+j) + (i+1);
+      const style = !i || j === 1 || j === 9 ? 2 : j === 2 ? 3 : 1;
+      if (!v) return `<c r="${ref}" s="${style}"/>`;
+      if (i && (j === 0 || j === 8 || j === 10) && /^(0|[1-9]\d{0,13})([.,]\d+)?$/.test(v)) {
+        return `<c r="${ref}" s="1"><v>${v.replace(",",".")}</v></c>`;
+      }
+      const date = i && j === 3 && /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(v);
+      if (date) {
+        const ms = Date.UTC(+date[3], +date[2]-1, +date[1]);
+        if (ms >= Date.UTC(1900,2,1) && new Date(ms).toISOString().slice(0,10) === [date[3],date[2],date[1]].join("-")) {
+          return `<c r="${ref}" s="4"><v>${ms/86400000+25569}</v></c>`;
+        }
+      }
+      const value = html(v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/_x([0-9a-f]{4})_/gi,"_x005F_x$1_"));
+      return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${value}</t></is></c>`;
+    }).join("");
+    return `<row r="${i+1}">${cells}</row>`;
   }).join("");
-  const doc = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-<w:p><w:r><w:rPr><w:b/><w:color w:val="104C40"/><w:sz w:val="28"/></w:rPr><w:t>ZooJournal · ${xml(title)}</w:t></w:r></w:p>
-<w:tbl><w:tblPr><w:tblW w:w="15398" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${body}</w:tbl>
-<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const sheet = `<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="A1:K${rows.length}"/><sheetViews><sheetView workbookViewId="0" zoomScale="70"/></sheetViews>
+<sheetFormatPr defaultRowHeight="14.4"/><cols>${cols}</cols><sheetData>${data}</sheetData>
+<autoFilter ref="B1:K${rows.length}"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const formats = [[0,0],[0,0],[1,0],[0,49],[0,14]].map(([font,fmt],i) =>
+    `<xf numFmtId="${fmt}" fontId="${font}" fillId="0" borderId="${i ? 1 : 0}" xfId="0" applyFont="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`).join("");
+  const styles = `<styleSheet xmlns="${ns}">
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5">${formats}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   return xlZip([
-    ["[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
-    ["_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
-    ["word/document.xml", doc],
+    ["[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+    ["_rels/.rels", `<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="Spis Zwierząt" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",styles], ["xl/worksheets/sheet1.xml",sheet],
   ]);
 }

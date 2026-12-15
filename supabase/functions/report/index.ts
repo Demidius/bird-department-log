@@ -6,7 +6,7 @@
 // Mail: OVH_REPORT_PASSWORD enables Zimbra. Scheduled reports can use Gmail if OVH preflight fails.
 // Records are read with the service role but only of the report's departments and types; the text is escaped.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
-import { inventory, inventoryMail, inventoryWord } from "./inventory.ts";
+import { inventory, inventoryMail, inventoryExcel } from "./inventory.ts";
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const TZ = "Europe/Warsaw", DAY = 864e5, SITE = "https://zoojournal.pl/", MAX_ROWS = 400;
@@ -312,11 +312,11 @@ async function prepare(db: Row, sub: Row, prof: Map<string, Row>, now: number, t
       .lte("event_at", new Date(now).toISOString()).or("type.eq.expo,f->>k.eq.expo,f->>w.not.is.null").order("event_at").order("id")),
   ]);
   const inv = inventory(sub.lang, deps, dmy(now), animals, species, places, events);
-  const bucket = db.storage.from(BUCKET), name = crypto.randomUUID() + ".docx";
-  const file = inventoryWord(inv);
+  const bucket = db.storage.from(BUCKET), name = crypto.randomUUID() + ".xlsx";
+  const file = inventoryExcel(inv);
   const upload = await bucket.upload(name, file, {contentType: file.type, cacheControl: "0"});
   if (upload.error) throw upload.error;
-  const signed = await bucket.createSignedUrl(name, 7 * 86400, {download: "ZooJournal-" + dmy(now) + ".docx"});
+  const signed = await bucket.createSignedUrl(name, 7 * 86400, {download: "ZooJournal-" + dmy(now) + ".xlsx"});
   if (!signed.data?.signedUrl) throw signed.error || new Error("Inventory link unavailable");
   const extra = inventoryMail(inv, signed.data.signedUrl);
   // Keep the link visible even if a mail reader clips a long message.

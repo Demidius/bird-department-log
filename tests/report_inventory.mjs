@@ -1,7 +1,7 @@
-// node --experimental-strip-types tests/report_inventory.mjs [output.docx]
+// node --experimental-strip-types tests/report_inventory.mjs [output.xlsx]
 import assert from "node:assert/strict";
 import {writeFile} from "node:fs/promises";
-import {inventory, inventoryMail, inventoryWord} from "../supabase/functions/report/inventory.ts";
+import {inventory, inventoryMail, inventoryExcel} from "../supabase/functions/report/inventory.ts";
 const a = {name:"Agama - Nr KW: 01/26", department:"cites", species_id:1, sex:"f",
   note:"Nr ZIMS: 001\nData w spisie: 2026-03-01\nStan / uwagi: <A> & B\nMasa w spisie: 610\nPRIVATE", encl:"1"};
 const animals = [a, {...a, status:"out"}, {...a, department:"ptaszarnia"},
@@ -18,7 +18,9 @@ for (const lang of ["pl","ru","en"]) {
   const mail = inventoryMail(inv,"https://example.org/?a=b&c=d");
   assert.ok(mail.table.includes("&lt;A&gt; &amp; B") && mail.table.includes("&amp;c=d"));
   assert.ok(!mail.text.includes("PRIVATE"));
-  const doc = inventoryWord(inv);
+  const doc = inventoryExcel(inv);
+  assert.equal(doc.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.ok(mail.table.includes(".xlsx"));
   assert.ok(doc.size > 1000);
   if (process.argv[2] && lang === "pl") await writeFile(process.argv[2],new Uint8Array(await doc.arrayBuffer()));
 }

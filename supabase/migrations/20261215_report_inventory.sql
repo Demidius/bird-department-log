@@ -4,5 +4,5 @@ grant update (include_inventory) on public.report_subs to authenticated;
 -- Private objects. The report function signs one snapshot per delivery.
 insert into storage.buckets (id, name, public, allowed_mime_types)
 values ('report-inventory', 'report-inventory', false,
-  array['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+  array['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
 on conflict (id) do nothing;
