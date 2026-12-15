@@ -17,12 +17,17 @@ with sync_playwright() as pw:
         p.locator('[data-rxdate]').fill(day); p.locator('[data-rxdate]').dispatch_event('change'); p.wait_for_timeout(200)
         assert p.evaluate("F().fv.from") == day and p.locator('[data-rxfrom][aria-pressed=true]').count() == 0
         assert 'Teraz' in p.locator('.rxfrom + .tip, .bl-field .tip').first.inner_text()
-        p.fill('#medin', 'Iwermektyna'); click(p, '[data-fv=freq][data-i="4"]'); click(p, '[data-fv=days][data-n="3"]')
+        p.fill('#medin', 'Iwermektyna'); click(p, '[data-fv=days][data-n="3"]')
+        # «jednorazowo» hides «Ile dni» (and the field is «Dzień podania»); another frequency shows it again
+        click(p, '[data-fv=freq][data-i="4"]'); assert p.locator('[data-fv=days]').count() == 0 and p.locator('.bl-field > span', has_text='Dzień podania').count() == 1
+        click(p, '[data-fv=freq][data-i="0"]'); assert p.locator('[data-fv=days]').count() >= 4 and p.locator('.bl-field > span', has_text='Pierwsze podanie').count() == 1
+        assert p.locator('[data-fv=days][data-n="3"][aria-pressed=true]').count() == 1
         shot(p, f'rxstart-form-{w}')
         click(p, '[data-save]', t=600)
         p.wait_for_function("D.rec.some(r => r.f.drug === 'Iwermektyna')")
         r = p.evaluate("(() => { const r = D.rec.find(r => r.f.drug === 'Iwermektyna'); return {from: r.f.from, id: r.id}; })()")
         assert r['from'] == day, r
+        assert p.evaluate("D.rec.find(r => r.f.drug === 'Iwermektyna').f.days") == 3
         # not active, not in «Now»; planned in the card
         assert p.evaluate("activeTreatments().length") == n0
         assert not p.evaluate("id => taskCards().some(x => x.rx && x.rx.id === id)", r['id'])
@@ -43,9 +48,12 @@ with sync_playwright() as pw:
         assert p.evaluate("id => taskCards().some(x => x.rx && x.rx.id === id)", r['id'])
         p.evaluate("id => go({scr: 'card', ani: id})", aid); p.wait_for_timeout(200); assert p.locator('.rxplan').count() == 0
         # «Dziś» = no f.from
-        click(p, '[data-add=an]'); click(p, '[data-kind=tstart]'); p.fill('#medin', 'Teraz-lek'); click(p, '[data-save]', t=600)
+        click(p, '[data-add=an]'); click(p, '[data-kind=tstart]'); p.fill('#medin', 'Teraz-lek')
+        click(p, '[data-fv=days][data-n="7"]'); click(p, '[data-fv=freq][data-i="4"]')  # days picked, then «jednorazowo»: not saved
+        shot(p, f'rxstart-once-{w}'); click(p, '[data-save]', t=600)
         p.wait_for_function("D.rec.some(r => r.f.drug === 'Teraz-lek')")
         assert p.evaluate("D.rec.find(r => r.f.drug === 'Teraz-lek').f.from") is None
+        assert p.evaluate("D.rec.find(r => r.f.drug === 'Teraz-lek').f.days") is None
         assert not overflow(p), overflow(p)
         p.close()
     b.close()
