@@ -13,9 +13,9 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=plan]'); click(p, '[data-fv=pk][data-i="0"]'); click(p, '[data-fv=pm][data-i="0"]')
     p.fill('[data-in="fv.d"]', datetime.date.today().isoformat())
-    assert p.locator('[data-pn-form][aria-checked=false]').count() == 1
+    assert p.locator('[data-pn-form][aria-pressed=false]').count() == 1
     click(p, '[data-pn-form]'); p.fill('[data-pn-at]', '07:45'); p.locator('[data-pn-at]').dispatch_event('change'); p.wait_for_timeout(200)
-    assert '07:45' in p.inner_text('[data-pn-form]')
+    assert '07:45' in p.inner_text('.ntform .ntsum')
     shot(p, 'pn_ntf_form')
     click(p, '[data-save]', t=700)
     pid = p.evaluate("__mock.db.records.filter(r => (r.f || {}).k === 'plan').pop().id")
@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     assert p.locator(f'.bl-task[data-trec="{pid}"] .ntmark').count() >= 1
     # record card: the switch is on, with the time; off → no subscription; on again → 09:00
     p.evaluate("id => go({scr: 'rcard', rec: id})", pid); p.wait_for_timeout(250)
-    assert p.locator('.ntcard [data-ntf-task][aria-checked=true]').count() == 1
+    assert p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count() == 1
     assert 'w dni zadania o' in p.inner_text('.ntcard'), p.inner_text('.ntcard')
     shot(p, 'pn_ntf_card')
     click(p, '.ntcard [data-ntf-task]', t=400); assert not [s for s in subs(p) if s[1] == pid]

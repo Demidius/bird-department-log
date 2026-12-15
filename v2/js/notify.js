@@ -13,8 +13,8 @@
 // Where: «⋯» menus of a task (treatment, observation, feeding), its record card and the forms that create one — «Remind me»; a bell in the top bar of animal / enclosure /
 //   species / record cards — what to be told about + one-time reminders; «More» → «Notifications» (scr 'ntf') — this device
 //   (on / off, test), other devices, all subscriptions (open, delete).
-// For colleagues (staff / admin): «Przypomnij też» under «Remind me» (task menu, record card, forms) and «Dla kogo» in one-time
-//   reminders create the same row for another account (notify_subs.created_by = me, NTF.given). The colleague sees it in their own
+// For colleagues (staff / admin): one row of chips «Przypominaj: Ja · Anna · …» (task menu, record card, forms; the time below it) and
+//   «Komu przypomnieć: Ja · Anna · …» in one-time reminders; a colleague's chip creates the same row for that account (notify_subs.created_by = me, NTF.given). The colleague sees it in their own
 //   list («ustawił(a): …») and can delete it; the one who set it sees it under «Dla innych» and in the chips. Only active accounts of
 //   the record's department are offered. Without the created_by column (site before the migration) these controls stay hidden.
 // The tables missing (site before the migration) — everything here stays hidden.
@@ -60,7 +60,8 @@ const ntfPeople = dep => !NTF.others || !canWrite() ? [] : [...D.prof.values()].
 const ntfGiven = (k, id, u) => NTF.given.find(s => s.kind === k && s.target === id && s.user_id === u);
 const ntfDep = (k, id) => { const o = k === 'an' ? anById(id) : k === 'pl' ? plById(id) : (k === 'rec' || k === 'task') ? ntfRec(id) : null; return o ? o.department || 'ptaszarnia' : null; };
 const ntfByTxt = s => s.created_by && s.created_by !== me ? ' · ' + L('ustawił(a): ', 'поставил(а): ', 'set by ') + nameOf(s.created_by) : '';
-const ntfWho = (attr, people, sel, label, extra, more) => !people.length ? '' : `<div class="ntwho"><span>${label || L('Przypomnij też', 'Напомнить также', 'Also remind')}</span><div class="bl-chips">${extra || ''}${people.map(p => `<button type="button" class="bl-chip phrase" ${attr}="${esc(p.id)}"${more || ''} aria-pressed="${sel.has(p.id)}">${sel.has(p.id) ? ic('bell', 14, 2.4) : ''}${esc(nameOf(p.id))}</button>`).join('')}</div></div>`;
+const ntfWhoLbl = () => L('Przypominaj', 'Напоминать', 'Remind');
+const ntfWho = (attr, people, sel, label, extra, more) => !people.length && !extra ? '' : `<div class="ntwho"><span>${label || L('Przypomnij też', 'Напомнить также', 'Also remind')}</span><div class="bl-chips">${extra || ''}${people.map(p => `<button type="button" class="bl-chip phrase" ${attr}="${esc(p.id)}"${more || ''} aria-pressed="${sel.has(p.id)}">${sel.has(p.id) ? ic('bell', 14, 2.4) : ''}${esc(nameOf(p.id))}</button>`).join('')}</div></div>`;
 async function ntfGive(u, k, id, opts) {
   try { NTF.given.push(must(await sb.from('notify_subs').insert({id: uuid(), user_id: u, created_by: me, kind: k, target: id || null, opts}).select().single())); return true; }
   catch (x) { toast(x && x.code === '23505' ? nameOf(u) + L(' już ma włączone przypomnienia o tym', ' уже получает напоминания об этом', ' already gets reminders about this') : errText(x)); return false; }
@@ -97,10 +98,11 @@ function ntfTaskBlock(id) {
   const r = ntfRec(id); if (!NTF.on || !r) return '';
   const s = ntfSub('task', id), on = !!s, tm = ntfTimes(r), gv = NTF.given.filter(g => g.kind === 'task' && g.target === id), base = s || gv[0];
   const ppl = ntfPeople(r.department || 'ptaszarnia'), sel = new Set(gv.map(g => g.user_id));
-  return `<div class="ntfbox"><button class="ntrow" data-ntf-task="${esc(id)}" role="switch" aria-checked="${on}">${ic('bell', 18)}<span><b>${L('Przypominaj mi', 'Напоминать мне', 'Remind me')}</b><small>${on ? esc(ntfTaskSub(s, r)) : L('powiadomienie tylko na twoje urządzenia', 'пуш только на твои устройства', 'a push to your devices only')}</small></span><i class="ntsw"></i></button>
+  const meChip = `<button type="button" class="bl-chip phrase" data-ntf-task="${esc(id)}" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
+  return `<div class="ntfbox">${ntfWho('data-ntf-tw', ppl, sel, ntfWhoLbl(), meChip, ` data-id="${esc(id)}"`)}
   ${base ? (tm.length ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+base.opts.lead || 0) === v}">${t}</button>`).join('')}</div>`
-    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`) : ''}
-  ${ntfWho('data-ntf-tw', ppl, sel, '', '', ` data-id="${esc(id)}"`)}
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`)
+    + `<p class="ntsum">${esc(ntfTaskSub(base, r))}</p>` : ''}
   ${on && !ntfHere() ? ntfWarn() : ''}</div>`;
 }
 // after the list of a «⋯» menu (not inside: .mlist styles every button in it)
@@ -153,7 +155,7 @@ function ntfSheet() {
   ${onces.length ? `<div class="mgrp">${onces.map(ntfOnceRow).join('')}</div>` : ''}
   <div class="ntonce"><input class="inp" id="ntftext" maxlength="200" value="${esc(NTD.text)}" placeholder="${L('Co przypomnieć? Np. zważyć pisklęta', 'Что напомнить? Например: взвесить птенцов', 'What to remind? E.g. weigh the chicks')}">
    <div class="frow"><input type="date" class="inp" data-ntfd="date" value="${esc(NTD.date)}" min="${ymd(Date.now())}"><input type="time" class="inp" data-ntfd="time" value="${esc(NTD.time)}"></div>
-   ${(() => { const ppl = ntfPeople(id ? ntfDep(k, id) : null), w = NTD.who || new Set([me]); return ntfWho('data-ntf-ow', ppl, w, L('Dla kogo', 'Кому', 'For whom'), `<button type="button" class="bl-chip phrase" data-ntf-ow="${esc(me)}" aria-pressed="${w.has(me)}">${w.has(me) ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`); })()}
+   ${(() => { const ppl = ntfPeople(id ? ntfDep(k, id) : null), w = NTD.who || new Set([me]); return ntfWho('data-ntf-ow', ppl, w, L('Komu przypomnieć', 'Кому напомнить', 'Remind whom'), `<button type="button" class="bl-chip phrase" data-ntf-ow="${esc(me)}" aria-pressed="${w.has(me)}">${w.has(me) ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`); })()}
    <button class="bl-btn solid wide" data-ntf-once="1">${ic('plus', 18, 2.6)}${L('Dodaj przypomnienie', 'Добавить напоминание', 'Add reminder')}</button></div></div>`;
 }
 
@@ -341,12 +343,11 @@ const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f
 function ntfFormBlock() {
   const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';
   const o = f.ntf || {}, who = new Set(o.who || []), on = !!o.on, any = on || who.size > 0, timed = ntfFormTimed(f), lead = o.lead ?? 15, each = ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check')})[f.kind] || L('każdego karmienia', 'каждого кормления', 'each feeding');
-  const sub = !on ? L('powiadomienie tylko na twoje urządzenia', 'пуш только на твои устройства', 'a push to your devices only')
-    : timed ? (lead ? L(`${lead} min przed `, `за ${lead} мин до `, `${lead} min before `) : L('w chwili ', 'в момент ', 'at ')) + each : L('codziennie o ', 'каждый день в ', 'daily at ') + (o.at || '09:00');
-  return `<div class="ntfbox ntform"><button type="button" class="ntrow" data-ntf-form="1" role="switch" aria-checked="${on}">${ic('bell', 18)}<span><b>${L('Przypominaj mi', 'Напоминать мне', 'Remind me')}</b><small>${sub}</small></span><i class="ntsw"></i></button>
+  const sum = timed ? (lead ? L(`${lead} min przed `, `за ${lead} мин до `, `${lead} min before `) : L('w chwili ', 'в момент ', 'at ')) + each : L('codziennie o ', 'каждый день в ', 'daily at ') + (o.at || '09:00');
+  const meChip = `<button type="button" class="bl-chip phrase" data-ntf-form="1" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
+  return `<div class="ntfbox ntform">${ntfWho('data-ntf-fw', ntfPeople((tgt()[0] && tgt()[0].department) || f.department || 'ptaszarnia'), who, ntfWhoLbl(), meChip)}
   ${any ? (timed ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button type="button" class="bl-chip phrase" data-ntf-flead="${v}" aria-pressed="${lead === v}">${t}</button>`).join('')}</div>`
-    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) : ''}
-  ${ntfWho('data-ntf-fw', ntfPeople((tgt()[0] && tgt()[0].department) || f.department || 'ptaszarnia'), who)}</div>`;
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) + `<p class="ntsum">${esc(sum)}</p>` : ''}</div>`;
 }
 const ntfIntoForm = h => { const b = ntfFormBlock(), i = h.indexOf('<p class="err" id="ferr"'); return b && i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; };
 const _medFormN = medForm; medForm = function () { return ntfIntoForm(_medFormN()); };
@@ -381,6 +382,8 @@ taskHTML = function (x) {
   return h.replace('<span class="when">', `<span class="when"><i class="ntmark" title="${L('Przypomnienia włączone', 'Напоминания включены', 'Reminders on')}">${ic('bell', 14, 2.4)}</i>`);
 };
 document.head.insertAdjacentHTML('beforeend', '<style>'
+  + '.ntcard .ntfbox,.ntfbox.ntform{gap:10px;padding:12px!important;border-radius:16px;background:var(--card);box-shadow:var(--shadow-card)}'
+  + '.ntsum{margin:0 2px;font:500 12.5px/1.35 var(--font-text);color:var(--muted)}.ntfbox .ntwho{padding-top:0}'
   + '.ntwho{display:flex;flex-direction:column;gap:6px;padding:2px 2px 0}.ntwho>span{font:700 11.5px/1.3 var(--font-text);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.ntwho .bl-chip{min-height:36px}.ntwho .bl-chip .bl-ico{color:inherit}.ntonce .ntwho{margin-top:2px}'
   + '.ntfbox{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}'
   + '.ntcard{margin-top:10px}.ntcard .ntfbox,.ntfbox.ntform{margin-top:0;padding-top:0;border-top:0}.ntcard .ntrow{background:var(--card);box-shadow:var(--shadow-card)}.ntfbox.ntform{margin:4px 0 8px}.ntfbox.ntform .ntrow{background:var(--card);box-shadow:var(--shadow-card)}'

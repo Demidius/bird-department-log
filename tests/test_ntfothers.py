@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     click(p, '[data-ntf-tw]', t=400)
     g = given(p); assert len(g) == 1 and g[0][0] == 'Anna' and g[0][1] == 'task', g
     assert p.evaluate("__mock.db.notify_subs.every(s => s.created_by === __mock.users[0].id)")
-    assert p.locator('[data-ntf-tw][aria-pressed=true]').count() == 1 and p.locator('[data-ntf-task][aria-checked=false]').count() == 1  # not me
+    assert p.locator('[data-ntf-tw][aria-pressed=true]').count() == 1 and p.locator('[data-ntf-task][aria-pressed=false]').count() == 1  # not me
     if p.locator('[data-ntf-lead]').count():
         click(p, '[data-ntf-lead="30"]', t=300); assert given(p)[0][2] == {'lead': 30}, given(p)
     shot(p, 'ntfothers_menu')

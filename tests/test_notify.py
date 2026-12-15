@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     click(p, '[data-scr=ntf]'); assert p.locator('[data-ntf-dev][aria-checked=false]').count() == 1 and p.locator('[data-ntf-test]').count() == 0
     # task menu
     click(p, '[data-scr=now]'); assert p.locator('[data-tmenu]').count() > 0
-    click(p, '[data-tmenu]'); assert p.locator('[data-ntf-task][aria-checked=false]').count() == 1
+    click(p, '[data-tmenu]'); assert p.locator('[data-ntf-task][aria-pressed=false]').count() == 1
     click(p, '[data-ntf-task]', t=400)
     assert subs(p) in ([['task', {'lead': 15}]], [['task', {'at': '09:00'}]]), subs(p)
     assert p.evaluate("__mock.db.push_devices.length") == 1 and p.evaluate("__mock.db.push_devices[0].enabled")
@@ -59,16 +59,16 @@ with sync_playwright() as pw:
     rid = p.evaluate("taskCards().find(x => x.rx).rx.id")
     p.evaluate("id => go({scr: 'rcard', rec: id})", rid); p.wait_for_timeout(250)
     assert p.locator('.ntcard [data-ntf-task]').count() == 1
-    if p.locator('.ntcard [data-ntf-task][aria-checked=true]').count(): click(p, '.ntcard [data-ntf-task]', t=400)
-    n0 = len(subs(p)); click(p, '.ntcard [data-ntf-task]', t=400); assert len(subs(p)) == n0 + 1 and p.locator('.ntcard [data-ntf-task][aria-checked=true]').count() == 1
+    if p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count(): click(p, '.ntcard [data-ntf-task]', t=400)
+    n0 = len(subs(p)); click(p, '.ntcard [data-ntf-task]', t=400); assert len(subs(p)) == n0 + 1 and p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count() == 1
     # the task in «Now» shows a bell while reminders are on
     p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(250)
     assert p.locator(f'.bl-task[data-trec="{rid}"] .ntmark:visible').count() == 1  # (the phone copy of «when» floats in the text — ux4 6)
     shot(p, 'notify_rcard')
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
-    assert p.locator('[data-ntf-form][aria-checked=false]').count() == 1
-    click(p, '[data-ntf-form]'); assert p.locator('[data-ntf-form][aria-checked=true]').count() == 1
+    assert p.locator('[data-ntf-form][aria-pressed=false]').count() == 1
+    click(p, '[data-ntf-form]'); assert p.locator('[data-ntf-form][aria-pressed=true]').count() == 1
     p.fill('#medin', 'Notify test'); click(p, '[data-save]', t=600)
     p.wait_for_function("__mock.db.records.some(r => r.type === 'tstart' && r.f.drug === 'Notify test')")
     nid = p.evaluate("__mock.db.records.find(r => r.f.drug === 'Notify test').id")

@@ -13,25 +13,30 @@ recCard = function () {
   const j = [h.indexOf('<div class="bl-row" style="gap:6px;margin-top:10px"><button class="bl-btn" style="flex:1" data-editrec', i), h.indexOf('<div class="sec">', i)].filter(v => v > i).sort((a, c) => a - c)[0];
   return j ? h.slice(0, j) + b + h.slice(j) : h;
 };
-// the plan form: the same switch with the time; after saving, the subscription for the new plan
+// the plan form: the same chips «Przypominaj: Ja · colleagues» with the time; after saving, the subscriptions for the new plan
 function pnFormBlock() {
   const f = F(); if (!NTF.on || !f || f.kind !== 'plan' || f.edit) return '';
-  const o = f.ntf || {}, on = !!o.on;
-  return `<div class="ntfbox ntform"><button type="button" class="ntrow" data-pn-form="1" role="switch" aria-checked="${on}">${ic('bell', 18)}<span><b>${L('Przypominaj mi', 'Напоминать мне', 'Remind me')}</b><small>${on ? pnSub() + esc(o.at || '09:00') : L('powiadomienie tylko na twoje urządzenia', 'пуш только на твои устройства', 'a push to your devices only')}</small></span><i class="ntsw"></i></button>
-  ${on ? `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-pn-at="1" value="${esc(o.at || '09:00')}"></label>` : ''}</div>`;
+  const o = f.ntf || {}, on = !!o.on, who = new Set(o.who || []), any = on || who.size > 0;
+  const meChip = `<button type="button" class="bl-chip phrase" data-pn-form="1" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
+  const dep = (Array.isArray(f.fv.ani) && f.fv.ani.length && anById(f.fv.ani[0]) && anById(f.fv.ani[0]).department) || f.department || 'ptaszarnia';
+  return `<div class="ntfbox ntform">${ntfWho('data-pn-fw', ntfPeople(dep), who, ntfWhoLbl(), meChip)}
+  ${any ? `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-pn-at="1" value="${esc(o.at || '09:00')}"></label><p class="ntsum">${pnSub() + esc(o.at || '09:00')}</p>` : ''}</div>`;
 }
 const _planFormPn = planForm;
 planForm = function () { const h = _planFormPn(), b = pnFormBlock(), i = h.indexOf('<p class="err" id="ferr"'); return b && i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; };
 const _addRecordPn = addRecord;
 addRecord = async function (kind) {
-  const f = st.add, o = f && f.kind === 'plan' && !f.edit && f.ntf, want = kind === 'plan' && !!(o && o.on);
+  const f = st.add, o = f && f.kind === 'plan' && !f.edit && f.ntf, want = kind === 'plan' && !!(o && o.on), who = kind === 'plan' && o ? [...(o.who || [])] : [];
   const r = await _addRecordPn.apply(this, arguments);
   if (want) { try { await ntfPut('task', r.id, {at: o.at || '09:00'}); if (!ntfThis()) await ntfEnable(); } catch (x) {} }
+  if (r) for (const u of who) await ntfGive(u, 'task', r.id, {at: o.at || '09:00'});
   return r;
 };
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-pn-form]'), f = F(); if (!b || !f) return;
+  const b = e.target.closest && e.target.closest('[data-pn-form],[data-pn-fw]'), f = F(); if (!b || !f) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  f.ntf = Object.assign({at: '09:00'}, f.ntf); f.ntf.on = !f.ntf.on; render();
+  f.ntf = Object.assign({at: '09:00'}, f.ntf);
+  if (b.dataset.pnFw) { const w = new Set(f.ntf.who || []); w.has(b.dataset.pnFw) ? w.delete(b.dataset.pnFw) : w.add(b.dataset.pnFw); f.ntf.who = [...w]; } else f.ntf.on = !f.ntf.on;
+  render();
 }, true);
 document.addEventListener('change', e => { const t = e.target, f = F(); if (f && t.dataset && t.dataset.pnAt && /^\d\d:\d\d$/.test(t.value)) { f.ntf = Object.assign(f.ntf || {}, {at: t.value}); setTimeout(render, 0); } });
