@@ -223,7 +223,8 @@ function reminders(w: World, subs: Row[], tasks: Map<string, Task>): Msg[] {
     } else if (s.kind === "once") {
       const at = Date.parse(o.at), l = o.link;
       if (at <= w.now && at > w.now - 6 * 3600e3) out.push({ user: s.user_id, key: `o|${s.id}`, url: l && l.k && l.id ? `./v2/?n=${l.k}:${l.id}` : "./v2/",
-        text: (lang) => { const nm = l ? targetName(w, lang, l.k, l.id) : ""; return [L(lang, "Przypomnienie", "Напоминание", "Reminder"), cut(String(o.text || ""), 180) + (nm ? " · " + nm : "")]; } });
+        text: (lang) => { const nm = l ? targetName(w, lang, l.k, l.id) : "", by = s.created_by && s.created_by !== s.user_id ? w.prof.get(s.created_by) : null, who = by ? by.display_name || by.login : "";
+          return [L(lang, "Przypomnienie", "Напоминание", "Reminder") + (who ? L(lang, " od ", " от ", " from ") + who : ""), cut(String(o.text || ""), 180) + (nm ? " · " + nm : "")]; } });
     }
   }
   return out;

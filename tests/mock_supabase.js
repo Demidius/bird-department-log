@@ -22,7 +22,8 @@
 
   function visible(table, row) {
     if (!uidNow()) return false;
-    if (table === 'department_preferences' || table === 'notify_subs' || table === 'push_devices') return row.user_id === uidNow() && !!roleOf(uidNow());
+    if (table === 'notify_subs') return (row.user_id === uidNow() || row.created_by === uidNow()) && !!roleOf(uidNow());
+    if (table === 'department_preferences' || table === 'push_devices') return row.user_id === uidNow() && !!roleOf(uidNow());
     const user = db.profiles.find(p => p.id === uidNow()), grants = user?.departments ?? ['ptaszarnia'];
     const muted = db.department_preferences.find(p => p.user_id === uidNow())?.muted || [];
     if (['collection','enclosures','records','drugs','change_log'].includes(table)) {
@@ -35,14 +36,16 @@
   }
   function mayUpdate(table, row) {
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
-    if (table === 'notify_subs' || table === 'push_devices') return row.user_id === uidNow();
+    if (table === 'notify_subs') return row.user_id === uidNow() || (row.created_by === uidNow() && canWrite());
+    if (table === 'push_devices') return row.user_id === uidNow();
     if (table === 'app_settings' || table === 'report_subs') return isAdmin();
     if (table === 'photos') return canWrite(); // only pos (column grant in the database)
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs') return canWrite();
     return false;
   }
   function mayDelete(table, row) {
-    if (table === 'notify_subs' || table === 'push_devices') return row.user_id === uidNow();
+    if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
+    if (table === 'push_devices') return row.user_id === uidNow();
     if (table === 'records' || table === 'photos' || table === 'comments') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'change_log' || table === 'app_settings' || table === 'report_subs') return isAdmin();
     return false;
@@ -86,7 +89,13 @@
       }
       if (this.op === 'insert') {
         const row = Object.assign({id: id(), created_at: now(), updated_at: now()}, clone(this.p));
-        if (this.t === 'notify_subs' || this.t === 'push_devices') { if (!roleOf(uidNow()) || row.user_id !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; T.push(row); return this.out([row]); }
+        if (this.t === 'notify_subs') { // own rows (any active account), or for another active account (staff / admin), created_by = me
+          if (row.created_by == null) row.created_by = uidNow();
+          const okOwn = row.user_id === uidNow() && !!roleOf(uidNow()), okOther = row.created_by === uidNow() && canWrite() && db.profiles.some(p => p.id === row.user_id && p.active);
+          if (row.created_by !== uidNow() || !(okOwn || okOther)) return {data: null, error: err('42501', 'new row violates row-level security policy')};
+          if (row.kind !== 'once' && T.some(x => x.user_id === row.user_id && x.kind === row.kind && x.target === row.target)) return {data: null, error: err('23505', 'duplicate key value')};
+          T.push(row); return this.out([row]); }
+        if (this.t === 'push_devices') { if (!roleOf(uidNow()) || row.user_id !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; T.push(row); return this.out([row]); }
         if (this.t === 'report_subs') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; row.created_by = uidNow(); T.push(row); return this.out([row]); }
         if (this.t === 'app_settings') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; if (T.some(r => r.key === row.key)) return {data: null, error: err('23505', 'duplicate key value')}; T.push(row); return this.out([row]); }
         if (this.t === 'profiles' || !canWrite() || row.created_by !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')};

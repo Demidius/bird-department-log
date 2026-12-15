@@ -13,18 +13,24 @@
 // Where: «⋯» menus of a task (treatment, observation, feeding), its record card and the forms that create one — «Remind me»; a bell in the top bar of animal / enclosure /
 //   species / record cards — what to be told about + one-time reminders; «More» → «Notifications» (scr 'ntf') — this device
 //   (on / off, test), other devices, all subscriptions (open, delete).
+// For colleagues (staff / admin): «Przypomnij też» under «Remind me» (task menu, record card, forms) and «Dla kogo» in one-time
+//   reminders create the same row for another account (notify_subs.created_by = me, NTF.given). The colleague sees it in their own
+//   list («ustawił(a): …») and can delete it; the one who set it sees it under «Dla innych» and in the chips. Only active accounts of
+//   the record's department are offered. Without the created_by column (site before the migration) these controls stay hidden.
 // The tables missing (site before the migration) — everything here stays hidden.
 // Loads after exports.js, before ux4.js / main.js.
 
 BirdLog.icons.bell = BirdLog.icons.bell || '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
-const NTF = {on: false, subs: [], dev: [], busy: false, ti: 0};
+const NTF = {on: false, subs: [], dev: [], given: [], others: false, busy: false, ti: 0};
 const NTF_VAPID = 'BMZuAmtRjFdGVN8Hfe9NX9vR-NW25cCJOTKIj7UQllsa11RRK_stMhxH7V9XMMSCGGkXkpelNgoe15h2Q0l8KeU'; // public VAPID key of the push server (Edge Function «notify»; both keys in Supabase Vault)
 const ntfDevId = (() => { let v = store.get('v2ntfdev'); if (!v) { v = uuid(); store.set('v2ntfdev', v); } return v; })();
 const NTD = {text: '', date: '', time: '09:00'}; // draft of a one-time reminder
 LOAD.ntf = async () => {
-  const [a, b] = await Promise.all([sb.from('notify_subs').select('*').eq('user_id', me).order('created_at', {ascending: true}),
-    sb.from('push_devices').select('*').eq('user_id', me).order('created_at', {ascending: true})]);
+  const [a, b, c] = await Promise.all([sb.from('notify_subs').select('*').eq('user_id', me).order('created_at', {ascending: true}),
+    sb.from('push_devices').select('*').eq('user_id', me).order('created_at', {ascending: true}),
+    sb.from('notify_subs').select('*').eq('created_by', me).order('created_at', {ascending: true})]);
   NTF.on = !a.error && !b.error; NTF.subs = a.data || []; NTF.dev = b.data || [];
+  NTF.others = NTF.on && !c.error; NTF.given = (c.data || []).filter(x => x.user_id !== me);
   if (NTF.on) setTimeout(ntfRefresh, 0);
 };
 // the push address of this device (needs the service worker of the site; the prototype has none)
@@ -48,6 +54,18 @@ const ntfOnce = id => NTF.subs.filter(s => s.kind === 'once' && s.opts && s.opts
 const ntfThis = () => NTF.dev.find(d => d.id === ntfDevId);
 const ntfHere = () => !!(ntfThis() && ntfThis().enabled);
 const ntfHas = (k, id) => !!(ntfSub(k, id) || ntfOnce(id).length || (k === 'rec' && ntfSub('task', id)));
+// colleagues: who can get a reminder of something in department dep (active accounts that see it), and what I set for them
+const ntfPeople = dep => !NTF.others || !canWrite() ? [] : [...D.prof.values()].filter(p => p.id !== me && p.active !== false && (!dep || (p.departments || ['ptaszarnia']).includes(dep)))
+  .sort((x, y) => nameOf(x.id).localeCompare(nameOf(y.id)));
+const ntfGiven = (k, id, u) => NTF.given.find(s => s.kind === k && s.target === id && s.user_id === u);
+const ntfDep = (k, id) => { const o = k === 'an' ? anById(id) : k === 'pl' ? plById(id) : (k === 'rec' || k === 'task') ? ntfRec(id) : null; return o ? o.department || 'ptaszarnia' : null; };
+const ntfByTxt = s => s.created_by && s.created_by !== me ? ' · ' + L('ustawił(a): ', 'поставил(а): ', 'set by ') + nameOf(s.created_by) : '';
+const ntfWho = (attr, people, sel, label, extra, more) => !people.length ? '' : `<div class="ntwho"><span>${label || L('Przypomnij też', 'Напомнить также', 'Also remind')}</span><div class="bl-chips">${extra || ''}${people.map(p => `<button type="button" class="bl-chip phrase" ${attr}="${esc(p.id)}"${more || ''} aria-pressed="${sel.has(p.id)}">${sel.has(p.id) ? ic('bell', 14, 2.4) : ''}${esc(nameOf(p.id))}</button>`).join('')}</div></div>`;
+async function ntfGive(u, k, id, opts) {
+  try { NTF.given.push(must(await sb.from('notify_subs').insert({id: uuid(), user_id: u, created_by: me, kind: k, target: id || null, opts}).select().single())); return true; }
+  catch (x) { toast(x && x.code === '23505' ? nameOf(u) + L(' już ma włączone przypomnienia o tym', ' уже получает напоминания об этом', ' already gets reminders about this') : errText(x)); return false; }
+}
+async function ntfUngive(sid) { must(await sb.from('notify_subs').delete().eq('id', sid)); NTF.given = NTF.given.filter(s => s.id !== sid); }
 function ntfLabel() {
   const u = navigator.userAgent, os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : L('Urządzenie', 'Устройство', 'Device');
   const br = /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : '';
@@ -77,10 +95,12 @@ function ntfTaskSub(s, r) {
 const ntfWarn = () => `<div class="ntwarn">${ic('bell', 16)}<span>${L('Na tym urządzeniu powiadomienia są wyłączone', 'На этом устройстве уведомления выключены', 'Notifications are off on this device')}</span><button class="bl-btn" data-ntf-enable="1">${L('Włącz', 'Включить', 'Turn on')}</button></div>`;
 function ntfTaskBlock(id) {
   const r = ntfRec(id); if (!NTF.on || !r) return '';
-  const s = ntfSub('task', id), on = !!s, tm = ntfTimes(r);
+  const s = ntfSub('task', id), on = !!s, tm = ntfTimes(r), gv = NTF.given.filter(g => g.kind === 'task' && g.target === id), base = s || gv[0];
+  const ppl = ntfPeople(r.department || 'ptaszarnia'), sel = new Set(gv.map(g => g.user_id));
   return `<div class="ntfbox"><button class="ntrow" data-ntf-task="${esc(id)}" role="switch" aria-checked="${on}">${ic('bell', 18)}<span><b>${L('Przypominaj mi', 'Напоминать мне', 'Remind me')}</b><small>${on ? esc(ntfTaskSub(s, r)) : L('powiadomienie tylko na twoje urządzenia', 'пуш только на твои устройства', 'a push to your devices only')}</small></span><i class="ntsw"></i></button>
-  ${on ? (tm.length ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+s.opts.lead || 0) === v}">${t}</button>`).join('')}</div>`
-    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(s.opts.at || '09:00')}"></label>`) : ''}
+  ${base ? (tm.length ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+base.opts.lead || 0) === v}">${t}</button>`).join('')}</div>`
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`) : ''}
+  ${ntfWho('data-ntf-tw', ppl, sel, '', '', ` data-id="${esc(id)}"`)}
   ${on && !ntfHere() ? ntfWarn() : ''}</div>`;
 }
 // after the list of a «⋯» menu (not inside: .mlist styles every button in it)
@@ -133,6 +153,7 @@ function ntfSheet() {
   ${onces.length ? `<div class="mgrp">${onces.map(ntfOnceRow).join('')}</div>` : ''}
   <div class="ntonce"><input class="inp" id="ntftext" maxlength="200" value="${esc(NTD.text)}" placeholder="${L('Co przypomnieć? Np. zważyć pisklęta', 'Что напомнить? Например: взвесить птенцов', 'What to remind? E.g. weigh the chicks')}">
    <div class="frow"><input type="date" class="inp" data-ntfd="date" value="${esc(NTD.date)}" min="${ymd(Date.now())}"><input type="time" class="inp" data-ntfd="time" value="${esc(NTD.time)}"></div>
+   ${(() => { const ppl = ntfPeople(id ? ntfDep(k, id) : null), w = NTD.who || new Set([me]); return ntfWho('data-ntf-ow', ppl, w, L('Dla kogo', 'Кому', 'For whom'), `<button type="button" class="bl-chip phrase" data-ntf-ow="${esc(me)}" aria-pressed="${w.has(me)}">${w.has(me) ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`); })()}
    <button class="bl-btn solid wide" data-ntf-once="1">${ic('plus', 18, 2.6)}${L('Dodaj przypomnienie', 'Добавить напоминание', 'Add reminder')}</button></div></div>`;
 }
 
@@ -142,7 +163,7 @@ function ntfOpen(k, id) { if (k === 'ntf') { st.nsheet = null; return go({scr: '
 const ntfRow = (k, id, icon, t, sm, sid, dim) => `<div class="ntsub${dim ? ' dim' : ''}"><button class="ntopen" ${id ? `data-ntf-open="${k}" data-id="${esc(id)}"` : 'disabled'}><span class="mic2">${ic(icon, 20)}</span><span class="mt"><b>${esc(t)}</b><small>${esc(sm)}</small></span></button><button class="bl-x ntdel" data-ntf-del="${esc(sid)}" aria-label="${L('Usuń', 'Удалить', 'Delete')}">${ic('x', 16)}</button></div>`;
 function ntfOnceRow(s) {
   const at = new Date(s.opts.at).getTime(), l = s.opts.link, past = at <= Date.now();
-  return ntfRow(l && l.k, l && l.id, 'clock', s.opts.text, (past ? L('wysłane · ', 'отправлено · ', 'sent · ') : '') + ntfWhen(at) + (l && ntfName(l.k, l.id) ? ' · ' + ntfName(l.k, l.id) : ''), s.id, past);
+  return ntfRow(l && l.k, l && l.id, 'clock', s.opts.text, (past ? L('wysłane · ', 'отправлено · ', 'sent · ') : '') + ntfWhen(at) + (l && ntfName(l.k, l.id) ? ' · ' + ntfName(l.k, l.id) : '') + ntfByTxt(s), s.id, past);
 }
 const NT_EVS = () => ({rec: L('nowe wpisy', 'новые записи', 'new records'), task: L('zadania', 'задачи', 'tasks'), edit: L('zmiany', 'изменения', 'changes'), com: L('komentarze', 'комментарии', 'comments')});
 const NT_KICON = {an: 'bird', pl: 'home', sp: 'book', rec: 'list'};
@@ -152,7 +173,12 @@ function ntfScreen() {
   const sw = (attr, on) => `<button class="ntswb" ${attr} role="switch" aria-checked="${on}" aria-label="${L('Powiadomienia', 'Уведомления', 'Notifications')}"><i class="ntsw"></i></button>`;
   const devRow = (d, mine) => `<div class="ntsub"><div class="ntopen"><span class="mic2">${ic(mine ? 'bell' : 'grid', 20)}</span><span class="mt"><b>${esc(d ? d.label : ntfLabel())}${mine ? ` <em class="ntme">${L('to urządzenie', 'это устройство', 'this device')}</em>` : ''}</b><small>${(d && d.enabled) ? L('powiadomienia włączone', 'уведомления включены', 'notifications on') : L('powiadomienia wyłączone', 'уведомления выключены', 'notifications off')}${d && !mine && d.last_seen ? ' · ' + L('ostatnio ', 'был ', 'seen ') + fDate(new Date(d.last_seen).getTime()) : ''}</small></span></div>${sw(`data-ntf-dev="${esc(d ? d.id : ntfDevId)}"`, !!(d && d.enabled))}${mine ? '' : `<button class="bl-x ntdel" data-ntf-devdel="${esc(d.id)}" aria-label="${L('Usuń urządzenie', 'Удалить устройство', 'Remove device')}">${ic('x', 16)}</button>`}</div>`;
   const taskRow = s => { const r = ntfRec(s.target), live = r && ntfLive(s.target);
-    return ntfRow('task', r && s.target, r ? ntfIcon(r) : 'clock', r ? `${ntfTaskName(r)} · ${recWho(r)}` : L('Wpis usunięty', 'Запись удалена', 'Record deleted'), live ? ntfTaskSub(s, r) : L('zadanie zakończone — przypomnień nie będzie', 'задача завершена — напоминаний не будет', 'task finished — no more reminders'), s.id, !live); };
+    return ntfRow('task', r && s.target, r ? ntfIcon(r) : 'clock', r ? `${ntfTaskName(r)} · ${recWho(r)}` : L('Wpis usunięty', 'Запись удалена', 'Record deleted'), (live ? ntfTaskSub(s, r) : L('zadanie zakończone — przypomnień nie będzie', 'задача завершена — напоминаний не будет', 'task finished — no more reminders')) + ntfByTxt(s), s.id, !live); };
+  const givenRow = g => { const r = g.kind === 'task' ? ntfRec(g.target) : null, l = g.opts && g.opts.link, at = g.kind === 'once' ? new Date(g.opts.at).getTime() : 0;
+    const what = g.kind === 'task' ? (r ? `${ntfTaskName(r)} · ${recWho(r)}` : L('Wpis usunięty', 'Запись удалена', 'Record deleted')) : g.opts.text;
+    const sm = g.kind === 'task' ? (r && ntfLive(g.target) ? ntfTaskSub(g, r).split(' · ')[0] : L('zadanie zakończone', 'задача завершена', 'task finished')) : ntfWhen(at) + (l && ntfName(l.k, l.id) ? ' · ' + ntfName(l.k, l.id) : '');
+    return ntfRow(g.kind === 'task' ? 'task' : l && l.k, g.kind === 'task' ? r && g.target : l && l.id, g.kind === 'task' ? (r ? ntfIcon(r) : 'clock') : 'clock', `${nameOf(g.user_id)} — ${what}`, sm, g.id, g.kind === 'once' ? at <= Date.now() : !(r && ntfLive(g.target))).replace('data-ntf-del=', 'data-ntf-gdel='); };
+  const given = NTF.given.filter(g => g.kind === 'task' || g.kind === 'once');
   const cardRow = s => { const nm = ntfName(s.kind, s.target), ev = (s.opts.ev || []).map(e => NT_EVS()[e]).filter(Boolean).join(' · ');
     return ntfRow(s.kind, nm && s.target, NT_KICON[s.kind], nm || L('Karta usunięta', 'Карточка удалена', 'Card deleted'), ev, s.id, !nm); };
   return `${head(L('Powiadomienia', 'Уведомления', 'Notifications'))}<div class="scroll ntscr">
@@ -164,6 +190,7 @@ function ntfScreen() {
   ${cards.length ? `<div class="mgrp">${cards.map(cardRow).join('')}</div>` : `<p class="empty ntempty">${L('Dzwonek w górnym pasku karty', 'Колокольчик в верхней панели карточки', 'The bell in the top bar of a card')}</p>`}
   <div class="sec"><span>${L('Moje przypomnienia', 'Мои напоминания', 'My reminders')}</span><span>${onces.length || ''}</span></div>
   ${onces.length ? `<div class="mgrp">${onces.map(ntfOnceRow).join('')}</div>` : ''}
+  ${given.length ? `<div class="sec"><span>${L('Dla innych', 'Для других', 'For others')}</span><span>${given.length}</span></div><div class="mgrp">${given.map(givenRow).join('')}</div>` : ''}
   <button class="bl-btn wide ntnew" data-ntf-new="1">${ic('plus', 18, 2.6)}${L('Nowe przypomnienie', 'Новое напоминание', 'New reminder')}</button>
 </div>`;
 }
@@ -247,13 +274,13 @@ try { NTF_OPEN = ntfLink(location.href); if (NTF_OPEN) history.replaceState(hist
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const l = e.data && e.data.ntfOpen && ntfLink(e.data.ntfOpen); if (l && st.gate === 'app') ntfOpen(l[0], l[1]); else if (l) NTF_OPEN = l; });
 addEventListener('popstate', e => { if (!st.nsheet) return; e.stopImmediatePropagation(); st.nsheet = null; history.pushState({v2: 1, nav: navOf()}, ''); render(); });
 document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-ntf-task],[data-ntf-lead],[data-ntf-bell],[data-ntf-close],[data-ntf-ev],[data-ntf-once],[data-ntf-del],[data-ntf-dev],[data-ntf-devdel],[data-ntf-enable],[data-ntf-test],[data-ntf-open],[data-ntf-new]');
+  const b = e.target.closest && e.target.closest('[data-ntf-tw],[data-ntf-ow],[data-ntf-gdel],[data-ntf-task],[data-ntf-lead],[data-ntf-bell],[data-ntf-close],[data-ntf-ev],[data-ntf-once],[data-ntf-del],[data-ntf-dev],[data-ntf-devdel],[data-ntf-enable],[data-ntf-test],[data-ntf-open],[data-ntf-new]');
   if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   const d = b.dataset;
   if (d.ntfClose) { st.nsheet = null; return render(); }
   if (d.ntfOpen) return ntfOpen(d.ntfOpen, d.id);
-  if (d.ntfBell) { st.nsheet = {k: d.ntfBell, id: d.id}; NTD.text = ''; return render(); }
-  if (d.ntfNew) { st.nsheet = {k: 'once', id: ''}; NTD.text = ''; return render(); }
+  if (d.ntfBell) { st.nsheet = {k: d.ntfBell, id: d.id}; NTD.text = ''; NTD.who = new Set([me]); return render(); }
+  if (d.ntfNew) { st.nsheet = {k: 'once', id: ''}; NTD.text = ''; NTD.who = new Set([me]); return render(); }
   if (d.ntfTest) {
     const th = ntfThis();
     if (!window.__PROTO && th && th.endpoint) { // a real push through the server
@@ -268,15 +295,25 @@ document.addEventListener('click', async e => {
     else if (d.ntfTask) { const s = ntfSub('task', d.ntfTask), r = ntfRec(d.ntfTask);
       if (s) { await ntfDrop(s.id); toast(L('Przypomnienia wyłączone', 'Напоминания выключены', 'Reminders off')); }
       else if (r) { await ntfPut('task', r.id, ntfTimes(r).length ? {lead: 15} : {at: '09:00'}); toast(L('Przypomnienia włączone — tylko dla ciebie', 'Напоминания включены — только тебе', 'Reminders on — for you only')); } }
-    else if (d.ntfLead != null) { const s = ntfSub('task', d.id); if (s) await ntfPut('task', d.id, Object.assign({}, s.opts, {lead: +d.ntfLead})); }
+    else if (d.ntfLead != null) { const s = ntfSub('task', d.id); if (s) await ntfPut('task', d.id, Object.assign({}, s.opts, {lead: +d.ntfLead}));
+      for (const g of NTF.given.filter(x => x.kind === 'task' && x.target === d.id)) { const o = Object.assign({}, g.opts, {lead: +d.ntfLead}); must(await sb.from('notify_subs').update({opts: o}).eq('id', g.id)); g.opts = o; } }
+    else if (d.ntfTw) { const g = ntfGiven('task', d.id, d.ntfTw), r = ntfRec(d.id), s = ntfSub('task', d.id), o = NTF.given.find(x => x.kind === 'task' && x.target === d.id);
+      if (g) { await ntfUngive(g.id); toast(nameOf(d.ntfTw) + L(' nie dostanie przypomnień', ' не будет получать напоминания', ' will not get reminders')); }
+      else if (r && await ntfGive(d.ntfTw, 'task', r.id, Object.assign({}, (s || o) ? (s || o).opts : ntfTimes(r).length ? {lead: 15} : {at: '09:00'}))) toast(nameOf(d.ntfTw) + L(' dostanie przypomnienia', ' будет получать напоминания', ' will get reminders')); }
+    else if (d.ntfOw) { NTD.who = NTD.who || new Set([me]); NTD.who.has(d.ntfOw) ? NTD.who.delete(d.ntfOw) : NTD.who.add(d.ntfOw); }
+    else if (d.ntfGdel) { await ntfUngive(d.ntfGdel); toast(L('Usunięto', 'Удалено', 'Deleted')); }
     else if (d.ntfEv) { const n = st.nsheet, s = ntfSub(n.k, n.id), ev = new Set((s && s.opts.ev) || []); ev.has(d.ntfEv) ? ev.delete(d.ntfEv) : ev.add(d.ntfEv);
       if (!ev.size) { if (s) await ntfDrop(s.id); } else await ntfPut(n.k, n.id, {ev: NT_EV(n.k).map(x => x[0]).filter(x => ev.has(x))}); }
     else if (d.ntfOnce) { const n = st.nsheet, txt = String(($('#ntftext') || {}).value || NTD.text).trim(), at = new Date(`${NTD.date}T${NTD.time || '09:00'}`).getTime();
       if (!txt) toast(L('Napisz, o czym przypomnieć', 'Напиши, о чём напомнить', 'Write what to remind about'));
       else if (!NTD.date || !(at > Date.now())) toast(L('Ten czas już minął', 'Это время уже прошло', 'That time has passed'));
-      else { NTF.subs.push(must(await sb.from('notify_subs').insert({id: uuid(), user_id: me, kind: 'once', target: n.id || null, opts: {text: txt, at: new Date(at).toISOString(), link: n.id ? {k: n.k, id: n.id} : null}}).select().single()));
-        if (!ntfThis()) await ntfEnable();
-        NTD.text = ''; toast(L('Przypomnę ', 'Напомню ', 'I will remind you ') + ntfWhen(at)); if (n.k === 'once') st.nsheet = null; } }
+      else if (NTD.who && !NTD.who.size) toast(L('Wybierz, komu przypomnieć', 'Выбери, кому напомнить', 'Choose who to remind'));
+      else { const opts = {text: txt, at: new Date(at).toISOString(), link: n.id ? {k: n.k, id: n.id} : null}, who = NTD.who || new Set([me]), others = [...who].filter(u => u !== me);
+        if (who.has(me)) { NTF.subs.push(must(await sb.from('notify_subs').insert({id: uuid(), user_id: me, kind: 'once', target: n.id || null, opts}).select().single())); if (!ntfThis()) await ntfEnable(); }
+        for (const u of others) await ntfGive(u, 'once', n.id, opts);
+        NTD.text = ''; NTD.who = new Set([me]);
+        toast(who.has(me) && !others.length ? L('Przypomnę ', 'Напомню ', 'I will remind you ') + ntfWhen(at) : L('Przypomnienie ', 'Напоминание ', 'Reminder ') + ntfWhen(at) + ': ' + [...who].map(u => u === me ? L('ty', 'ты', 'you') : nameOf(u)).join(', '));
+        if (n.k === 'once') st.nsheet = null; } }
     else if (d.ntfDel) { await ntfDrop(d.ntfDel); toast(L('Usunięto', 'Удалено', 'Deleted')); }
     else if (d.ntfDev) { const x = NTF.dev.find(v => v.id === d.ntfDev); await ntfDevSet(d.ntfDev, !(x && x.enabled)); }
     else if (d.ntfDevdel) { must(await sb.from('push_devices').delete().eq('id', d.ntfDevdel)); NTF.dev = NTF.dev.filter(v => v.id !== d.ntfDevdel); toast(L('Urządzenie usunięte — nic już na nie nie przyjdzie', 'Устройство удалено — на него больше ничего не придёт', 'Device removed — nothing will arrive there')); }
@@ -287,7 +324,9 @@ document.addEventListener('input', e => { if (e.target.id === 'ntftext') NTD.tex
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset && t.dataset.ntfd) { NTD[t.dataset.ntfd] = t.value; return; }
-  if (t.dataset && t.dataset.ntfAt) { const s = ntfSub('task', t.dataset.ntfAt); if (s && /^\d\d:\d\d$/.test(t.value)) { try { await ntfPut('task', s.target, Object.assign({}, s.opts, {at: t.value})); } catch (x) { toast(errText(x)); } setTimeout(render, 0); } }
+  if (t.dataset && t.dataset.ntfAt && /^\d\d:\d\d$/.test(t.value)) { const id = t.dataset.ntfAt, s = ntfSub('task', id);
+    try { if (s) await ntfPut('task', s.target, Object.assign({}, s.opts, {at: t.value}));
+      for (const g of NTF.given.filter(x => x.kind === 'task' && x.target === id)) { const o = Object.assign({}, g.opts, {at: t.value}); must(await sb.from('notify_subs').update({opts: o}).eq('id', g.id)); g.opts = o; } } catch (x) { toast(errText(x)); } setTimeout(render, 0); }
 });
 // the same «Remind me» inside a task's record card and in the forms that create a task (treatment, observation, feeding)
 const _recCardT = recCard;
@@ -301,12 +340,13 @@ const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes
 const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
 function ntfFormBlock() {
   const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';
-  const o = f.ntf || {}, on = !!o.on, timed = ntfFormTimed(f), lead = o.lead ?? 15, each = ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check')})[f.kind] || L('każdego karmienia', 'каждого кормления', 'each feeding');
+  const o = f.ntf || {}, who = new Set(o.who || []), on = !!o.on, any = on || who.size > 0, timed = ntfFormTimed(f), lead = o.lead ?? 15, each = ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check')})[f.kind] || L('każdego karmienia', 'каждого кормления', 'each feeding');
   const sub = !on ? L('powiadomienie tylko na twoje urządzenia', 'пуш только на твои устройства', 'a push to your devices only')
     : timed ? (lead ? L(`${lead} min przed `, `за ${lead} мин до `, `${lead} min before `) : L('w chwili ', 'в момент ', 'at ')) + each : L('codziennie o ', 'каждый день в ', 'daily at ') + (o.at || '09:00');
   return `<div class="ntfbox ntform"><button type="button" class="ntrow" data-ntf-form="1" role="switch" aria-checked="${on}">${ic('bell', 18)}<span><b>${L('Przypominaj mi', 'Напоминать мне', 'Remind me')}</b><small>${sub}</small></span><i class="ntsw"></i></button>
-  ${on ? (timed ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button type="button" class="bl-chip phrase" data-ntf-flead="${v}" aria-pressed="${lead === v}">${t}</button>`).join('')}</div>`
-    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) : ''}</div>`;
+  ${any ? (timed ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button type="button" class="bl-chip phrase" data-ntf-flead="${v}" aria-pressed="${lead === v}">${t}</button>`).join('')}</div>`
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) : ''}
+  ${ntfWho('data-ntf-fw', ntfPeople((tgt()[0] && tgt()[0].department) || f.department || 'ptaszarnia'), who)}</div>`;
 }
 const ntfIntoForm = h => { const b = ntfFormBlock(), i = h.indexOf('<p class="err" id="ferr"'); return b && i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; };
 const _medFormN = medForm; medForm = function () { return ntfIntoForm(_medFormN()); };
@@ -314,16 +354,20 @@ const _genericFormN = genericForm; genericForm = function () { return ntfIntoFor
 // after saving: a subscription for each task record the form created (one per animal)
 const _addRecordN = addRecord;
 addRecord = async function (kind) {
-  const f = st.add, o = f && f.ntf, want = !!(o && o.on && ntfFormKind(f) && kind === f.kind), timed = want && ntfFormTimed(f);
+  const f = st.add, o = f && f.ntf, task = !!(o && ntfFormKind(f) && kind === f.kind), want = task && !!o.on, who = task ? [...(o.who || [])] : [], timed = task && ntfFormTimed(f);
   const r = await _addRecordN.apply(this, arguments);
-  if (want && (kind !== 'incub' || ntfTimes(r).length)) { try { await ntfPut('task', r.id, timed ? {lead: o.lead ?? 15} : {at: o.at || '09:00'}); } catch (x) {} }
+  if (r && task && (kind !== 'incub' || ntfTimes(r).length)) { const opts = timed ? {lead: o.lead ?? 15} : {at: o.at || '09:00'};
+    if (want) { try { await ntfPut('task', r.id, opts); } catch (x) {} }
+    for (const u of who) await ntfGive(u, 'task', r.id, Object.assign({}, opts)); }
   return r;
 };
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-ntf-form],[data-ntf-flead]'), f = F(); if (!b || !f) return;
+  const b = e.target.closest && e.target.closest('[data-ntf-form],[data-ntf-flead],[data-ntf-fw]'), f = F(); if (!b || !f) return;
   e.preventDefault(); e.stopImmediatePropagation();
   f.ntf = f.ntf || {lead: 15, at: '09:00'};
-  if (b.dataset.ntfForm) f.ntf.on = !f.ntf.on; else f.ntf.lead = +b.dataset.ntfFlead;
+  if (b.dataset.ntfForm) f.ntf.on = !f.ntf.on;
+  else if (b.dataset.ntfFw) { const w = new Set(f.ntf.who || []); w.has(b.dataset.ntfFw) ? w.delete(b.dataset.ntfFw) : w.add(b.dataset.ntfFw); f.ntf.who = [...w]; }
+  else f.ntf.lead = +b.dataset.ntfFlead;
   render();
 }, true);
 document.addEventListener('change', e => { const t = e.target, f = F(); if (f && f.ntf && f.ntf.on && t.dataset && /^fv\.tm\d$/.test(t.dataset.in || '')) setTimeout(render, 0); });
@@ -337,6 +381,7 @@ taskHTML = function (x) {
   return h.replace('<span class="when">', `<span class="when"><i class="ntmark" title="${L('Przypomnienia włączone', 'Напоминания включены', 'Reminders on')}">${ic('bell', 14, 2.4)}</i>`);
 };
 document.head.insertAdjacentHTML('beforeend', '<style>'
+  + '.ntwho{display:flex;flex-direction:column;gap:6px;padding:2px 2px 0}.ntwho>span{font:700 11.5px/1.3 var(--font-text);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.ntwho .bl-chip{min-height:36px}.ntwho .bl-chip .bl-ico{color:inherit}.ntonce .ntwho{margin-top:2px}'
   + '.ntfbox{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}'
   + '.ntcard{margin-top:10px}.ntcard .ntfbox,.ntfbox.ntform{margin-top:0;padding-top:0;border-top:0}.ntcard .ntrow{background:var(--card);box-shadow:var(--shadow-card)}.ntfbox.ntform{margin:4px 0 8px}.ntfbox.ntform .ntrow{background:var(--card);box-shadow:var(--shadow-card)}'
   + '.ntrow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer}.ntrow>.bl-ico{color:var(--accent);flex:none}.ntrow>span{flex:1;min-width:0}'
