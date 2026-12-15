@@ -156,7 +156,7 @@ function recTitle(r) {
   const f = r.f, n = kName(r.k);
   switch (r.k) {
     case 'tdose': return L('Podano', 'Подано', 'Given') + (f.drug ? ': ' + [f.drug, f.dose, medRouteLabel(f.route)].filter(Boolean).join(' ') : '');
-    case 'tstart': return n + (f.drug ? ': ' + [f.drug, f.dose, medRouteLabel(f.route)].filter(Boolean).join(' ') : '');
+    case 'tstart': return n + (f.drug ? ': ' + [f.drug, f.dose, medRouteLabel(f.route)].filter(Boolean).join(' ') : '') + (rxStart(r) ? ' · ' + L('od ', 'с ', 'from ') + fDate(rxStart(r)) : '');
     case 'tend': return n + (f.drug ? ': ' + f.drug : '');
     case 'expo': return n + (f.from || f.to ? ': ' + [f.from && plName(plByName(f.from)) || f.from, f.to && plName(plByName(f.to)) || f.to].filter(Boolean).join(' → ') : '');
     case 'score': return n + (f.v ? ` ${f.v}/5` : '');
@@ -202,12 +202,19 @@ const recsOfPlace = p => { const names = new Set(anOfPlace(p).map(a => key(a.nam
 /* ---------- what is going on now ---------- */
 const gone = name => { const a = anByName(name); return !!(a && a.status === 'out'); };
 const until = (r, days) => days ? midnight(r.at) + days * DAY : null;
+// a prescription can start later: f.from = 'YYYY-MM-DD' (the first dose day). Until that day it is only «planned» (rxPlanned):
+// not in «Now», not counted as treated; its days count from that day. Without f.from it starts when it was recorded.
+const rxStart = r => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec((r && r.f && r.f.from) || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null; };
+const rxBase = r => rxStart(r) ?? midnight(r.at);
+const rxStopped = r => D.rec.some(x => x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at && (x.k === 'tend' || (x.k === 'tstart' && (!r.f.drug || key(x.f.drug) === key(r.f.drug)))));
+const rxPlanned = () => D.rec.filter(r => r.k === 'tstart' && !gone(r.bird) && (rxStart(r) || 0) > today0() && !rxStopped(r)).map(r => ({r, start: rxStart(r)})).sort((x, y) => x.start - y.start);
 function activeTreatments() {
   const out = [];
   for (const r of D.rec.filter(x => x.k === 'tstart' && !gone(x.bird))) {
+    if ((rxStart(r) || 0) > today0()) continue; // planned, not yet
     const later = D.rec.filter(x => x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at);
     if (later.some(x => x.k === 'tend' || (x.k === 'tstart' && (!r.f.drug || key(x.f.drug) === key(r.f.drug)))) ) continue;
-    const end = r.f.until ? new Date(r.f.until).getTime() + DAY : until(r, r.f.days);
+    const end = r.f.until ? new Date(r.f.until).getTime() + DAY : r.f.days ? rxBase(r) + r.f.days * DAY : null;
     if (end && end <= today0()) continue;
     const doses = later.filter(x => x.k === 'tdose' && (!r.f.drug || !x.f.drug || key(x.f.drug) === key(r.f.drug)));
     const per = r.f.freq != null ? FREQ_N[r.f.freq] : 1;
@@ -287,6 +294,8 @@ function calEvents() {
   for (const r of D.rec) add(r.at, kGroup(r.k), kIcon(r.k), {r});
   for (const x of activeIncub()) if (x.days) add(x.r.at + x.days * DAY, 'breed', 'egg', {exp: 1, r: x.r, label: L('Spodziewane wyklucie', 'Ожидается выклев', 'Expected hatching')});
   for (const x of activeTreatments()) if (x.end) add(x.end - DAY, 'health', 'check', {exp: 1, r: x.r, label: L('Koniec leczenia', 'Конец лечения', 'Treatment ends')});
+  for (const x of rxPlanned()) { add(x.start, 'health', kIcon('tstart'), {exp: 1, r: x.r, label: L('Pierwsze podanie', 'Первая подача', 'First dose') + (x.r.f.drug ? ': ' + x.r.f.drug : '')});
+    if (x.r.f.days > 1) add(x.start + (x.r.f.days - 1) * DAY + DAY / 2, 'health', 'check', {exp: 1, r: x.r, label: L('Koniec leczenia', 'Конец лечения', 'Treatment ends')}); }
   for (const x of deptReminders()) add(Math.max(x.next, today0()), 'dept', 'pen', {exp: 1, r: x.r, label: pick('dept', x.r.f.kind)});
   return ev;
 }

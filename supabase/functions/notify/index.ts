@@ -68,11 +68,14 @@ const gone = (w: World, name: string) => { const a = w.an.find((x) => key(x.name
 type Slot = { t: string; done: boolean };
 type Task = { r: Rec; kind: "tstart" | "watch" | "feed" | "plan"; slots: Slot[] | null; dueToday: boolean; daily: boolean; note?: (lang: Lang) => string }; // slots null: no set times; daily false: due only on some days
 
+// a prescription can start later (f.from = 'YYYY-MM-DD', the first dose day; v2/js/rxstart.js): nothing before that day, days counted from it
+const rxStart = (r: Rec) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(r.f.from || "")); return m ? wall(+m[1], +m[2], +m[3]) : null; };
 function treatment(w: World, r: Rec): Task | null {
   if (gone(w, r.bird)) return null;
+  const s0 = rxStart(r); if (s0 && s0 > w.t0) return null;
   const later = sameSubject(w, r).filter((x) => x.at > r.at);
   if (later.some((x) => x.k === "tend" || (x.k === "tstart" && (!r.f.drug || key(x.f.drug) === key(r.f.drug))))) return null;
-  const end = r.f.until ? Date.parse(r.f.until) + DAY : r.f.days ? midnight(r.at) + r.f.days * DAY : null;
+  const end = r.f.until ? Date.parse(r.f.until) + DAY : r.f.days ? addDays(s0 ?? midnight(r.at), r.f.days) : null;
   if (end && end <= w.t0) return null;
   const doses = later.filter((x) => x.k === "tdose" && (!r.f.drug || !x.f.drug || key(x.f.drug) === key(r.f.drug)));
   const todays = doses.filter((x) => x.at >= w.t0).length, per = r.f.freq != null ? FREQ_N[r.f.freq] ?? 1 : 1;

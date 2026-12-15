@@ -242,7 +242,7 @@ document.addEventListener('click', async e => {
   if (d.tendr) { st.tendv.why = +d.tendr; return render(); }
   if (d.tendok) { const r = D.rec.find(x => x.id === st.tmenu), v = st.tendv; st.tmenu = null; st.tend = 0; st.tendv = {}; return quick('tend', r, clean({drug: r.f.drug, why: v.why, result: v.why != null ? OPT.endwhy()[v.why] : '', rx: r.id}), String(v.note || '').trim()); }
   if (d.editrx) { const r = D.rec.find(x => x.id === st.tmenu); st.tmenu = null; openEdit(r); return render(); }
-  if (d.extend) { const r = D.rec.find(x => x.id === st.tmenu), n = +d.extend, el = Math.floor((today0() - midnight(r.at)) / DAY) + 1; const nf = Object.assign({}, r.f, {days: (r.f.until ? Math.round((new Date(r.f.until).getTime() - midnight(r.at)) / DAY) + 1 : r.f.days || el) + n}); delete nf.k; delete nf.until;
+  if (d.extend) { const r = D.rec.find(x => x.id === st.tmenu), n = +d.extend, el = Math.floor((today0() - rxBase(r)) / DAY) + 1; const nf = Object.assign({}, r.f, {days: (r.f.until ? Math.round((new Date(r.f.until).getTime() - rxBase(r)) / DAY) + 1 : r.f.days || el) + n}); delete nf.k; delete nf.until;
     try { await updateRecord(r, nf); st.tmenu = null; toast(L(`Przedłużono o ${n} dni`, `Продлено на ${n} дн.`, `Extended by ${n} days`)); } catch (x) { toast(errText(x)); } return render(); }
   if (d.wmenu) { st.wmenu = d.wmenu; return render(); }
   if (d.wend) { const r = D.rec.find(x => x.id === st.wmenu); st.wmenu = null; return quick('wend', r, {of: r.id}); }

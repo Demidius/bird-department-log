@@ -76,7 +76,7 @@ function ntfLabel() {
 const ntfRec = id => D.rec.find(r => r.id === id);
 const ntfTimes = r => Array.isArray(r.f.feedTimes) ? feedTimes(r) : Array.isArray(r.f.times) ? r.f.times : [];
 const ntfTk = r => Array.isArray(r.f.feedTimes) || r.k === 'feed' ? 'feed' : r.k === 'watch' ? 'watch' : 'tstart';
-const ntfLive = id => taskCards().some(x => (x.rx && x.rx.id === id) || (x.watch && x.watch.id === id) || x.rec === id);
+const ntfLive = id => taskCards().some(x => (x.rx && x.rx.id === id) || (x.watch && x.watch.id === id) || x.rec === id) || rxPlanned().some(x => x.r.id === id);
 const ntfTaskName = r => ({tstart: r.f.drug || kName('tstart'), watch: kName('watch'), feed: kName('feed')})[ntfTk(r)];
 const ntfIcon = r => ({tstart: 'pill', watch: 'eye', feed: 'bowl'})[ntfTk(r)];
 const ntfEach = r => ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check'), feed: L('każdego karmienia', 'каждого кормления', 'each feeding')})[ntfTk(r)];
@@ -84,8 +84,8 @@ const NT_LEADS = () => [[0, L('O czasie', 'В срок', 'On time')], [15, L('15
 const ntfWhen = at => (at < today0() + DAY ? L('dziś ', 'сегодня ', 'today ') : at < today0() + 2 * DAY ? L('jutro ', 'завтра ', 'tomorrow ') : fDate(at) + ' ') + fTime(at);
 function ntfNext(s) {
   const r = ntfRec(s.target); if (!r) return null;
-  const tm = ntfTimes(r), lead = tm.length ? (+s.opts.lead || 0) * 60000 : 0, list = tm.length ? tm : [s.opts.at || '09:00'];
-  for (let d = 0; d < 2; d++) for (const t of list) { const [h, m] = t.split(':').map(Number), at = today0() + d * DAY + (h * 60 + m) * 60000 - lead; if (at > Date.now()) return at; }
+  const tm = ntfTimes(r), lead = tm.length ? (+s.opts.lead || 0) * 60000 : 0, list = tm.length ? tm : [s.opts.at || '09:00'], d0 = Math.max(today0(), rxStart(r) || 0);
+  for (let d = 0; d < 2; d++) for (const t of list) { const [h, m] = t.split(':').map(Number), at = new Date(d0 + (d + .5) * DAY).setHours(h, m, 0, 0) - lead; if (at > Date.now()) return at; }
   return null;
 }
 function ntfTaskSub(s, r) {
