@@ -252,10 +252,12 @@ async function saveForm() {
       await updateRecord(source, fv, note, f.feedOnly ? source.at : at);
       st.add = null; toast(L('Zapisano zmiany', 'Изменения сохранены', 'Changes saved')); render(); return;
     }
+    const multiId = f.target === 'multi' && st.multi.size > 1 && !f.fv.batch ? uuid() : null;
     if (k === 'dept') { made.push(await addRecord('dept', '—', null, buildF(), f.note.trim(), at)); }
     else if (f.target === 'place') { const p = plById(f.plc); made.push(await addRecord(k, p.name, null, Object.assign(buildF(), {place: p.name}), f.note.trim(), at)); }
     else for (const a of tgt()) {
       const fv = buildF(), pa = (f.pa || {})[a.id] || {};
+      if (multiId) fv.multiId = multiId;
       if (f.target === 'multi') { if (pa.w != null && pa.w !== '') { fv.w = num(pa.w); fv.wu = f.fv.wu || 'kg'; } if (pa.v) fv.v = pa.v; if (pa.dose) fv.dose = pa.dose; }
       if (k === 'tdose' && fv.rx) { const rx = D.rec.find(x => x.id === fv.rx); if (rx && key(rx.bird) !== key(a.name)) { const own = activeTreatments().find(x => key(x.r.bird) === key(a.name) && key(x.r.f.drug) === key(fv.drug)); if (own) fv.rx = own.r.id; else delete fv.rx; } }
       if (k === 'expo') {

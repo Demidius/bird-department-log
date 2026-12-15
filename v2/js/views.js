@@ -110,14 +110,84 @@ function recHTML(r) {
   return `<button class="bl-rec g-${kGroup(r.k)} recbtn" data-rec="${r.id}">${badge(kGroup(r.k), kIcon(r.k), 'sm')}<div><b>${esc(recTitle(r))}</b><span>${esc(recWho(r))}</span>${r.note ? `<small class="nt">${esc(r.note.slice(0, 140))}</small>` : ''}<small>${esc(nameOf(r.by))}</small></div><span class="rside"><time>${r.f.nt ? '—' : fTime(r.at)}</time>${cm.length ? `<span class="cc ${nn ? 'hasnew' : ''}">${ic('chat', 12, 2.4)}${cm.length}${nn ? `<i>+${nn}</i>` : ''}</span>` : ''}</span></button>`;
 }
 function recsByDay(list) { let d = '', h = ''; for (const r of list) { const k = dayKey(r.at); if (k !== d) { d = k; h += `<div class="bl-day log-day">${relDay(r.at)}</div>`; } h += recHTML(r); } return h; }
+// One row per shared entry in the main journal only. Keep the original records for
+// individual history, search, comments, edits and undo.
+function journalRows(list) {
+  const groups = new Map(), rows = [];
+  for (const r of list) {
+    const f = r.f;
+    if (f.plan && f.batch) {
+      const planKey = JSON.stringify(['plan', r.department, f.batch]);
+      if (!groups.has(planKey)) { const row = []; groups.set(planKey, row); rows.push(row); }
+      groups.get(planKey).push(r);
+      continue;
+    }
+    // Older multi-select saves have the exact same event timestamp. Only infer
+    // these for automatic sub-second timestamps and near-simultaneous inserts.
+    const legacy = !f.multiId && !f.batch && r.by && r.at % 1000 && r.created &&
+      Math.abs(r.created - r.at) < 30000 && !f.plan && !f.via && !f.nt;
+    if (!r.sp || !r.bird || r.k === 'dept' || f.place || !(f.multiId || f.batch || legacy)) {
+      rows.push([r]); continue;
+    }
+    const fields = Object.keys(f).sort().map(k => [k, f[k]]);
+    const id = JSON.stringify([r.department, r.by, r.at, r.k, r.note, fields]);
+    let group = groups.get(id);
+    if (!group || group.some(x => x.bird === r.bird) || (legacy && Math.abs(group[0].created - r.created) > 10000)) {
+      group = []; groups.set(id, group); rows.push(group);
+    }
+    group.push(r);
+  }
+  return rows;
+}
+
+function sharedJournalHTML(rs) {
+  const r = rs[0], species = new Map();
+  for (const x of rs) {
+    if (!species.has(x.sp)) species.set(x.sp, []);
+    species.get(x.sp).push(x);
+  }
+  const names = [...species.keys()].map(id => spName(spBy(id)));
+  const summary = names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '');
+  const members = [...species].map(([id, entries]) => {
+    const heading = species.size > 1 ? `<div class="jr-species">${esc(spName(spBy(id)))}</div>` : '';
+    return heading + entries.map(x => {
+      const a = D.an.find(a => a.department === x.department && key(a.name) === key(x.bird));
+      const label = a ? [a.sex ? sexSym(a.sex) : '', suffix(a) || a.name, a.ring && !a.name.includes(a.ring) ? '· ' + a.ring : ''].filter(Boolean).join(' ') : x.bird;
+      const link = a ? `data-ani="${esc(a.id)}"` : `data-rec="${esc(x.id)}"`;
+      const comments = (D.com.get(x.id) || []).length;
+      return `<div class="jr-person"><button ${link}><span class="bl-av sm2">${a ? esc(anInit(a)) : '?'}</span><span>${esc(label)}</span></button>
+        <button data-rec="${esc(x.id)}" aria-label="${esc(L('Otwórz wpis', 'Открыть запись', 'Open entry') + ' · ' + label)}">${comments ? ic('chat', 13) + comments : ''}${ic('chev', 16)}</button></div>`;
+    }).join('');
+  }).join('');
+  const via = r.f.via ? `<small>${esc(plPathName(r.f.via))}</small>` : '';
+  return `<article class="bl-rec g-${kGroup(r.k)} jr-shared" data-rec="${esc(r.id)}">
+    ${badge(kGroup(r.k), kIcon(r.k), 'sm')}
+    <div class="jr-main">
+      <button class="jr-open" data-rec="${esc(r.id)}"><b>${esc(recTitle(r))}</b></button>
+      ${via}<details><summary><em class="spn">${esc(summary)}</em> <span class="jr-count">${esc(nAnimals(rs.length))} ${ic('chev', 15, 2.5)}</span></summary>
+        <div class="jr-list">${members}</div></details>
+      <button class="jr-open" data-rec="${esc(r.id)}">${r.note ? `<small class="nt">${esc(r.note.slice(0,140))}</small>` : ''}<small>${esc(nameOf(r.by))}</small></button>
+    </div><time>${r.f.nt ? '-' : fTime(r.at)}</time></article>`;
+}
+
+function journalDays(rows) {
+  let day = '', html = '';
+  for (const row of rows) {
+    const r = row[0], k = dayKey(r.at);
+    if (k !== day) { day = k; html += `<div class="bl-day log-day">${relDay(r.at)}</div>`; }
+    html += row.length === 1 ? recHTML(r) : r.f.plan ? batchHTML(row) : sharedJournalHTML(row);
+  }
+  return html;
+}
+
 function logsScreen() {
   const q = key(st.q);
   let list = D.rec.filter(r => st.flt === 'all' || kGroup(r.k) === st.flt);
   if (q) list = list.filter(r => key(recTitle(r) + ' ' + recWho(r) + ' ' + r.note + ' ' + r.bird).includes(q));
-  list = list.slice().sort((a, b) => b.at - a.at).slice(0, st.lim || 150);
+  const rows = journalRows(list.sort((a, b) => b.at - a.at)), limit = st.lim || 150;
   const chips = `<div class="chiprow"><div class="bl-chips nowrap"><button class="bl-chip" data-flt="all" aria-pressed="${st.flt === 'all'}">${L('Wszystkie', 'Все', 'All')}</button>${GROUPS.map(g => `<button class="bl-chip g-${g.id}" data-flt="${g.id}" aria-pressed="${st.flt === g.id}">${ic(g.ic, 15)}${g.n()}</button>`).join('')}</div></div>`;
   return `${head(L('Dziennik', 'Журнал', 'Journal'))}${offlineBar()}${chips}<div class="scroll"><label class="bl-search">${ic('search', 18)}<input id="q" type="search" value="${esc(st.q || '')}" placeholder="${L('Szukaj w dzienniku…', 'Поиск по журналу…', 'Search the journal…')}" autocomplete="off"></label>
-  ${list.length ? `<div class="stack">${recsByDay(list)}</div>${list.length >= (st.lim || 150) ? `<button class="bl-btn wide" data-more="1" style="margin-top:8px">${L('Pokaż więcej', 'Показать ещё', 'Show more')}</button>` : ''}` : emptyBox('list', L('Brak wpisów', 'Записей нет', 'No records'), L('Naciśnij „+”, aby dodać wpis.', 'Нажми «+», чтобы добавить запись.', 'Tap “+” to add a record.'))}</div>`;
+  ${list.length ? `<div class="stack">${journalDays(rows.slice(0, limit))}</div>${rows.length > limit ? `<button class="bl-btn wide" data-more="1" style="margin-top:8px">${L('Pokaż więcej', 'Показать ещё', 'Show more')}</button>` : ''}` : emptyBox('list', L('Brak wpisów', 'Записей нет', 'No records'), L('Naciśnij „+”, aby dodać wpis.', 'Нажми «+», чтобы добавить запись.', 'Tap “+” to add a record.'))}</div>`;
 }
 
 /* ---------- Calendar ---------- */
