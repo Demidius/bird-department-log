@@ -14,7 +14,9 @@ with sync_playwright() as pw:
         p.evaluate(ADD + "(arguments[0], arguments[1])".replace("arguments[0], arguments[1]", "%r, %r" % (names[0], [[30, 300, 'g'], [20, '0,32', 'kg'], [10, 344, 'g'], [5, 404, 'g']])))
         p.evaluate(ADD + "(%r, %r)" % (names[1], [[3, '2,5', 'kg']]))
         go = lambda n: (p.evaluate("n => go({scr: 'card', ani: D.an.find(a => a.name === n).id})", n), p.wait_for_timeout(300))
-        go(names[2]); assert p.locator('[data-wcfold]').count() == 0
+        go(names[2]); assert p.locator('[data-wcfold]').count() == 0 and p.locator('.wcnone').inner_text().split('\n')[-1] == 'brak ważeń', p.locator('.wcnone').inner_text()
+        p.locator('.wcnone').click(); p.wait_for_timeout(200); assert p.locator('.wcbox').count() == 0
+        p.locator('.wcnone').scroll_into_view_if_needed(); shot(p, f'weightchart-none-{w}')
         go(names[1]); assert p.locator('.wcsum').inner_text() == '2,5 kg', p.locator('.wcsum').inner_text()
         go(names[0])
         assert p.locator('[data-wcfold]').count() == 1 and p.locator('.wcsum').inner_text() == '+12 g/dzień', p.locator('.wcsum').inner_text()
@@ -39,4 +41,4 @@ with sync_playwright() as pw:
         p.close()
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
-print('weightchart passed: trend +12 g/dzień, single weight, no section without weighings, place before photos, chart and rows, kg→g, state kept, row opens record.')
+print('weightchart passed: trend +12 g/dzień, single weight, «brak ważeń» line that does not open, place before photos, chart and rows, kg→g, state kept, row opens record.')

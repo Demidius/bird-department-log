@@ -3,7 +3,7 @@
 // per day (between the last two weighings at least 12 h apart: «+12 g/dzień»), or the only weight if there is just one.
 // Open: a line chart of every weighing and the last weighings with the change; a row opens its record.
 // The data are the animal's own records with a weight (f.w + f.wu, default kg): «Ważenie», «Zabieg» with a weight, plans.
-// No weighings — no section.
+// No weighings — the line stays, says «brak ważeń» and does not open.
 const wcKey = () => 'v2wchart-' + (me || '');
 const wcOpen = () => store.get(wcKey()) === '1';
 const wcG = r => { const w = num(r.f && r.f.w); return w > 0 ? (r.f.wu === 'g' ? w : w * 1000) : null; };
@@ -32,7 +32,8 @@ function wcSvg(pts, big) {
   return `<svg class="wcsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Wykres masy', 'График веса', 'Weight chart')}">${grid}${area}${pts.length > 1 ? `<path d="${line}" class="wcl"/>` : ''}${dots}${xl}</svg>`;
 }
 function weightBlock(a) {
-  const pts = wcPoints(a); if (!pts.length) return '';
+  const pts = wcPoints(a);
+  if (!pts.length) return `<div class="sec wcsec wcnone"><span class="fchev">${ic('chev', 16, 2.6)}</span><span>${L('Wykres masy', 'График веса', 'Weight chart')}</span><span class="wcsum">${L('brak ważeń', 'нет взвешиваний', 'no weighings')}</span></div>`;
   const big = Math.max(...pts.map(p => p.g)) >= 2000, tr = wcTrend(pts), last = pts[pts.length - 1], open = wcOpen();
   const day = L('dzień', 'день', 'day');
   const sum = tr == null ? wcFmtW(last.g, big) : `${wcFmtD(tr, big)}/${day}`;
@@ -54,6 +55,7 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .wcsec .wcsum{flex:none;margin-left:auto;font:700 12.5px/1 var(--font-text)!important;letter-spacing:0!important;text-transform:none;padding:4px 9px;border-radius:999px;color:var(--ink-2);background:var(--soft)}
 .wcsec .wcsum.up{color:var(--keep);background:var(--keep-soft)}.wcsec .wcsum.down{color:var(--health);background:var(--health-soft)}
+.wcnone{align-items:center}.wcnone>span:nth-child(2){flex:1}.wcnone .fchev{flex:none;display:flex;align-items:center;margin:0 6px 0 -2px;opacity:.3}.wcnone .wcsum{font-weight:600!important;opacity:.8}
 .wcbox{padding:12px 12px 8px;border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-card)}
 .wcnow{display:flex;align-items:baseline;gap:8px;margin:0 2px 6px}.wcnow b{font:800 22px/1.1 var(--font-display)}.wcnow span{font:500 12.5px/1.3 var(--font-text);color:var(--muted)}
 .wcsvg{display:block;width:100%;max-width:560px;height:auto;overflow:visible}
