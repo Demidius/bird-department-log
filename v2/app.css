@@ -585,21 +585,31 @@ details[open] .jr-count svg{transform:rotate(-90deg)}
 }
 .cardscr .bl-row:has(> [data-delrec])>.bl-btn svg{width:16px;height:16px;flex:none}
 
-/* Weighing sheet: scroll dates, keep the animal visible. */
-.wg-form,.wg-grid{min-width:0;max-width:100%}
-.wg-grid{overflow:auto;max-height:52dvh;scroll-padding:98px 0 0 105px;border-radius:14px;background:var(--card);isolation:isolate}
-.wg-grid table{width:100%;border-spacing:0;font:600 13px/1.3 var(--font-text);font-variant-numeric:tabular-nums}
-.wg-grid th,.wg-grid td{padding:5px;border-bottom:1px solid var(--line);text-align:center}
-.wg-grid th{background:var(--card);position:sticky}
-.wg-grid thead th{top:0;z-index:2}
-.wg-grid th:first-child{left:0;min-width:94px;width:106px;max-width:106px;text-align:left;overflow-wrap:anywhere;box-shadow:1px 0 var(--line);padding:8px;z-index:1}
-.wg-grid thead th:first-child{z-index:3}
-.wg-grid th div{display:flex;align-items:center;min-width:155px}
-.wg-grid input,.wg-grid button{color:var(--ink);background:var(--soft);border:1px solid var(--ctl-line);border-radius:10px;padding:4px;min-height:40px;width:100%;font:600 13px/1.2 var(--font-text);min-width:0}
-.wg-grid button{border:0;background:none;color:var(--accent);cursor:pointer}
-.wg-grid th div button{flex:0 0 32px}
-.wg-grid td input{font-size:16px;text-align:center;min-height:44px}
-.wg-grid input:focus{outline:2px solid var(--accent)}
+/* Each animal has its own vertical list of measurements. */
+.wg-form,.wg-block{min-width:0;max-width:100%}
+.wg-block{padding:12px 9px 5px;background:var(--card);border-radius:16px;border:1px solid var(--line);container-type:inline-size}
+.wg-block>b{color:var(--animal,var(--ink));font:700 15px/1.3 var(--font-text);overflow-wrap:anywhere}
+.wg-line{display:grid;grid-template-columns:1.26fr .95fr 1fr 32px;gap:5px;margin:6px 0;font-variant-numeric:tabular-nums}
+.wg-label{color:var(--muted);font:600 12px/1.3 var(--font-text);text-align:center;margin-top:12px}
+.wg-line>*{min-width:0}
+.wg-line button,.wg-line input,.wg-more,.wg-picker button,.wg-picker input{font:600 14px/1.2 var(--font-text);padding:3px;min-height:44px;background:var(--soft);border:1px solid transparent;color:var(--ink);border-radius:11px;text-align:center;cursor:pointer}
+.wg-line input,.wg-picker input{background:var(--bg);border-color:var(--ctl-line);width:100%;font-size:16px;cursor:text}
+.wg-line .wg-remove{color:var(--health);background:none}
+.wg-more{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:0;background:none;color:var(--accent);border-top-color:var(--line)}
+@container (max-width:310px){.wg-line{gap:3px;grid-template-columns:1.32fr .96fr 1fr 28px}.wg-line button{font-size:12px;padding:1px}.wg-label{font-size:11px}}
+.wg-picker{width:min(360px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);padding:12px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);font:600 16px/1.3 var(--font-text);overflow:auto;margin:auto}
+.wg-picker::backdrop{background:#0009}
+.wg-month,.wg-actions{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.wg-month b{text-transform:capitalize}
+.wg-month button{width:44px;font-size:23px}
+.wg-actions button{flex:1}
+.wg-actions button:last-child,.wg-dates button[aria-pressed=true]{background:var(--fab);color:var(--on-fab)}
+.wg-dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;align-items:center;margin:10px 0;border-block:1px solid var(--line);padding:6px 0}
+.wg-dates span{padding:6px 0;color:var(--muted);font-size:12px}
+.wg-dates button{font-size:15px;min-height:42px;width:100%;padding:0;background:transparent}
+.wg-dates button[aria-current]{border-color:var(--ctl-line)}
+.wg-picker button:disabled{opacity:.34;cursor:default}
+.wg-picker input{margin:12px 0}
 .wg-new{margin:8px 0;align-self:stretch}
 .selbar{gap:5px;padding:7px;container-type:inline-size}
 .selbar .bl-btn{font-size:clamp(12px,3.8cqi,14px);white-space:nowrap;padding:0 7px;flex:none}
