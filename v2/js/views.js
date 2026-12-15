@@ -68,8 +68,7 @@ function nowStatusData(status) {
   const source = status.source(), young = status.id === 'young';
   const related = young ? source.flatMap(r => brdKids(r).kids) : source.map(r => anByName(r.bird));
   const animals = [...new Map(related.filter(a => a && a.status !== 'out').map(a => [a.id, a])).values()];
-  const count = young ? source.reduce((n, r) => n + (Number(r.f.n) || 1), 0) : animals.length;
-  return {source, animals, count};
+  return {source, animals, count: animals.length};
 }
 const counters = (active = '', count = 0) => `<div class="bl-counters">${NOW_STATUS.map(s => `<button class="bl-counter g-${s.group}" data-now-status="${s.id}" aria-pressed="${s.id === active}"><span class="t">${ic(s.icon, 17)}<b>${s.id === active ? count : nowStatusData(s).count}</b></span><span class="l">${s.title()}</span></button>`).join('')}</div>`;
 function nowScreen() {
@@ -98,7 +97,6 @@ function nowStatusScreen() {
       const severity = r ? `<small class="injury-level ${Number(r.f.sev) === 2 ? 'serious' : 'moderate'}">${esc(kName('injury'))} · ${esc(pick('sev', r.f.sev))}</small>` : '';
       return `<button class="bl-who flat2" data-ani="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc([suffix(a), a.ring].filter(Boolean).join(' · ') || sexSym(a.sex))}</small>${severity}</span><span class="sx">${ic('chev', 18)}</span></button>`;
     }).join('')}</div>` : '';
-    if (status.id === 'young' && count > animals.length) body += `<p class="empty">${L('Młode bez kart znajdziesz we wpisach.', 'Молодняк без карточек указан во вкладке «Записи».', 'Young without cards are listed in Records.')}</p>`;
     if (!body) body = `<p class="empty">${L('Brak zwierząt', 'Нет животных', 'No animals')}</p>`;
   }
   return `${topbar(`<b class="tbcat">${status.title()}</b>`)}${counters(status.id, count)}<div class="scroll"><div class="calsub"><div class="bl-seg two">${tabs.map(([id, label]) => `<button data-now-status-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}</div></div>${body}</div>`;

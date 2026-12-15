@@ -8,12 +8,12 @@ with sync_playwright() as pw:
     for width in (390, 1400):
         p = page(browser, w=width)
         ids = p.evaluate("""() => {
-            const [a, b, c, d, child] = D.an, at = Date.now() - 60000;
+            const [a, b, c, child, d] = D.an, at = Date.now() - 60000;
             const row = (id, animal, k, f = {}) => ({id, department: animal.department, k, type: k, sp: animal.species_id, bird: animal.name, at, by: me, note: '', f});
             D.rec = [row('rx1', a, 'tstart', {drug: 'Test A'}), row('rx2', a, 'tstart', {drug: 'Test B'}),
                 row('rx3', b, 'tstart', {drug: 'Test C'}), row('unrelated-health', c, 'injury'),
                 row('watch1', c, 'watch'), row('incub1', d, 'incub'),
-                row('young1', d, 'hatch', {n: 2, kids: [child.name]}), row('young2', a, 'birth', {n: 1})];
+                row('young1', b, 'hatch', {n: 2, kids: [child.name]}), row('young2', a, 'birth', {n: 1})];
             render();
             return [a.id, b.id, c.id, d.id, child.id];
         }""")
@@ -40,13 +40,18 @@ with sync_playwright() as pw:
         p.evaluate('history.back()')
         p.wait_for_function("st.scr === 'now'")
 
-        for status, count in [('watch', 1), ('incubation', 1), ('young', 3)]:
+        for status, count in [('watch', 1), ('incubation', 1), ('young', 1)]:
             counter = p.locator(f'[data-now-status={status}]')
             assert counter.locator('b').inner_text() == str(count)
             counter.click()
             if status == 'young':
                 assert p.locator(f'.stack [data-ani="{ids[4]}"]').count() == 1
-                assert p.get_by_text('Młode bez kart znajdziesz we wpisach.').count() == 1
+                assert p.locator('.stack .bl-who[data-ani]').count() == 1
+                p.evaluate("D.rec.push({...D.rec.find(r=>r.id==='young1'), id:'repeat'}); render()")
+                assert counter.locator('b').inner_text() == '1'
+                p.evaluate("D.rec.pop(); anByName(D.rec.find(r=>r.id==='young1').f.kids[0]).status='out'; render()")
+                assert counter.locator('b').inner_text() == '0'
+                assert p.locator('.stack .bl-who[data-ani]').count() == 0
             p.locator('[data-now-status-tab=records]').click()
             assert p.locator('.stack [data-rec]').count() == (2 if status == 'young' else 1)
             p.evaluate('history.back()')
