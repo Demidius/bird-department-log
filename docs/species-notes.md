@@ -77,3 +77,7 @@
 - Źródła: https://www.wildlifetrusts.org/wildlife-explorer/birds/pigeons-and-doves/stock-dove ; https://www.mapa.gob.es/es/ganaderia/temas/gestion-cinegetica/kcd_speciesaccounts_2021_11_14_tcm30-652349.pdf ; https://www.bto.org/learn/about-birds/birdfacts/stock-dove ; https://genomics.senescence.info/species/entry.php?species=Columba_oenas ; https://datazone.birdlife.org/country/factsheet/syria .
 - Inkubacja 16–18 dni, opuszczenie gniazda 20–30 dni. Średnia długość życia na wolności około 3 lat, nie maksymalna. Zdjęcie: jim.gifford, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:ColumbaOenas.jpg .
 - Dane dotyczące żywienia i utrzymania w zoo, zdrowia i rozpoznawania płci nie zostały uzupełnione z braku sprawdzonych źródeł dla gatunku.
+
+## 15.12.2026 - Anodorhynchus hyacinthinus
+- Гиацинтовый ара (Ara hiacyntowa). В карточке 9 источников, фото Jan Helebrant (Commons, CC0). Инкубация 27–30 дней по EAZA, в Пантанале Instituto Arara Azul указывает 28–30. Для вылета принято около 107 дней по наблюдениям [Instituto Arara Azul](https://www.institutoararaazul.org.br/especies/arara-azul/), [WPT](https://parrots.org/encyclopedia/hyacinth-macaws/) указывает 14 недель.
+- Для половой зрелости взята нижняя граница EAZA (5–6 лет, рис. 20), оценки расходятся (SeaWorld 2–4 года). Первое размножение в природе в 7–9 лет по Instituto Arara Azul. Сроки жизни ориентировочные, подтверждённый рекорд и средние отдельно для природы и зоопарков не установлены. Сведения о кормлении по WPT, местный рацион не указан.
