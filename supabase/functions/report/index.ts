@@ -189,7 +189,8 @@ function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end
       }
       html += "</div>" + table;
       for (const r of events) {
-        const when = (multiDay ? dmy(r.at) + " " : "") + hm(r.at);
+        const clock = r.f?.nt ? "" : hm(r.at);
+        const when = (multiDay ? dmy(r.at) + " " : "") + clock;
         const title = r.k === "obs" ? tr("Obserwacja", "Наблюдение", "Observation") : kindName(lang, r.k);
         const det = detail(r), by = common ? "" : author(r);
         const note = String(r.note || "");
@@ -197,7 +198,7 @@ function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end
         const rest = r.k === "tdose" && det && note.startsWith(det + " ") ? note.slice(det.length + 1) : note;
         const recUrl = SITE + "?n=rec:" + encodeURIComponent(r.id);
         const dateLine = multiDay ? `<span style="display:block;font-size:12px">${esc(dmy(r.at))}</span>` : "";
-        html += `<tr><td valign="top" width="${multiDay ? 70 : 44}" style="border-top:1px solid #e6edeb;padding:10px 9px 10px 12px;color:#4b625d;font-size:14px;line-height:22px;white-space:nowrap">${dateLine}${esc(hm(r.at))}</td>
+        html += `<tr><td valign="top" width="${multiDay ? 70 : 44}" style="border-top:1px solid #e6edeb;padding:10px 9px 10px 12px;color:#4b625d;font-size:14px;line-height:22px;white-space:nowrap">${dateLine}${esc(clock)}</td>
 <td valign="top" style="border-top:1px solid #e6edeb;padding:10px 12px 10px 0;font-size:15px;line-height:22px;overflow-wrap:anywhere">
 <a href="${esc(recUrl)}" style="font-size:14px;font-weight:bold;text-decoration:none;color:${colors[typeOf(r.k)] || colors.obs}">${esc(title)}</a>`;
         if (det) html += ` <strong>${esc(det)}</strong>`;

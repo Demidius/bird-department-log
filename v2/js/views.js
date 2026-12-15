@@ -129,6 +129,13 @@ function journalRows(list) {
     if (!r.sp || !r.bird || r.k === 'dept' || f.place || !(f.multiId || f.batch || legacy)) {
       rows.push([r]); continue;
     }
+    // A weighing column links individual values, even when weights and notes differ.
+    if (r.k === 'weigh' && f.multiId) {
+      const col = JSON.stringify(['weigh',r.department,r.by,r.at,f.multiId,!!f.nt]);
+      if (!groups.has(col)) { const row = []; groups.set(col,row); rows.push(row); }
+      groups.get(col).push(r);
+      continue;
+    }
     const fields = Object.keys(f).sort().map(k => [k, f[k]]);
     const id = JSON.stringify([r.department, r.by, r.at, r.k, r.note, fields]);
     let group = groups.get(id);
@@ -141,7 +148,8 @@ function journalRows(list) {
 }
 
 function sharedJournalHTML(rs) {
-  const r = rs[0], species = new Map();
+  const r = rs[0], species = new Map(), weighing = r.k === 'weigh';
+  const sharedNote = rs.every(x => x.note === r.note);
   for (const x of rs) {
     if (!species.has(x.sp)) species.set(x.sp, []);
     species.get(x.sp).push(x);
@@ -155,7 +163,7 @@ function sharedJournalHTML(rs) {
       const label = a ? [a.sex ? sexSym(a.sex) : '', suffix(a) || a.name, a.ring && !a.name.includes(a.ring) ? '· ' + a.ring : ''].filter(Boolean).join(' ') : x.bird;
       const link = a ? `data-ani="${esc(a.id)}"` : `data-rec="${esc(x.id)}"`;
       const comments = (D.com.get(x.id) || []).length;
-      return `<div class="jr-person"><button ${link}><span class="bl-av sm2">${a ? esc(anInit(a)) : '?'}</span><span>${esc(label)}</span></button>
+      return `<div class="jr-person"><button ${link}><span class="bl-av sm2">${a ? esc(anInit(a)) : '?'}</span><span>${esc(label)}${weighing ? ' · ' + esc(wFmt(x.f)) : ''}${!sharedNote && x.note ? `<small>${esc(x.note)}</small>` : ''}</span></button>
         <button data-rec="${esc(x.id)}" aria-label="${esc(L('Otwórz wpis', 'Открыть запись', 'Open entry') + ' · ' + label)}">${comments ? ic('chat', 13) + comments : ''}${ic('chev', 16)}</button></div>`;
     }).join('');
   }).join('');
@@ -163,10 +171,10 @@ function sharedJournalHTML(rs) {
   return `<article class="bl-rec g-${kGroup(r.k)} jr-shared" data-rec="${esc(r.id)}">
     ${badge(kGroup(r.k), kIcon(r.k), 'sm')}
     <div class="jr-main">
-      <button class="jr-open" data-rec="${esc(r.id)}"><b>${esc(recTitle(r))}</b></button>
+      <button class="jr-open" data-rec="${esc(r.id)}"><b>${esc(weighing ? kName(r.k) : recTitle(r))}</b></button>
       ${via}<details><summary><em class="spn">${esc(summary)}</em> <span class="jr-count">${esc(nAnimals(rs.length))} ${ic('chev', 15, 2.5)}</span></summary>
         <div class="jr-list">${members}</div></details>
-      <button class="jr-open" data-rec="${esc(r.id)}">${r.note ? `<small class="nt">${esc(r.note.slice(0,140))}</small>` : ''}<small>${esc(nameOf(r.by))}</small></button>
+      <button class="jr-open" data-rec="${esc(r.id)}">${sharedNote && r.note ? `<small class="nt">${esc(r.note.slice(0,140))}</small>` : ''}<small>${esc(nameOf(r.by))}</small></button>
     </div><time>${r.f.nt ? '-' : fTime(r.at)}</time></article>`;
 }
 

@@ -24,7 +24,7 @@ $('#toast').addEventListener('click', e => { if (e.target.closest('[data-undo]')
 const NAVK = ['scr', 'ani', 'plc', 'sp', 'rec', 'recFeeding', 'nowStatus', 'nowStatusTab'];
 const navOf = () => Object.fromEntries(NAVK.map(k => [k, st[k]]));
 const overlayOpen = () => !!(st.add || st.ed || st.tmenu || st.wmenu || st.feedMenu || st.msheet || st.uform || st.gal || st.splitGroup || st.ph >= 0 || st.lbx || st.cf);
-const addDirty = () => { const f = st.add; return !!(f && f.step !== 'menu' && f.step !== 'kids' && (String(f.note || '').trim() || f.feedDraft?.dirty || Object.keys(f.fv).some(k => !['cnt', 'wu'].includes(k) && f.fv[k] != null && f.fv[k] !== '' && !(Array.isArray(f.fv[k]) && !f.fv[k].length)) || (f.files || []).length || (f.mv && (f.mv.to || f.mv.proc.length)))); };
+const addDirty = () => { const f = st.add; return !!(f && f.step !== 'menu' && f.step !== 'kids' && (String(f.note || '').trim() || f.feedDraft?.dirty || f.weighDays?.some(d => Object.values(d.weights).some(Boolean)) || Object.keys(f.fv).some(k => !['cnt', 'wu'].includes(k) && f.fv[k] != null && f.fv[k] !== '' && !(Array.isArray(f.fv[k]) && !f.fv[k].length)) || (f.files || []).length || (f.mv && (f.mv.to || f.mv.proc.length)))); };
 function closeTop() {
   if (st.cf) { if (st.cf === 'ask') askDone(false); st.cf = ''; return; }
   if (st.lbx) { st.lbx = ''; return; }
@@ -187,10 +187,19 @@ document.addEventListener('click', async e => {
   // add flow
   if (d.fab) { newAdd({step: 'menu'}); return render(); }
   if (d.menu) { if (d.menu === 'animal') { st.multi = new Set(); st.wq = ''; f.step = 'who'; f.target = 'animal'; } if (d.menu === 'places') { f.step = 'places'; f.target = 'place'; } if (d.menu === 'free') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept'}); return render(); }
-  if (d.step != null && f) { f.step = d.step; f.err = ''; if (d.step === 'who') f.target = 'animal'; return render(); }
+  if (d.step != null && f) {
+    if (f.weighPick && f.step === 'who') {
+      st.multi = new Set(f.weighPick); delete f.weighPick; f.step = 'form'; return render();
+    }
+    f.step = d.step; f.err = ''; if (d.step === 'who') f.target = 'animal'; return render(); }
   if (d.ck) { st.multi.has(d.ck) ? st.multi.delete(d.ck) : st.multi.add(d.ck); return render(); }
   if (d.ckall != null) { const list = anActive().filter(a => (anEncl(a) || '') === d.ckall), all = list.every(a => st.multi.has(a.id)); list.forEach(a => all ? st.multi.delete(a.id) : st.multi.add(a.id)); return render(); }
   if (d.ckclear) { st.multi = new Set(); return render(); }
+  if (d.gomulti && f.weighPick && st.multi.size) {
+    f.target = st.multi.size === 1 ? 'animal' : 'multi';
+    f.ani = [...st.multi][0]; f.step = 'form'; delete f.weighPick;
+    return render();
+  }
   if (d.gomulti) { if (st.multi.size === 1) { f.target = 'animal'; f.ani = [...st.multi][0]; st.multi = new Set(); } else f.target = 'multi'; f.step = 'what'; f.from = 'who'; return render(); }
   if (d.pickplc) { st.add = null; go({scr: 'pcard', plc: d.pickplc}); return; }
   if (d.add) { newAdd(d.add === 'an' ? {step: 'what', target: 'animal', ani: st.ani, from: 'card'} : {step: 'what', target: 'place', plc: st.plc, from: 'card'}); return render(); }

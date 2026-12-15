@@ -97,7 +97,7 @@ function stepWho() {
   const q = key(st.wq), sel = st.multi;
   return `<label class="bl-search">${ic('search', 18)}<input id="wq" type="search" value="${esc(st.wq || '')}" placeholder="${L('Gatunek, imię, obrączka, woliera…', 'Вид, кличка, кольцо, вольер…', 'Species, name, ring, enclosure…')}" autocomplete="off"></label>
   <div class="plist">${animalsByPlace(true, q)}</div>
-  ${sel.size ? `<div class="selbar"><span><b>${sel.size}</b> ${L('zaznaczone', 'выбрано', 'selected')}</span><button class="bl-btn" data-ckclear="1">${L('Wyczyść', 'Сбросить', 'Clear')}</button><button class="bl-btn selgo" data-gomulti="1">${L('Zapisz', 'Записать', 'Record')}</button></div>` : ''}`;
+  ${sel.size ? `<div class="selbar"><span><span>${L('Wybrano', 'Выбрано', 'Selected')}: </span><b>${sel.size}</b></span><button class="bl-btn" data-ckclear="1">${L('Wyczyść', 'Сбросить', 'Clear')}</button><button class="bl-btn selgo" data-gomulti="1">${F().pmv ? L('Dalej','Далее','Next') : L('Dodaj dla wybranych','Добавить для выбранных','Add for selected')}</button></div>` : ''}`;
 }
 function stepWhat() {
   const f = F(), groups = f.target === 'place' ? ['health', 'obs', 'keep'] : ['health', 'obs', 'breed', 'keep'], m = tgtMammal(), b = tgtBird();

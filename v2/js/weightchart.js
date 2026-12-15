@@ -48,7 +48,8 @@ photoBlock = function (kind, id, ownerType) {
   const h = _photoBlockWc.apply(this, arguments);
   if (kind !== 'an') return h;
   const a = typeof anById === 'function' ? anById(id) : null;
-  return (a ? weightBlock(a) : '') + h;
+  const add = a && canWrite() && a.status !== 'out' ? `<button class="bl-btn wide wg-new" data-wg-new="${esc(a.id)}">${ic('plus',17)}${L('Dodaj ważenie','Добавить взвешивание','Add weighing')}</button>` : '';
+  return (a ? weightBlock(a) : '') + add + h;
 };
 document.addEventListener('click', e => { if (!e.target.closest('[data-wcfold]')) return; e.preventDefault(); e.stopImmediatePropagation(); store.set(wcKey(), wcOpen() ? '0' : '1'); render(); }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-wcfold]')) { e.preventDefault(); e.target.click(); } });
