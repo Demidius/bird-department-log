@@ -24,10 +24,11 @@ const rpWhen = r => {
 const rpWhat = r => { const t = r.kinds || []; return t.length === RP_TYPES().length ? L('wszystko', 'всё', 'everything') : RP_TYPES().filter(x => t.includes(x[0])).map(x => x[1].toLowerCase()).join(', '); };
 const rpPeriod = r => r.freq === 'week' ? L('ostatnie 7 dni', 'последние 7 дней', 'the last 7 days') : r.freq === 'month' ? L('ostatni miesiąc', 'последний месяц', 'the last month') : L('poprzedni dzień', 'прошедший день', 'the previous day');
 
+const rpInventory = () => L('Spis zwierząt działu', 'Список животных отдела', 'Department animal inventory');
 function reportsScreen() {
   if (!isAdmin() || !RP.on) return moreScreen();
   const row = r => `<button class="mrow rprow${r.active ? '' : ' off'}" data-rpedit="${esc(r.id)}"><span class="mic2">${ic('clipboard', 20)}</span><span class="mt"><b>${esc(r.email)}</b>
-    <small>${esc(rpWhen(r))} · ${esc((r.departments || []).map(departmentName).join(', '))}</small><small>${esc(rpWhat(r))}</small>
+    <small>${esc(rpWhen(r))} · ${esc((r.departments || []).map(departmentName).join(', '))}</small><small>${esc(rpWhat(r))}${r.include_inventory ? ' · ' + rpInventory() : ''}</small>
     <small class="${r.last_error ? 'rperr' : ''}">${!r.active ? L('wyłączony', 'выключен', 'off') : r.last_error ? L('błąd: ', 'ошибка: ', 'error: ') + esc(r.last_error) : r.last_sent ? L('ostatnio wysłany ', 'последний отправлен ', 'last sent ') + fDate(new Date(r.last_sent).getTime()) + ' ' + fTime(new Date(r.last_sent).getTime()) + (r.last_count != null ? ' · ' + r.last_count + ' ' + L('wpisów', 'записей', 'records') : '') : L('jeszcze nie wysłany', 'ещё не отправлялся', 'not sent yet')}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>`;
   return `${head(L('Raporty e-mail', 'Отчёты на почту', 'E-mail reports'))}<div class="scroll">
   <p class="tip" style="margin:0 2px 10px">${L('Raport z dziennika przychodzi sam na wskazany adres. Ustawia go administrator.', 'Отчёт по журналу сам приходит на указанную почту. Настраивает администратор.', 'A journal report arrives by itself at the given address. Set up by the administrator.')}</p>
@@ -42,6 +43,7 @@ function rpSheet() {
   <label class="bl-field"><span>${L('Adres e-mail', 'Адрес почты', 'E-mail address')}</span><input class="inp" type="email" id="rpemail" value="${esc(v.email)}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@example.com"></label>
   ${fld(L('Dział', 'Отдел', 'Department'), `<div class="bl-chips">${JOURNAL_DEPARTMENTS.map(d => chip('rpdep', d, v.departments.includes(d), esc(departmentName(d)))).join('')}</div>`)}
   ${fld(L('Co ma być w raporcie', 'Что включать в отчёт', 'What to include'), `<div class="bl-chips">${chip('rpall', 1, all, L('Wszystko', 'Всё', 'Everything'))}${RP_TYPES().map(([k, t]) => chip('rpkind', k, v.kinds.includes(k), esc(t))).join('')}</div>`)}
+  <button class="tgl2 ${v.include_inventory ? 'on' : ''}" role="checkbox" aria-checked="${!!v.include_inventory}" data-rpinventory="1"><span class="box">${v.include_inventory ? ic('check', 14, 3) : ''}</span><span><b>${rpInventory()}</b><small>${L('Tabela w wiadomości i link do pliku Word na 7 dni', 'Таблица в письме и ссылка на Word на 7 дней', 'Table in the email and a Word download link valid for 7 days')}</small></span></button>
   ${fld(L('Jak często', 'Как часто', 'How often'), `<div class="bl-seg three">${RP_FREQ().map(([k, t]) => `<button data-rpfreq="${k}" aria-pressed="${v.freq === k}">${t}</button>`).join('')}</div>`)}
   ${v.freq === 'week' ? fld(L('Dzień tygodnia', 'День недели', 'Day of the week'), `<div class="bl-chips">${RP_WD().map((t, i) => chip('rpwd', i, v.weekday === i, t)).join('')}</div>`) : ''}
   ${v.freq === 'month' ? fld(L('Dzień miesiąca', 'Число месяца', 'Day of the month'), `<div class="numrow"><input class="inp" id="rpmd" inputmode="numeric" value="${esc(v.month_day)}" placeholder="1"><em>1–28</em></div>`) : ''}
@@ -53,8 +55,8 @@ function rpSheet() {
   <div class="rpfoot">${f.id ? `<div class="bl-row" style="gap:8px"><button class="bl-btn" style="flex:1" data-rptest="1" ${f.busy ? 'disabled' : ''}>${ic('share', 17)}${L('Wyślij próbny', 'Отправить пробный', 'Send a test')}</button><button class="bl-btn danger" style="flex:1" data-rpdel="1" ${f.busy ? 'disabled' : ''}>${ic('x', 17)}${L('Usuń', 'Удалить', 'Delete')}</button></div>` : ''}
   <button class="bl-btn solid save wide" style="background:var(--fab);color:var(--on-fab);margin-top:8px" data-rpsave="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button></div></div>`;
 }
-const rpOpen = r => { st.rform = {id: r ? r.id : null, err: '', busy: 0, v: r ? {email: r.email, departments: (r.departments || []).slice(), kinds: (r.kinds || []).slice(), freq: r.freq || 'day', weekday: r.weekday ?? 0, month_day: r.month_day || 1, hour: r.hour ?? 7, lang: r.lang || 'pl', active: r.active !== false}
-  : {email: '', departments: visibleDepartments().slice(0, 1), kinds: RP_TYPES().map(x => x[0]), freq: 'day', weekday: 0, month_day: 1, hour: 7, lang: lang, active: true}};
+const rpOpen = r => { st.rform = {id: r ? r.id : null, err: '', busy: 0, v: r ? {include_inventory: !!r.include_inventory, email: r.email, departments: (r.departments || []).slice(), kinds: (r.kinds || []).slice(), freq: r.freq || 'day', weekday: r.weekday ?? 0, month_day: r.month_day || 1, hour: r.hour ?? 7, lang: r.lang || 'pl', active: r.active !== false}
+  : {include_inventory: false, email: '', departments: visibleDepartments().slice(0, 1), kinds: RP_TYPES().map(x => x[0]), freq: 'day', weekday: 0, month_day: 1, hour: 7, lang: lang, active: true}};
   history.pushState({v2: 1, nav: navOf()}, ''); render(); };
 const rpRead = () => { const f = st.rform, v = f.v, e = $('#rpemail'), m = $('#rpmd'), h = $('#rphour'); if (e) v.email = e.value.trim(); if (m) v.month_day = m.value.trim(); if (h) v.hour = +h.value; };
 async function rpSave() {
@@ -63,7 +65,7 @@ async function rpSave() {
   if (!v.departments.length) return err(L('Wybierz dział', 'Выбери отдел', 'Choose the department'));
   if (!v.kinds.length) return err(L('Wybierz, co ma być w raporcie', 'Выбери, что включать в отчёт', 'Choose what to include'));
   const md = +v.month_day; if (v.freq === 'month' && !(Number.isInteger(md) && md >= 1 && md <= 28)) return err(L('Dzień miesiąca: 1–28', 'Число месяца: 1–28', 'Day of the month: 1–28'));
-  const row = {email: v.email.toLowerCase(), departments: v.departments, kinds: RP_TYPES().map(x => x[0]).filter(k => v.kinds.includes(k)), freq: v.freq,
+  const row = {include_inventory: v.include_inventory, email: v.email.toLowerCase(), departments: v.departments, kinds: RP_TYPES().map(x => x[0]).filter(k => v.kinds.includes(k)), freq: v.freq,
     weekday: v.freq === 'week' ? v.weekday : null, month_day: v.freq === 'month' ? md : null, hour: v.hour, lang: v.lang, active: v.active};
   f.busy = 1; f.err = ''; render();
   try {
@@ -80,7 +82,15 @@ async function rpDelete() {
   render();
 }
 async function rpTest() {
-  const f = st.rform; if (!f || !f.id) return; f.busy = 1; f.err = ''; render();
+  const f = st.rform; if (!f || !f.id) return;
+  rpRead();
+  const saved = RP.list.find(r => r.id === f.id);
+  if (!saved || !!saved.include_inventory !== f.v.include_inventory || saved.email !== f.v.email ||
+      String(saved.departments) !== String(f.v.departments)) {
+    f.err = L('Najpierw zapisz zmiany.', 'Сначала сохрани изменения.', 'Save changes first.');
+    return render();
+  }
+  f.busy = 1; f.err = ''; render();
   try {
     const {data, error} = await sb.functions.invoke('report', {body: {action: 'test', id: f.id}});
     let code = data && data.error; if (error) { try { code = (await error.context.json()).error; } catch (x) { code = 'server'; } }
@@ -99,7 +109,7 @@ moreScreen = function () {
   return h.slice(0, e) + `<button class="mrow" data-scr="reports"><span class="mic2">${ic('clipboard', 20)}</span><span class="mt"><b>${L('Raporty e-mail', 'Отчёты на почту', 'E-mail reports')}</b><small>${L('dziennik na pocztę: codziennie, co tydzień, co miesiąc', 'журнал на почту: каждый день, неделю, месяц', 'the journal by e-mail: daily, weekly, monthly')}</small></span>${n ? `<em>${n}</em>` : ''}<span class="chev">${ic('chev', 16, 2.4)}</span></button>` + h.slice(e);
 };
 document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-rpedit],[data-rpnew],[data-rpclose],[data-rpdep],[data-rpkind],[data-rpall],[data-rpfreq],[data-rpwd],[data-rplang],[data-rpactive],[data-rpsave],[data-rpdel],[data-rptest]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-rpedit],[data-rpnew],[data-rpclose],[data-rpdep],[data-rpkind],[data-rpall],[data-rpfreq],[data-rpwd],[data-rplang],[data-rpinventory],[data-rpactive],[data-rpsave],[data-rpdel],[data-rptest]'); if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation(); const d = b.dataset, f = st.rform;
   if (d.rpnew) return rpOpen(null);
   if (d.rpedit) return rpOpen(RP.list.find(r => r.id === d.rpedit));
@@ -115,6 +125,7 @@ document.addEventListener('click', async e => {
   if (d.rpfreq) v.freq = d.rpfreq;
   if (d.rpwd != null) v.weekday = +d.rpwd;
   if (d.rplang) v.lang = d.rplang;
+  if (d.rpinventory) v.include_inventory = !v.include_inventory;
   if (d.rpactive) v.active = !v.active;
   render();
 }, true);

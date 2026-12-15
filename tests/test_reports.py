@@ -13,6 +13,8 @@ with sync_playwright() as pw:
     assert p.locator('.bl-nav [data-scr=more][aria-current=page]').count() == 1
     click(p, '[data-rpnew]', t=300); assert p.locator('.rpsh').count() == 1
     shot(p, 'rp_new')
+    assert p.locator('[data-rpinventory]').get_attribute('aria-checked') == 'false'
+    click(p, '[data-rpinventory]', t=150)
     click(p, '[data-rpsave]', t=300); assert 'e-mail' in p.locator('.rpsh .err').inner_text()
     p.fill('#rpemail', 'Kierownik@Example.com')
     click(p, '[data-rpall]', t=150); click(p, '[data-rpsave]', t=300); assert 'raporcie' in p.locator('.rpsh .err').inner_text()
@@ -21,12 +23,14 @@ with sync_playwright() as pw:
     shot(p, 'rp_form')
     click(p, '[data-rpsave]', t=500)
     r = p.evaluate("__mock.db.report_subs[0]")
+    assert r["include_inventory"] is True
     assert (r['email'], r['departments'], r['kinds'], r['freq'], r['hour'], r['lang'], r['active']) == ('kierownik@example.com', ['ptaszarnia'], ['health', 'move', 'obs'], 'day', 6, 'ru', True), r
     assert p.locator('.rpsh').count() == 0 and p.locator('.rprow').count() == 1
     row = p.locator('.rprow').inner_text(); assert 'kierownik@example.com' in row and '06:00' in row and 'Codziennie' in row, row
     shot(p, 'rp_list')
     # edit → weekly on Friday, test send, back closes the sheet
     click(p, '.rprow', t=300); click(p, '[data-rpfreq=week]', t=150); click(p, '[data-rpwd="4"]', t=150)
+    assert p.locator('[data-rpinventory]').get_attribute('aria-checked') == 'true'
     assert 'ostatnie 7 dni' in p.locator('.rpsh').inner_text()
     sb = p.evaluate("(() => { const b = document.querySelector('[data-rpsave]').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })()")
     assert sb, 'save button must be visible on the phone'
@@ -36,6 +40,7 @@ with sync_playwright() as pw:
     assert p.evaluate("__mock.calls.some(c => c.name === 'report' && c.body.action === 'test')")
     click(p, '[data-rpsave]', t=500)
     r = p.evaluate("__mock.db.report_subs[0]"); assert (r['freq'], r['weekday'], r['month_day']) == ('week', 4, None), r
+    assert r["include_inventory"] is True
     click(p, '.rprow', t=300); p.go_back(); p.wait_for_timeout(300); assert p.locator('.rpsh').count() == 0 and p.evaluate("st.scr") == 'reports'
     # monthly day out of range, then delete
     click(p, '.rprow', t=300); click(p, '[data-rpfreq=month]', t=150); p.fill('#rpmd', '31'); click(p, '[data-rpsave]', t=300)
@@ -50,3 +55,4 @@ with sync_playwright() as pw:
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
 print('reports passed: admin screen, form, validation, saved row, weekly edit, test send, back, delete; staff has no access.')
+

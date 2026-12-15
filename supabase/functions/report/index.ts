@@ -6,6 +6,7 @@
 // Mail: OVH_REPORT_PASSWORD enables Zimbra. Scheduled reports can use Gmail if OVH preflight fails.
 // Records are read with the service role but only of the report's departments and types; the text is escaped.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
+import { inventory, inventoryMail, inventoryWord } from "./inventory.ts";
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const TZ = "Europe/Warsaw", DAY = 864e5, SITE = "https://zoojournal.pl/", MAX_ROWS = 400;
@@ -288,6 +289,43 @@ async function mailer(test: boolean) {
   return transport("smtp.gmail.com", user, pass.replace(/\s+/g, "")).send;
 }
 
+const BUCKET = "report-inventory";
+async function cleanInventory(db: Row, now: number) {
+  const bucket = db.storage.from(BUCKET);
+  const {data, error} = await bucket.list("", {limit: 100, sortBy: {column: "created_at", order: "asc"}});
+  if (error) throw error;
+  const old = data.filter((x: Row) => Date.parse(x.created_at) < now - 8 * DAY).map((x: Row) => x.name);
+  if (old.length && (await bucket.remove(old)).error) throw new Error("Inventory cleanup");
+}
+
+async function prepare(db: Row, sub: Row, prof: Map<string, Row>, now: number, test: boolean) {
+  const { start, end } = period(sub, now);
+  const report = build(sub, await recordsFor(db, sub, start, end), prof, start, end, test);
+  if (!sub.include_inventory) return report;
+  const deps = sub.departments;
+  const [animals, species, places, events] = await Promise.all([
+    all(() => db.from("collection").select("id,department,status,name,ring,note,arrived,species_id,sex,grp,encl,encl_at")
+      .in("department", deps).neq("status", "out").order("id")),
+    all(() => db.from("species").select("id,name_pl,name_ru,name_en,latin").order("id")),
+    all(() => db.from("enclosures").select("id,department,name,names,parent_id").in("department", deps).order("id")),
+    all(() => db.from("records").select("id,department,bird,event_at,type,f").in("department", deps)
+      .lte("event_at", new Date(now).toISOString()).or("type.eq.expo,f->>k.eq.expo,f->>w.not.is.null").order("event_at").order("id")),
+  ]);
+  const inv = inventory(sub.lang, deps, dmy(now), animals, species, places, events);
+  const bucket = db.storage.from(BUCKET), name = crypto.randomUUID() + ".docx";
+  const file = inventoryWord(inv);
+  const upload = await bucket.upload(name, file, {contentType: file.type, cacheControl: "0"});
+  if (upload.error) throw upload.error;
+  const signed = await bucket.createSignedUrl(name, 7 * 86400, {download: "ZooJournal-" + dmy(now) + ".docx"});
+  if (!signed.data?.signedUrl) throw signed.error || new Error("Inventory link unavailable");
+  const extra = inventoryMail(inv, signed.data.signedUrl);
+  // Keep the link visible even if a mail reader clips a long message.
+  report.html = report.html.replace("</h1>", () => "</h1><p>" + extra.link + "</p>")
+    .replace('<a class="action"', () => extra.table + '<a class="action"');
+  report.text += "\n" + extra.text;
+  return report;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -307,7 +345,7 @@ Deno.serve(async (req: Request) => {
       if (!sub) return json({ error: "not_found" }, 404);
       const send = await mailer(true);
       if (!send) return json({ error: "not_configured" }, 400);
-      const { start, end } = period(sub, now), b = build(sub, await recordsFor(db, sub, start, end), await profiles(), start, end, true);
+      const b = await prepare(db, sub, await profiles(), now, true);
       try { await send(sub.email, b); } catch { console.log("test send failed"); return json({ error: "send_failed" }, 502); }
       return json({ ok: true, sent: 1, count: b.count });
     }
@@ -318,6 +356,7 @@ Deno.serve(async (req: Request) => {
     const { data: subs } = await db.from("report_subs").select("*").eq("active", true);
     const due = (subs || []).filter((s: Row) => s.hour === p.h && (s.freq === "day" || (s.freq === "week" && s.weekday === wd) || (s.freq === "month" && s.month_day === p.d))
       && !(s.last_sent && now - Date.parse(s.last_sent) < 20 * 3600e3));
+    if (p.h === 3) await cleanInventory(db, now).catch(() => console.warn("Inventory cleanup failed"));
     if (!due.length) return json({ sent: 0 });
     const send = await mailer(false);
     const prof = await profiles();
@@ -325,7 +364,7 @@ Deno.serve(async (req: Request) => {
     for (const s of due) {
       if (!send) { await db.from("report_subs").update({ last_error: "SMTP unavailable" }).eq("id", s.id); continue; }
       try {
-        const { start, end } = period(s, now), b = build(s, await recordsFor(db, s, start, end), prof, start, end, false);
+        const b = await prepare(db, s, prof, now, false);
         await send(s.email, b); sent++;
         await db.from("report_subs").update({ last_sent: new Date(now).toISOString(), last_count: b.count, last_error: null }).eq("id", s.id);
       } catch {
