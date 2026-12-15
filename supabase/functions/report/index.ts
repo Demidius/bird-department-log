@@ -1,15 +1,15 @@
 // E-mail reports of the bird department journal (v2/js/reports.js, table public.report_subs, migration 20261212_report_subs.sql).
 // action 'tick' — pg_cron every hour (header x-notify-secret = Vault 'notify_secret', read via rpc notify_keys): each active report
-//   whose hour (and weekday / day of the month) is now in Europe/Warsaw gets the records of the finished period:
-//   day — yesterday, week — the last 7 days, month — since the same day of the previous month (up to today 00:00).
-// action 'test' — a signed-in admin (JWT) sends one report now (same period), the subject starts with «[test]».
+//   sends the completed [previous scheduled cutoff, current cutoff) interval in Europe/Warsaw.
+// action 'test' previews the interval since the last scheduled cutoff without changing last_sent.
 // Mail: OVH_REPORT_PASSWORD enables Zimbra. Scheduled reports can use Gmail if OVH preflight fails.
 // Records are read with the service role but only of the report's departments and types; the text is escaped.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
+import { period, isDue, cleanupHour, hm, dmy } from "./period.ts";
 import { inventory, inventoryMail, inventoryExcel } from "./inventory.ts";
 import nodemailer from "npm:nodemailer@6.9.16";
 
-const TZ = "Europe/Warsaw", DAY = 864e5, SITE = "https://zoojournal.pl/", MAX_ROWS = 400;
+const DAY = 864e5, SITE = "https://zoojournal.pl/", MAX_ROWS = 400;
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -21,24 +21,6 @@ type Row = Record<string, any>;
 type Lang = "pl" | "ru" | "en";
 const L = (lang: Lang, pl: string, ru: string, en: string) => lang === "ru" ? ru : lang === "en" ? en : pl;
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/* ---------- Warsaw time ---------- */
-const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const parts = (ms: number) => { const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, mi: +p.minute }; };
-const wall = (y: number, m: number, d: number, h = 0, mi = 0) => { // Warsaw wall time → epoch ms
-  const guess = Date.UTC(y, m - 1, d, h, mi), q = parts(guess), off = Date.UTC(q.y, q.m - 1, q.d, q.h, q.mi) - guess;
-  const t = guess - off, q2 = parts(t), off2 = Date.UTC(q2.y, q2.m - 1, q2.d, q2.h, q2.mi) - t;
-  return guess - off2;
-};
-const midnight = (ms: number) => { const p = parts(ms); return wall(p.y, p.m, p.d); };
-const dmy = (ms: number) => { const p = parts(ms); return `${String(p.d).padStart(2, "0")}.${String(p.m).padStart(2, "0")}.${p.y}`; };
-const hm = (ms: number) => { const p = parts(ms); return `${String(p.h).padStart(2, "0")}:${String(p.mi).padStart(2, "0")}`; };
-const weekday = (ms: number) => { const p = parts(ms); return (new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() + 6) % 7; }; // 0 = Monday
-function period(r: Row, now: number) {
-  const end = midnight(now), e = parts(end);
-  const start = r.freq === "week" ? wall(e.y, e.m, e.d - 7) : r.freq === "month" ? wall(e.y, e.m - 1, e.d) : wall(e.y, e.m, e.d - 1);
-  return { start, end };
-}
 
 /* ---------- labels ---------- */
 const KIND: Record<string, [string, string, string]> = {
@@ -111,13 +93,11 @@ const colors: Record<string, string> = {
 function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end: number, test: boolean): Built {
   const lang = (sub.lang || "pl") as Lang, multiDay = dmy(start) !== dmy(end - 1);
   const tr = (pl: string, ru: string, en: string) => L(lang, pl, ru, en);
-  const span = multiDay ? `${dmy(start)} - ${dmy(end - 1)}` : dmy(start);
+  const span = `${dmy(start)} ${hm(start)} - ${dmy(end)} ${hm(end)}`;
   const title = sub.freq === "month" ? tr("Raport miesięczny", "Рапорт за месяц", "Monthly report")
     : sub.freq === "week" ? tr("Raport tygodniowy", "Рапорт за неделю", "Weekly report")
     : tr("Raport dzienny", "Рапорт за день", "Daily report");
   const subject = `${test ? "[test] " : ""}ZooJournal - ${title} · ${span}`;
-  const date = multiDay ? span : new Intl.DateTimeFormat(tr("pl-PL", "ru-RU", "en-GB"),
-    { timeZone: TZ, dateStyle: "full" }).format(start).replace(/^./u, (c) => c.toUpperCase());
   const cardLabel = tr("Otwórz kartę zwierzęcia", "Перейти к карточке животного", "Open animal record");
   const author = (r: Row) => {
     const p = prof.get(r.by);
@@ -150,7 +130,7 @@ function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end
 <div class="pad" style="background:#104c40;color:#fff;padding:22px 26px;border-radius:16px 16px 0 0">
 <strong style="font-size:17px;color:#e3fcf1">ZooJournal</strong>${test ? ' &nbsp; <small style="color:#d1ede2">TEST</small>' : ""}
 <h1 style="font-size:28px;line-height:34px;margin:14px 0 3px;color:#fff">${esc(title)}</h1>
-<div style="color:#d1ede2;font-size:16px">${esc(date)}</div></div><div class="pad" style="padding:2px 26px 24px">`;
+<div style="color:#d1ede2;font-size:16px">${esc(span)}</div></div><div class="pad" style="padding:2px 26px 24px">`;
   let text = `${subject}\n`;
   const more = Math.max(0, recs.length - MAX_ROWS);
   if (more) {
@@ -299,7 +279,7 @@ async function cleanInventory(db: Row, now: number) {
 }
 
 async function prepare(db: Row, sub: Row, prof: Map<string, Row>, now: number, test: boolean) {
-  const { start, end } = period(sub, now);
+  const { start, end } = period(sub, now, test);
   const report = build(sub, await recordsFor(db, sub, start, end), prof, start, end, test);
   if (!sub.include_inventory) return report;
   const deps = sub.departments;
@@ -352,11 +332,9 @@ Deno.serve(async (req: Request) => {
 
     const { data: keys } = await db.rpc("notify_keys");
     if (!keys?.notify_secret || req.headers.get("x-notify-secret") !== keys.notify_secret) return json({ error: "unauthorized" }, 401);
-    const p = parts(now), wd = weekday(now);
     const { data: subs } = await db.from("report_subs").select("*").eq("active", true);
-    const due = (subs || []).filter((s: Row) => s.hour === p.h && (s.freq === "day" || (s.freq === "week" && s.weekday === wd) || (s.freq === "month" && s.month_day === p.d))
-      && !(s.last_sent && now - Date.parse(s.last_sent) < 20 * 3600e3));
-    if (p.h === 3) await cleanInventory(db, now).catch(() => console.warn("Inventory cleanup failed"));
+    const due = (subs || []).filter((s: Row) => isDue(s, now));
+    if (cleanupHour(now)) await cleanInventory(db, now).catch(() => console.warn("Inventory cleanup failed"));
     if (!due.length) return json({ sent: 0 });
     const send = await mailer(false);
     const prof = await profiles();

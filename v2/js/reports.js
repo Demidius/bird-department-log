@@ -1,7 +1,7 @@
 // reports.js — v2: e-mail reports of the journal (admin only). «Więcej» → «Raporty e-mail» (scr 'reports'): list of reports,
 // «New report» → sheet: address, departments, what to include, how often (every day / week / month), hour, language, on / off,
 // «Send a test now». Table public.report_subs (admins only, RLS); the Edge Function «report» (pg_cron every hour) sends each
-// report at its hour for the finished period (yesterday / last 7 days / last month) by SMTP and writes last_sent / last_error.
+// report at its hour for the interval since the previous scheduled cutoff by SMTP and writes last_sent / last_error.
 // Types of information (f.k → type): health, move (arrival / departure), obs, breed, feed, keep, dept.
 const RP_TYPES = () => [['health', L('Zdrowie i leczenie', 'Здоровье и лечение', 'Health and treatment'), 'cross'],
   ['move', L('Przybycia i wyjścia ze stanu', 'Поступления и выбытия', 'Arrivals and departures'), 'plus'],
@@ -22,8 +22,6 @@ const rpWhen = r => {
   return r.freq === 'week' ? `${f} · ${RP_WD()[r.weekday ?? 0]} ${h}` : r.freq === 'month' ? `${f} · ${r.month_day || 1}. ${L('dnia', 'числа', 'day')} ${h}` : `${f} · ${h}`;
 };
 const rpWhat = r => { const t = r.kinds || []; return t.length === RP_TYPES().length ? L('wszystko', 'всё', 'everything') : RP_TYPES().filter(x => t.includes(x[0])).map(x => x[1].toLowerCase()).join(', '); };
-const rpPeriod = r => r.freq === 'week' ? L('ostatnie 7 dni', 'последние 7 дней', 'the last 7 days') : r.freq === 'month' ? L('ostatni miesiąc', 'последний месяц', 'the last month') : L('poprzedni dzień', 'прошедший день', 'the previous day');
-
 const rpInventory = () => L('Spis zwierząt działu', 'Список животных отдела', 'Department animal inventory');
 function reportsScreen() {
   if (!isAdmin() || !RP.on) return moreScreen();
@@ -50,7 +48,7 @@ function rpSheet() {
   ${fld(L('Godzina wysyłki', 'Время отправки', 'Sending time'), `<select class="inp" id="rphour">${Array.from({length: 24}, (_, h) => `<option value="${h}" ${v.hour === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select>`)}
   ${fld(L('Język raportu', 'Язык отчёта', 'Report language'), `<div class="bl-seg three">${[['pl', 'Polski'], ['ru', 'Русский'], ['en', 'English']].map(([k, t]) => `<button data-rplang="${k}" aria-pressed="${v.lang === k}">${t}</button>`).join('')}</div>`)}
   <button class="tgl2 ${v.active ? 'on' : ''}" data-rpactive="1"><span class="box">${v.active ? ic('check', 14, 3) : ''}</span><span><b>${L('Raport włączony', 'Отчёт включён', 'Report on')}</b><small>${L('wyłącz, żeby wstrzymać wysyłkę', 'выключи, чтобы приостановить отправку', 'turn off to pause sending')}</small></span></button>
-  <p class="tip">${L('W raporcie: wpisy za ', 'В отчёте: записи за ', 'The report has the records of ')}${rpPeriod(v)}.</p>
+  <p class="tip">${L('Raport obejmuje wpisy między kolejnymi terminami wysyłki (czas warszawski). Raport próbny obejmuje wpisy od ostatniego terminu do teraz.', 'Рапорт включает записи между двумя плановыми отправками по варшавскому времени. Пробный - с последней плановой отсечки до текущего момента.', 'Reports cover the interval between scheduled sends in Warsaw time. A test covers the time from the last scheduled cutoff until now.')}</p>
   <p class="err" role="alert">${esc(f.err || '')}</p>
   <div class="rpfoot">${f.id ? `<div class="bl-row" style="gap:8px"><button class="bl-btn" style="flex:1" data-rptest="1" ${f.busy ? 'disabled' : ''}>${ic('share', 17)}${L('Wyślij próbny', 'Отправить пробный', 'Send a test')}</button><button class="bl-btn danger" style="flex:1" data-rpdel="1" ${f.busy ? 'disabled' : ''}>${ic('x', 17)}${L('Usuń', 'Удалить', 'Delete')}</button></div>` : ''}
   <button class="bl-btn solid save wide" style="background:var(--fab);color:var(--on-fab);margin-top:8px" data-rpsave="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button></div></div>`;
@@ -86,7 +84,10 @@ async function rpTest() {
   rpRead();
   const saved = RP.list.find(r => r.id === f.id);
   if (!saved || !!saved.include_inventory !== f.v.include_inventory || saved.email !== f.v.email ||
-      String(saved.departments) !== String(f.v.departments)) {
+      saved.hour !== f.v.hour || saved.freq !== f.v.freq || saved.lang !== f.v.lang ||
+      (saved.freq === 'week' && saved.weekday !== f.v.weekday) ||
+      (saved.freq === 'month' && saved.month_day !== +f.v.month_day) ||
+      String(saved.kinds) !== String(f.v.kinds) || String(saved.departments) !== String(f.v.departments)) {
     f.err = L('Najpierw zapisz zmiany.', 'Сначала сохрани изменения.', 'Save changes first.');
     return render();
   }
