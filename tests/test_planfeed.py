@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=plan]')
     assert p.locator('[data-fv=pk][data-i="3"]').inner_text().strip() == 'Karmienie'
-    assert [x.strip() for x in p.locator('[data-fv=pk]').all_inner_texts()] == ['Kąpiel', 'Ważenie', 'Karmienie', 'Inny zabieg']
+    assert [x.strip() for x in p.locator('[data-fv=pk]').all_inner_texts()] == ['Kąpiel', 'Ważenie', 'Karmienie', 'Wypróżnienie', 'Inny zabieg']
     click(p, '[data-fv=pk][data-i="3"]'); click(p, '[data-fv=pm][data-i="4"]')
     p.fill('[data-in="fv.n"]', '3'); click(p, '[data-fv=unit][data-i="0"]')
     shot(p, 'planfeed_form')

@@ -6,7 +6,8 @@ const pcPanes = () => isPC() && paneMedia.matches;
   const screens = ['feedback','drugs','dcard','reports','exp'];
   const selected = el => el?.classList.add('pcsel');
   function layout() {
-    if (!screens.includes(st.scr) || !pcPanes()) return;
+    const procedure = st.add?.step === 'form' && ['plan','stool','stool_delay'].includes(st.add.kind);
+    if ((!procedure && !screens.includes(st.scr)) || !pcPanes()) return;
     const list = document.querySelector('.pc-list'), right = document.querySelector('.pc-det');
     if (!list || !right) return;
     function pane(key, title, close='') {
@@ -20,6 +21,10 @@ const pcPanes = () => isPC() && paneMedia.matches;
       right.dataset.pane = key;
       right.replaceChildren(sheet);
       sheet.classList.add('pane-sheet');
+    }
+    if (procedure) {
+      dock(document.querySelector('.scrim[data-close="add"] + .bl-sheet'),st.add.kind);
+      return;
     }
     if (st.scr==='feedback') {
       const create=list.querySelector('.fb-create'), row=list.querySelector('.fb-card.open');
@@ -91,7 +96,7 @@ const pcPanes = () => isPC() && paneMedia.matches;
         if (scroll) { scroll.scrollTop=top; scroll.scrollLeft=left; }
       }
     };
-    paneMedia.addEventListener('change',()=>{ if (screens.includes(st.scr)) render(); });
+    paneMedia.addEventListener('change',()=>{ if (screens.includes(st.scr) || st.add?.step === 'form') render(); });
   });
   // The email sheet is rebuilt on resize as well as on button clicks.
   document.addEventListener('input',e=>{

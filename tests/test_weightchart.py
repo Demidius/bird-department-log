@@ -14,8 +14,9 @@ with sync_playwright() as pw:
         p.evaluate(ADD + "(arguments[0], arguments[1])".replace("arguments[0], arguments[1]", "%r, %r" % (names[0], [[30, 300, 'g'], [20, '0,32', 'kg'], [10, 344, 'g'], [5, 404, 'g']])))
         p.evaluate(ADD + "(%r, %r)" % (names[1], [[3, '2,5', 'kg']]))
         go = lambda n: (p.evaluate("n => go({scr: 'card', ani: D.an.find(a => a.name === n).id})", n), p.wait_for_timeout(300))
-        go(names[2]); assert p.locator('[data-wcfold]').count() == 0 and p.locator('.wcnone').inner_text().split('\n')[-1] == 'brak ważeń', p.locator('.wcnone').inner_text()
-        p.locator('.wcnone').click(); p.wait_for_timeout(200); assert p.locator('.wcbox').count() == 0
+        go(names[2]); assert p.locator('[data-wcfold]').count() == 0 and p.locator('.wcnone .wcsum').inner_text() == 'brak ważeń', p.locator('.wcnone').inner_text()
+        assert p.locator('.wcnone [data-wg-new]').count() == 1
+        p.locator('.wcnone .wcsum').click(); p.wait_for_timeout(200); assert p.locator('.wcbox').count() == 0
         p.locator('.wcnone').scroll_into_view_if_needed(); shot(p, f'weightchart-none-{w}')
         go(names[1]); assert p.locator('.wcsum').inner_text() == '2,5 kg', p.locator('.wcsum').inner_text()
         go(names[0])

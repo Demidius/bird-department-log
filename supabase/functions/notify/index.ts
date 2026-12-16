@@ -150,12 +150,34 @@ function planOccs(w: World, p: Rec, today: number): Occ[] {
   }
   return out;
 }
-const PLK: [string, string, string][] = [["Kąpiel", "Купание", "Bath"], ["Ważenie", "Взвешивание", "Weighing"], ["Inny zabieg", "Другая процедура", "Other procedure"], ["Karmienie", "Кормление", "Feeding"]];
+const PLK: [string, string, string][] = [["Kąpiel", "Купание", "Bath"], ["Ważenie", "Взвешивание", "Weighing"], ["Inny zabieg", "Другая процедура", "Other procedure"], ["Karmienie", "Кормление", "Feeding"], ["Wypróżnienie", "Дефекация", "Defecation"]];
 const planName = (lang: Lang, r: Rec) => r.f.pk === 2 && r.f.pname ? String(r.f.pname) : L(lang, ...(PLK[r.f.pk ?? 0] || PLK[0]));
+// Calendar days in Warsaw. Delays affect this cycle only, never the deadline.
+function stoolPlan(w: World, p: Rec, animals: Row[]): Task | null {
+  const today = dn(ymd(w.now)), start = dn(p.f.s), n = Number(p.f.gap);
+  const overdue = animals.filter(a => {
+    if (a.department && a.department !== p.dep) return false;
+    const rows = w.recs.filter(r => (r.k === "stool" || r.k === "stool_delay") &&
+      r.dep === p.dep && key(r.bird) === key(a.name) && r.at <= w.now);
+    const latest = (match: (r: Rec) => boolean) => rows.reduce<Rec | null>((best,r) =>
+      match(r) && (!best || r.at > best.at) ? r : best, null);
+    const last = latest(r => r.k === "stool" && dn(ymd(r.at)) >= start);
+    const from = last ? dn(ymd(last.at)) : start;
+    const due = p.f.gapUnit === 2 ? Math.min(monthStart(from,n) + from - monthStart(from), monthStart(from,n+1)-1)
+      : from + n * (p.f.gapUnit === 1 ? 7 : 1);
+    const delay = latest(r => r.k === "stool_delay" && r.f.parentPlan === p.id && r.f.cycle === (last?.id || "start"));
+    return today > due && !(today < dn(delay?.f.to));
+  });
+  if (!overdue.length) return null;
+  const names = overdue.map(a => a.name).join(", ");
+  return {r:p, kind:"plan", slots:null, dueToday:true, daily:true,
+    note: (lang: Lang) => L(lang, "Brak wpisu o wypróżnieniu", "Нет записи о дефекации", "No bowel movement recorded") + " · " + names};
+}
 function plan(w: World, p: Rec): Task | null {
   if (w.recs.some((r) => r.k === "plan_x" && r.f.plan === p.id && r.f.act === "end")) return null;
   const an = (Array.isArray(p.f.ani) ? p.f.ani : []).map((n: string) => w.an.find((a) => key(a.name) === key(n) && a.status !== "out")).filter(Boolean) as Row[];
   if (!an.length) return null;
+  if (p.f.pk === 4) return stoolPlan(w,p,an);
   const today = dn(ymd(w.now)), required = p.f.pm === 4 && p.f.freqmode === 1 ? Math.max(1, Math.min(100, Math.floor(+p.f.times_per || 1))) : 1, todo = (o: Occ) => { const done = w.recs.filter((r) => r.f.plan === p.id && r.f.occ === o.key && r.k !== "plan_x"); return an.filter((a) => done.filter((r) => key(r.bird) === key(a.name)).length < required).length; };
   const list = planOccs(w, p, today).filter((o) => !o.skip && o.from <= today && todo(o) > 0);
   const late = list.filter((o) => o.to < today).slice(-3), now = list.find((o) => o.to >= today && (!o.day || o.to === today));
@@ -337,7 +359,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: devices }, prof, recs, an, pl, sp] = await Promise.all([
       db.from("push_devices").select("*").in("user_id", users).eq("enabled", true),
       all(() => db.from("profiles").select("id, login, display_name, active, role, departments").order("id")),
-      all(() => db.from("records").select("id, type, bird, department, event_at, created_at, f, note, species_id, created_by").gte("event_at", new Date(now - 400 * DAY).toISOString()).order("event_at").order("id")),
+      all(() => db.from("records").select("id, type, bird, department, event_at, created_at, f, note, species_id, created_by").or(`event_at.gte.${new Date(now - 400 * DAY).toISOString()},f->>pk.eq.4,f->>k.in.(stool,stool_delay,plan_x)`).order("event_at").order("id")),
       all(() => db.from("collection").select("id, name, status, department, encl, encl_at, shared_history_ids").order("id")),
       all(() => db.from("enclosures").select("id, name, department, active").order("id")),
       all(() => db.from("species").select("id, name_pl, name_ru, name_en, latin").order("id")),

@@ -1,6 +1,6 @@
 // plans.js — v2: regular procedures («Zadania okresowe») and «did it happen?» questions for expected events (loads after place.js, before main.js).
 // 1) A regular procedure is a record kind 'plan' (type 'obs', f.k 'plan') made for one animal, several or an enclosure (place.js list):
-//    f.pk — 0 bath, 1 weighing (f.wu g / kg), 2 other (f.pname); f.ani — the animals (names), f.place — the enclosure (if made for one);
+//    f.pk — 0 bath, 1 weighing (f.wu g / kg), 2 other (f.pname), 3 feeding, 4 stool (pm 5); f.ani — the animals (names), f.place — the enclosure (if made for one);
 //    when (f.pm): 0 one day (f.d) · 1 a period (f.from – f.to) · 2 days of the week (f.wd, 0 = Monday) · 3 a day of the month (f.md; 31 = last day)
 //    · 4 cyclic, the whole period to do it (every f.n weeks / months, or f.times_per times per week / month when f.freqmode = 1; f.unit 0 / 1); recurring ones from f.s, optionally until f.until.
 //    One day → «Needs action» that day. A period → «Ongoing» with a counter («3 of 8»), the deadline and the list of animals: still to do on top
@@ -28,6 +28,7 @@ const dPlus = (ms, n) => { const d = new Date(ms); return new Date(d.getFullYear
 const mFirst = (ms, n = 0) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth() + n, 1).getTime(); };
 const plName2 = p => p.f.pk === 2 ? (p.f.pname || OPT.plk()[2]) : OPT.plk()[p.f.pk ?? 0];
 function plWhen(f) {
+  if (f.pk === 4) return L('maks. ', 'макс. ', 'max. ') + f.gap + ' ' + OPT.gapUnit()[f.gapUnit];
   const n = +f.n || 1, u = +f.unit || 0;
   if (f.pm === 0) return f.d ? fDay(pDay(f.d)) : '';
   if (f.pm === 1) return f.from && f.to ? `${fDay(pDay(f.from))} – ${fDay(pDay(f.to))}` : '';
@@ -73,6 +74,7 @@ function plTasks() {
   const T = [], t0 = today0();
   for (const p of D.rec.filter(r => r.k === 'plan' && !plEnded(r))) {
     if (!plAnis(p).length) continue;
+    if (p.f.pk === 4) { T.push(...stoolTasks(p)); continue; }
     const all = plOccs(p, dPlus(t0, 400)).map(o => Object.assign(o, plState(p, o)));
     const list = all.filter(o => !o.skip && o.from <= t0 && o.todo.length);
     const late = list.filter(o => o.to < t0).slice(-3), now = list.filter(o => o.to >= t0 && (o.day ? o.to === t0 : o.from <= t0));
@@ -171,7 +173,7 @@ const _stepWhatPl = stepWhat;
 stepWhat = function () {
   let h = _stepWhatPl(); const f = F(); if (!f || f.edit || !tgt().length || h.includes('data-kind="plan"')) return h;
   // in «Health», right after «Ważenie» (weigh.js), else at the end of «Health»
-  const btn = `<button class="tbtn" data-kind="plan"><span class="bl-badge sm">${ic('repeat', 18)}</span><span>${kName('plan')}</span></button>`;
+  const btn = `<button class="tbtn" data-kind="stool"><span class="bl-badge sm">${ic('clock',18)}</span><span>${kName('stool')}</span></button><button class="tbtn" data-kind="plan"><span class="bl-badge sm">${ic('repeat', 18)}</span><span>${kName('plan')}</span></button>`;
   const w = h.indexOf('<button class="tbtn" data-kind="weigh">'), we = w < 0 ? -1 : h.indexOf('</button>', w) + 9;
   if (we > 8) return h.slice(0, we) + btn + h.slice(we);
   const i = h.indexOf('<div class="g-health">'), j = i < 0 ? -1 : h.indexOf('</div></div>', i);
@@ -189,7 +191,7 @@ function planForm() {
   const range = pm >= 2 ? `<div class="frow">${date('s', L('Od', 'С', 'From'))}${date('until', L('Do kiedy (opcjonalnie)', 'До какого числа (необязательно)', 'Until (optional)'))}</div>` : '';
   const units = v.pk === 1 ? fld(L('Jednostka', 'Единица', 'Unit'), `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(v.wu || 'kg') === u}">${u}</button>`).join('')}</div>`) : '';
   return `<div class="formbody">${targetChip(!!f.edit)}${fieldHTML(['chips', 'pk', L('Co', 'Что', 'What'), 'plk'])}${v.pk === 2 ? fld(L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${units}
-  ${fieldHTML(['chips', 'pm', L('Kiedy', 'Когда', 'When'), 'plmode'])}${sched}${range}
+  ${v.pk === 4 ? stoolSchedule(v, date) : fieldHTML(['chips', 'pm', L('Kiedy', 'Когда', 'When'), 'plmode']) + sched + range}
   <label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label></div>${saveBtn()}`;
 }
 const _genericFormPl = genericForm;
@@ -200,7 +202,12 @@ saveForm = async function () {
   const v = f.fv, err = m => { f.err = m; render(); }, list = f.edit ? (v.ani || []).map(anByName).filter(Boolean) : tgt();
   if (v.pk == null) return err(L('Wybierz, co robić', 'Выбери, что делать', 'Choose what to do'));
   if (v.pk === 2 && !String(v.pname || '').trim()) return err(L('Podaj nazwę', 'Укажи название', 'Enter the name'));
-  if (v.pm == null) return err(L('Wybierz, kiedy', 'Выбери, когда', 'Choose when'));
+  if (v.pk === 4) {
+    if (!/^[1-9]\d{0,3}$/.test(v.gap) || ![0,1,2].includes(v.gapUnit) || !Number.isFinite(pDay(v.s)))
+      return err(L('Podaj odstęp (1-9999) i datę', 'Укажи интервал (1-9999) и дату', 'Enter an interval (1-9999) and date'));
+    v.pm = 5;
+  }
+  if (v.pm == null || (v.pm === 5 && v.pk !== 4)) return err(L('Wybierz, kiedy', 'Выбери, когда', 'Choose when'));
   const bad = L('Uzupełnij termin', 'Заполни срок', 'Fill in the dates');
   if (v.pm === 0 && !pDay(v.d)) return err(bad);
   if (v.pm === 1 && !(pDay(v.from) <= pDay(v.to))) return err(bad);
@@ -209,7 +216,7 @@ saveForm = async function () {
   if (v.pm === 4 && v.unit == null) return err(L('Wybierz: tydzień czy miesiąc', 'Выбери: неделя или месяц', 'Pick week or month'));
   if (v.pm === 4 && v.freqmode === 1 && (!/^[0-9]+$/.test(String(v.times_per || '')) || +v.times_per < 1 || +v.times_per > 100)) return err(L('Podaj liczbę od 1 do 100', 'Укажи число от 1 до 100', 'Enter a number from 1 to 100'));
   if (!list.length) return err(L('Zaznacz zwierzęta', 'Отметь животных', 'Tick the animals'));
-  const keep = {0: ['d'], 1: ['from', 'to'], 2: ['wd', 's', 'until'], 3: ['md', 's', 'until'], 4: ['n', 'unit', 's', 'until', 'freqmode', 'times_per']}[v.pm];
+  const keep = {5: ['gap','gapUnit','s'], 0: ['d'], 1: ['from', 'to'], 2: ['wd', 's', 'until'], 3: ['md', 's', 'until'], 4: ['n', 'unit', 's', 'until', 'freqmode', 'times_per']}[v.pm];
   const o = {pk: v.pk, pm: v.pm, ani: list.map(a => a.name)};
   if (v.pk === 2) o.pname = String(v.pname).trim(); if (v.pk === 1) o.wu = v.wu || 'kg';
   for (const k of keep) if (v[k] != null && v[k] !== '') o[k] = ['md', 'n', 'times_per'].includes(k) ? Math.max(1, Math.round(num(v[k]) || 1)) : v[k];
@@ -246,8 +253,9 @@ const _recCardPl = recCard;
 recCard = function () {
   let h = _recCardPl(); const r = D.rec.find(x => x.id === st.rec); if (!r || r.k !== 'plan') return h;
   if ((r.f.ani || []).length > 1) h = h.replace(/<button class="bl-whochip" data-ani="[^"]*">[\s\S]*?<\/button>/, '');
-  const live = plEnded(r) ? [] : plTasks().filter(x => x.plan.id === r.id);
+  const live = r.f.pk === 4 || plEnded(r) ? [] : plTasks().filter(x => x.plan.id === r.id);
   let body = live.map(x => `<div class="rcact g-keep plrc"><p class="rcwhen">${ic(x.need ? 'clock' : 'cal', 15)}<b>${x.occ.to < today0() ? L('Termin minął · ', 'Срок просрочен · ', 'Overdue · ') : ''}${esc(x.what)}${x.cnt ? ' · ' + L(`zostało ${x.cnt[0]} z ${x.cnt[1]}`, `осталось ${x.cnt[0]} из ${x.cnt[1]}`, `${x.cnt[0]} of ${x.cnt[1]} left`) : ''}</b></p>${canWrite() ? x.list : ''}</div>`).join('');
+  if (r.f.pk === 4 && !plEnded(r)) body = stoolPlanCard(r);
   if (!body) {
     const nx = plEnded(r) ? null : plOccs(r, dPlus(today0(), 400)).find(o => !o.skip && o.from > today0());
     const an = (r.f.ani || []).map(anByName).filter(Boolean);
@@ -348,3 +356,90 @@ document.head.insertAdjacentHTML('beforeend', '<style>.bl-task .plbox,.bl-task .
   + '.plname{padding:0;border:0;background:none;text-align:left;cursor:pointer;font:inherit}.plname:hover em,.plname:focus-visible em{text-decoration:underline}'
   + '.plbatch{margin-top:6px}.plbatch .plrow{background:var(--card);box-shadow:var(--shadow-card)}.plbatch .plrow.cur{box-shadow:inset 0 0 0 2px var(--g,var(--accent)),var(--shadow-card)}.plbatch .plv{color:var(--ink-2);white-space:nowrap}'
   + '.exqun{align-self:flex-start;min-height:40px;display:flex;align-items:center;gap:6px}.exqb{display:flex;gap:6px}.exqb .bl-btn{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px}</style>');
+
+// A rolling interval (pk 4, pm 5) has no fixed calendar occurrences.
+// Only a dated stool entry restarts it. Delay records belong to one cycle.
+KINDS.stool = ['health', 'clock', () => L('Wypróżnienie','Дефекация','Defecation')];
+KINDS.stool_delay = ['health', 'clock', () => L('Odłóż przypomnienie','Отложить напоминание','Snooze reminder')];
+OPT.gapUnit = () => LA(['dni','tyg.','mies.'],['дн.','нед.','мес.'],['days','wk','mo']);
+function stoolSchedule(v, date) {
+  v.gap ??= 1;
+  v.gapUnit ??= 2;
+  return fld(L('Maksymalny odstęp','Максимальный интервал','Maximum interval'),
+    inpt('fv.gap',v.gap,'1','inputmode="numeric" maxlength="4"')) +
+    fieldHTML(['chips','gapUnit','','gapUnit']) + date('s', L('Początek obserwacji','Начало наблюдения','Start monitoring')) +
+    `<p class="tip">${L('Każdy wpis rozpoczyna nowy okres. Przypomnienie pojawi się dzień po terminie.','Каждая запись запускает отсчёт заново. Напоминание появится на следующий день после срока.','Each entry restarts the interval. The reminder appears the day after the deadline.')}</p>`;
+}
+function stoolState(p,a,now = Date.now()) {
+  const {s,gap,gapUnit} = p.f, start = pDay(s), n = +gap, today = midnight(now);
+  const rows = D.rec.filter(r => (r.k === 'stool' || r.k === 'stool_delay') && r.at <= now &&
+    key(r.bird) === key(a.name) && (!r.department || !a.department || r.department === a.department));
+  const latest = match => rows.reduce((best,r) => match(r) && (!best || r.at > best.at) ? r : best, null);
+  const last = latest(r => r.k === 'stool' && r.at >= start);
+  const from = last ? midnight(last.at) : start, cycle = last?.id || 'start';
+  const due = gapUnit === 2 ? Math.min(dPlus(mFirst(from,n),new Date(from).getDate()-1),dPlus(mFirst(from,n+1),-1))
+    : dPlus(from,n * (gapUnit === 1 ? 7 : 1));
+  const delay = latest(r => r.k === 'stool_delay' && r.f.parentPlan === p.id && r.f.cycle === cycle);
+  const until = pDay(delay?.f.to);
+  const meta = (last ? L('Ostatni wpis','Последняя запись','Last entry') : L('Od','С','Since')) + ' ' + fDay(from) +
+    ' · ' + L('Termin','Срок','Due') + ' ' + fDay(due);
+  return {cycle, due, meta, until, overdue: today > due && !(today < until)};
+}
+function stoolButtons(p,a,state) {
+  const data = `data-stool="${esc(a.id)}" data-parent="${esc(p.id)}"`;
+  return `<div class="stool-actions">${state.overdue ? `<b>${L('Czy było wypróżnienie?','Была ли дефекация?','Was there a bowel movement?')}</b>` : ''}
+    <div class="bl-row"><button class="bl-btn solid grow" ${data}>${ic('plus',17)}${state.overdue ? L('Tak, dodaj wpis','Да, добавить запись','Yes, add entry') : L('Dodaj wpis','Добавить запись','Add entry')}</button>
+    ${state.overdue ? `<button class="bl-btn" ${data} data-delay>${ic('clock',17)}${L('Odłóż','Отложить','Snooze')}</button>` : ''}</div></div>`;
+}
+function stoolTasks(p) {
+  return plAnis(p).flatMap(a => {
+    const state = stoolState(p,a);
+    if (!state.overdue) return [];
+    return [{id:'P'+p.id+':'+a.id, plan:p, a, g:'health', i:'clock', late:true, need:true,
+      what:L('Brak wpisu o wypróżnieniu','Нет записи о дефекации','No bowel movement recorded'),
+      meta:state.meta, actions:stoolButtons(p,a,state)}];
+  });
+}
+function stoolPlanCard(p) {
+  return plAnis(p).map(a => {
+    const state = stoolState(p,a);
+    return `<div class="rcact g-health plrc"><b>${esc(anLine(a))}</b><p>${esc(state.meta)}</p>
+      ${state.until > today0() ? L('Odłożono do ','Отложено до ','Snoozed until ') + fDay(state.until) : ''}
+      ${canWrite() ? stoolButtons(p,a,state) : ''}</div>`;
+  }).join('') + (canWrite() ? `<button class="bl-btn" data-plend="${esc(p.id)}">${L('Zakończ zadanie','Завершить задачу','End task')}</button>` : '');
+}
+const tomorrowStool = () => ymd(dPlus(today0(),1));
+document.addEventListener('click',e => {
+  const b = e.target.closest('[data-stool]');
+  if (!b || !canWrite()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const a = anById(b.dataset.stool), p = D.rec.find(r => r.id === b.dataset.parent);
+  if (!p || !a || plEnded(p)) return;
+  const delay = b.hasAttribute('data-delay');
+  newAdd({step:'form',kind:delay ? 'stool_delay' : 'stool',ani:a.id,from:'direct',
+    fv:delay ? {parentPlan:p.id,cycle:stoolState(p,a).cycle,to:tomorrowStool()} : {}});
+  render();
+},true);
+const _stoolForm = genericForm;
+genericForm = function () {
+  const f = F();
+  if (f?.kind !== 'stool_delay') return _stoolForm();
+  return `<div class="formbody">${targetChip(true)}
+    ${fld(L('Przypomnij ponownie','Напомнить снова','Remind me on'),`<input type="date" class="inp" min="${tomorrowStool()}" data-in="fv.to" value="${esc(f.fv.to)}">`)}
+    <label class="bl-field"><span>${L('Komentarz (opcjonalnie)','Комментарий (необязательно)','Comment (optional)')}</span>${area('note',f.note)}</label></div>${saveBtn(L('Odłóż','Отложить','Snooze'))}`;
+};
+const _stoolSave = saveForm;
+saveForm = async function () {
+  const f = F();
+  if (f?.kind === 'stool_delay' && !(pDay(f.fv.to) > today0())) {
+    f.err = L('Wybierz przyszłą datę','Выбери будущую дату','Choose a future date'); render(); return;
+  }
+  if (f?.kind === 'stool' && atMs() > Date.now()) {
+    f.err = L('Data z przyszłości','Дата из будущего','Date in the future'); render(); return;
+  }
+  return _stoolSave();
+};
+const _stoolTitle = recTitle;
+recTitle = function(r) {
+  return r.k === 'stool_delay' ? kName('stool') + L(' · odłożono do ',' · отложено до ',' · snoozed until ') + fDay(pDay(r.f.to)) : _stoolTitle(r);
+};

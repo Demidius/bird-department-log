@@ -736,3 +736,9 @@ details[open] .jr-count svg{transform:rotate(-90deg)}
 .scr-exp .pane-body .exwrap{max-height:none;min-height:100px}
 .scr-exp .pane-body .exbtns{flex:none}
 .scr-exp .pane-body th{position:sticky;top:0;background:var(--soft)}
+.stool-actions{grid-column:1/-1;width:100%;margin-top:8px}
+.stool-actions b{display:block;margin-bottom:8px;font-size:15px}
+.stool-actions .bl-row{gap:8px;flex-wrap:wrap}
+.stool-actions .bl-btn{padding:9px 12px;min-height:44px;font-size:14px}
+body:has(.pc-det .pane-sheet) #toast{bottom:94px}
+.app .sec.wcnone{align-items:center}

@@ -31,9 +31,8 @@ function wcSvg(pts, big) {
   const xl = `<text x="${l}" y="${H - 7}" class="wct">${esc(fDate(t0))}</text>${pts.length > 1 ? `<text x="${W - r}" y="${H - 7}" text-anchor="end" class="wct">${esc(fDate(t1))}</text>` : ''}`;
   return `<svg class="wcsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Wykres masy', 'График веса', 'Weight chart')}">${grid}${area}${pts.length > 1 ? `<path d="${line}" class="wcl"/>` : ''}${dots}${xl}</svg>`;
 }
-function weightBlock(a) {
-  const pts = wcPoints(a);
-  if (!pts.length) return `<div class="sec wcsec wcnone"><span class="fchev">${ic('chev', 16, 2.6)}</span><span>${L('Wykres masy', 'График веса', 'Weight chart')}</span><span class="wcsum">${L('brak ważeń', 'нет взвешиваний', 'no weighings')}</span></div>`;
+function weightBlock(a, pts = wcPoints(a), add = "") {
+  if (!pts.length) return `<div class="sec wcsec wcnone"><span class="fchev">${ic('chev', 16, 2.6)}</span><span>${L('Wykres masy', 'График веса', 'Weight chart')}</span><span class="wcsum">${L('brak ważeń', 'нет взвешиваний', 'no weighings')}</span>${add.replace(' wide ', ' ')}</div>`;
   const big = Math.max(...pts.map(p => p.g)) >= 2000, tr = wcTrend(pts), last = pts[pts.length - 1], open = wcOpen();
   const day = L('dzień', 'день', 'day');
   const sum = tr == null ? wcFmtW(last.g, big) : `${wcFmtD(tr, big)}/${day}`;
@@ -49,14 +48,17 @@ photoBlock = function (kind, id, ownerType) {
   if (kind !== 'an') return h;
   const a = typeof anById === 'function' ? anById(id) : null;
   const add = a && canWrite() && a.status !== 'out' ? `<button class="bl-btn wide wg-new" data-wg-new="${esc(a.id)}">${ic('plus',17)}${L('Dodaj ważenie','Добавить взвешивание','Add weighing')}</button>` : '';
-  return (a ? weightBlock(a) : '') + add + h;
+  if (!a) return h;
+  const pts = wcPoints(a);
+  return weightBlock(a, pts, add) + (pts.length ? add : '') + h;
 };
 document.addEventListener('click', e => { if (!e.target.closest('[data-wcfold]')) return; e.preventDefault(); e.stopImmediatePropagation(); store.set(wcKey(), wcOpen() ? '0' : '1'); render(); }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-wcfold]')) { e.preventDefault(); e.target.click(); } });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .wcsec .wcsum{flex:none;margin-left:auto;font:700 12.5px/1 var(--font-text)!important;letter-spacing:0!important;text-transform:none;padding:4px 9px;border-radius:999px;color:var(--ink-2);background:var(--soft)}
 .wcsec .wcsum.up{color:var(--keep);background:var(--keep-soft)}.wcsec .wcsum.down{color:var(--health);background:var(--health-soft)}
-.wcnone{align-items:center}.wcnone>span:nth-child(2){flex:1}.wcnone .fchev{flex:none;display:flex;align-items:center;margin:0 6px 0 -2px;opacity:.3}.wcnone .wcsum{font-weight:600!important;opacity:.8}
+.wcnone{align-items:center;flex-wrap:wrap;row-gap:5px}.wcnone .wg-new{margin:0 0 0 6px;min-height:36px;padding:6px 9px;width:auto;font-size:13px;letter-spacing:normal;text-transform:none;white-space:nowrap;align-self:center}
+@media(max-width:480px){.wcnone .wg-new{margin-left:auto}.wcnone .wcsum{font-size:11px!important}.wcnone{font-size:12px!important}}.wcnone>span:nth-child(2){flex:1}.wcnone .fchev{flex:none;display:flex;align-items:center;margin:0 6px 0 -2px;opacity:.3}.wcnone .wcsum{font-weight:600!important;opacity:.8}
 .wcbox{padding:12px 12px 8px;border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-card)}
 .wcnow{display:flex;align-items:baseline;gap:8px;margin:0 2px 6px}.wcnow b{font:800 22px/1.1 var(--font-display)}.wcnow span{font:500 12.5px/1.3 var(--font-text);color:var(--muted)}
 .wcsvg{display:block;width:100%;max-width:560px;height:auto;overflow:visible}
