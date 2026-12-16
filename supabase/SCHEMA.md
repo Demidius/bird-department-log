@@ -68,4 +68,6 @@ Realtime (`supabase_realtime`): species, collection, enclosures, records, photos
 notify_pause (user_id → profiles cascade pk default auth.uid(), until timestamptz, created_at) — «Urlop od powiadomień»: пока until в будущем, Edge Function notify ничего не шлёт этому аккаунту; каждый видит и меняет только свою строку (20261216_notify_pause.sql)
 
 В feedback_tasks и feedback_comments добавлены pictures (до трёх JPEG, base64 без префикса, по 960000 символов) и вычисляемый picture_count. Лента запрашивает только счётчики. Картинки читаются при раскрытии.
+
+feedback_comments.edited_at (20261217_feedback_comment_edit.sql): автор с правом записи меняет только body (триггер feedback_comment_edited ставит edited_at при смене текста) и удаляет свой комментарий; администратор удаляет любой. Фото, обращение и автор не меняются.
 feedback_watches: user_id по умолчанию auth.uid(), task_id с каскадным удалением, NULL только для администратора (весь раздел). Только свои подписки. app.queue_feedback_alert собирает для feedback_alerts по одному событию на получателя без автора действия и аккаунтов в отпуске. Доступ к очереди имеет только сервер. notify проверяет роль для общей подписки, активность и паузу, ссылка ?n=feedback:<uuid>.

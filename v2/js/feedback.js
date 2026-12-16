@@ -74,7 +74,7 @@
   const isNew = (s,r) => r.created_by !== me && Date.parse(r.created_at) > s.seen;
   // Keep the list and the "More" counter free of image payloads.
   async function rows(table) {
-    const cols = 'id,created_by,created_at,body,picture_count,'+(table==='feedback_tasks'?'kind,status':'task_id');
+    const cols = 'id,created_by,created_at,body,picture_count,'+(table==='feedback_tasks'?'kind,status':'task_id,edited_at');
     const result = [];
     for (;;) {
       const part = must(await sb.from(table).select(cols).order('id',{ascending:true}).range(result.length,result.length+999));
@@ -204,11 +204,21 @@
         ${gallery(s,t,'feedback_tasks')}
         ${watch(s,id)}
         ${isAdmin()?`<div class="bl-field"><span>${statusLabel()}</span><div class="bl-chips">${Object.entries(statuses()).map(([k,v]) => `<button type="button" class="bl-chip g-${SG[k]}" data-fb-status="${k}" aria-pressed="${t.status===k}" ${s.busy?'disabled':''}>${v}</button>`).join('')}</div></div>`:''}
-        ${replies.length?`<div class="fb-thread">${replies.map(c => `<div class="cmt"><span class="bl-av sm2">${esc(ini(nameOf(c.created_by)))}</span><div><p class="ch"><b>${esc(c.created_by ? nameOf(c.created_by) : '…')}</b> <span>${esc(when(c))}</span>${isNew(s,c)?` <em class="nw">${L('nowy','новый','new')}</em>`:''}</p><p class="ct">${esc(c.body)}</p>${gallery(s,c,'feedback_comments')}</div></div>`).join('')}</div>`:''}
+        ${replies.length?`<div class="fb-thread">${replies.map(c => comment(s,c)).join('')}</div>`:''}
         ${canWrite()?editor(s,t.id):''}
         ${canWrite() && t.created_by===me?`<button type="button" class="bl-btn danger fb-del" data-fb-delete="${id}" ${s.busy?'disabled':''}>${ic('x',16)}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>`:''}
       </div>` : ''}
     </article>`;
+  }
+  // a comment: its author can edit the text or delete it, an administrator can delete any comment
+  function comment(s,c) {
+    const mine = canWrite() && c.created_by===me, del = mine || isAdmin(), photoOnly = c.body==='📷' && c.picture_count;
+    const head = `<p class="ch"><b>${esc(c.created_by ? nameOf(c.created_by) : '…')}</b> <span>${esc(when(c))}${c.edited_at?' · '+L('edytowano','изменено','edited'):''}</span>${isNew(s,c)?` <em class="nw">${L('nowy','новый','new')}</em>`:''}</p>`;
+    const av = `<span class="bl-av sm2">${esc(ini(nameOf(c.created_by)))}</span>`;
+    if (s.editC===c.id && mine) return `<div class="cmt editing">${av}<div>${head}<form class="fb-cedit" data-fb-edit="${c.id}"><div class="bl-text"><textarea id="fb-edit-${c.id}" data-grow rows="2" maxlength="2000" aria-label="${L('Treść komentarza','Текст комментария','Comment text')}" ${s.busy?'disabled':''}>${esc(s.editText ?? (photoOnly?'':c.body))}</textarea></div>
+      <div class="fb-cbtns"><button type="button" class="bl-btn" data-fb-cedit-cancel>${L('Anuluj','Отмена','Cancel')}</button><button class="bl-btn solid" ${s.busy?'disabled':''}>${L('Zapisz','Сохранить','Save')}</button></div></form>${gallery(s,c,'feedback_comments')}</div></div>`;
+    return `<div class="cmt">${av}<div>${head}${photoOnly?'':`<p class="ct">${esc(c.body)}</p>`}${gallery(s,c,'feedback_comments')}
+      ${del?`<div class="fb-cacts">${mine?`<button type="button" data-fb-cedit="${c.id}" ${s.busy?'disabled':''}>${ic('pen',14)}${L('Edytuj','Изменить','Edit')}</button>`:''}<button type="button" class="dg" data-fb-cdel="${c.id}" ${s.busy?'disabled':''}>${ic('x',14)}${L('Usuń','Удалить','Delete')}</button></div>`:''}</div></div>`;
   }
   function screen() {
     if (!state || state.user !== me) state = {user:me,version:0,tasks:[],threads:new Map(),drafts:{},files:{},images:new Map(),watches:new Map(),filter:'',sort:'desc',kind:'',seen:+(store.get(seenKey())||0)};
@@ -262,11 +272,22 @@
   function grow(t) { t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+3, Math.round(innerHeight*.6))+'px'; }
   document.addEventListener('input',e => {
     if (e.target.matches?.('textarea[data-grow]')) grow(e.target);
+    if (e.target.closest?.('form[data-fb-edit]') && state) state.editText = e.target.value;
     const form = e.target.closest('form[data-feedback]');
     if (form && e.target.tagName==='TEXTAREA') state.drafts[form.dataset.feedback] = e.target.value;
   });
 
   document.addEventListener('submit',e => {
+    const cid = e.target.dataset?.fbEdit;
+    if (cid) {
+      e.preventDefault();
+      const s = state, c = s && [...s.threads.values()].flat().find(x => x.id===cid);
+      if (!c || !canWrite() || c.created_by!==me) return;
+      const body = (s.editText ?? (e.target.querySelector('textarea')?.value || '')).trim() || (c.picture_count ? '📷' : '');
+      if (!body) return toast(L('Napisz treść albo usuń komentarz','Напиши текст или удали комментарий','Write the text or delete the comment'));
+      if (body===c.body) { s.editC=null; s.editText=null; paint(s); return; }
+      return save(s,sb.from('feedback_comments').update({body}).eq('id',cid),() => { s.editC=null; s.editText=null; });
+    }
     const id = e.target.dataset.feedback;
     if (!id) return;
     e.preventDefault();
@@ -288,6 +309,14 @@
     if (d.retryPics) { s.images.delete(d.retryPics); paint(s); return; }
     if (d.unpick!=null) { s.files[b.closest('form').dataset.feedback].splice(+d.unpick,1); paint(s); return; }
     if ('fbAdd' in d) { if (s.busy) return; s.add = !s.add; if (!s.add) { delete s.files.task; delete s.drafts.task; s.kind=""; } paint(s); if (s.add) { document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); document.getElementById('fb-text-task')?.focus({preventScroll:true}); } }
+    if (d.fbCedit) { if (s.busy) return; s.editC = d.fbCedit; s.editText = null; paint(s); const t = document.getElementById('fb-edit-'+d.fbCedit); if (t) { t.focus(); t.setSelectionRange(t.value.length,t.value.length); } return; }
+    if ('fbCeditCancel' in d) { s.editC = null; s.editText = null; paint(s); return; }
+    if (d.fbCdel) {
+      const c = [...s.threads.values()].flat().find(x => x.id===d.fbCdel);
+      if (c && ((canWrite() && c.created_by===me) || isAdmin()) && await askConfirm(L('Usunąć komentarz?','Удалить комментарий?','Delete the comment?'),L('Razem ze zdjęciami. Nie da się tego cofnąć.','Вместе с фото. Отменить нельзя.','Together with its photos. This cannot be undone.'),remove(),true))
+        save(s,sb.from('feedback_comments').delete().eq('id',c.id),() => { if (s.editC===c.id) { s.editC=null; s.editText=null; } });
+      return;
+    }
     if (d.fbKind) { s.kind = d.fbKind; paint(s); }
     if (d.fbFilter != null) { s.filter = d.fbFilter; paint(s); }
     if (d.fbSort) { s.sort = d.fbSort; paint(s); }

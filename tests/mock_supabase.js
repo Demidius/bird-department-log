@@ -38,6 +38,7 @@
   }
   function mayUpdate(table, row) {
     if (table === 'feedback_tasks') return isAdmin();
+    if (table === 'feedback_comments') return canWrite() && row.created_by === uidNow();
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'notify_subs') return row.user_id === uidNow() || (row.created_by === uidNow() && canWrite());
     if (table === 'notify_pause') return row.user_id === uidNow();
@@ -50,6 +51,7 @@
   function mayDelete(table, row) {
     if (table==='feedback_watches') return row.user_id===uidNow();
     if (table === 'feedback_tasks') return canWrite() && row.created_by === uidNow();
+    if (table === 'feedback_comments') return (canWrite() && row.created_by === uidNow()) || isAdmin();
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
     if (table === 'notify_pause') return row.user_id === uidNow();
     if (table === 'push_devices') return row.user_id === uidNow();
@@ -128,6 +130,7 @@
         for (const r of rows) {
           const old = clone(r);
           Object.assign(r, clone(this.p), {created_by: old.created_by, created_at: old.created_at, updated_at: now()});
+          if (this.t === 'feedback_comments') { r.task_id = old.task_id; r.pictures = old.pictures; r.edited_at = r.body !== old.body ? now() : old.edited_at; }
           const lk = v => String(v || '').trim().toLowerCase();
           if (this.t === 'enclosures' && r.name.trim() !== old.name.trim()) {
             db.collection.filter(x => lk(x.encl) === lk(old.name)).forEach(x => { x.encl = r.name.trim(); });
