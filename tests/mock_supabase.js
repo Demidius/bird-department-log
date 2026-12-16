@@ -50,7 +50,7 @@
   }
   function mayDelete(table, row) {
     if (table==='feedback_watches') return row.user_id===uidNow();
-    if (table === 'feedback_tasks') return canWrite() && row.created_by === uidNow();
+    if (table === 'feedback_tasks') return isAdmin() || canWrite() && row.created_by === uidNow();
     if (table === 'feedback_comments') return (canWrite() && row.created_by === uidNow()) || isAdmin();
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
     if (table === 'notify_pause') return row.user_id === uidNow();

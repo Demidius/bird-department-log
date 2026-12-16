@@ -24,7 +24,8 @@
     UNSEEN.busy = true; UNSEEN.at = Date.now(); UNSEEN.user = me;
     try {
       const seen = +(store.get('v2fb-seen-' + (me || '')) || 0), [t, c] = await Promise.all(['feedback_tasks','feedback_comments'].map(x => rows(x)));
-      const n = [...t, ...c].filter(r => r.created_by !== me && Date.parse(r.created_at) > seen).length;
+      const active = new Set(t.filter(x => !x.archived).map(x => x.id));
+      const n = [...t, ...c].filter(x => active.has(x.task_id || x.id)).filter(r => r.created_by !== me && Date.parse(r.created_at) > seen).length;
       if (n !== UNSEEN.n) { UNSEEN.n = n; if (st.scr === 'more' && st.gate === 'app') render(); }
     } catch (x) {} finally { UNSEEN.busy = false; }
   }
@@ -74,7 +75,7 @@
   const isNew = (s,r) => r.created_by !== me && Date.parse(r.created_at) > s.seen;
   // Keep the list and the "More" counter free of image payloads.
   async function rows(table) {
-    const cols = 'id,created_by,created_at,body,picture_count,'+(table==='feedback_tasks'?'kind,status':'task_id,edited_at');
+    const cols = 'id,created_by,created_at,body,picture_count,'+(table==='feedback_tasks'?'kind,status,archived':'task_id,edited_at');
     const result = [];
     for (;;) {
       const part = must(await sb.from(table).select(cols).order('id',{ascending:true}).range(result.length,result.length+999));
@@ -82,17 +83,8 @@
       if (part.length<1000) return result;
     }
   }
-  function watch(s,id) {
-    const all = id==='all', on = s.watches.has(id);
-    const label = all ? L('Wszystkie zgłoszenia','Все обращения','All feedback') : L('To zgłoszenie','Это обращение','This thread');
-    // a switch row like the ones in «Powiadomienia»
-    const sub = all ? L('push przy każdym nowym zgłoszeniu i komentarzu','пуш при каждом новом обращении и комментарии','a push for every new item and comment')
-      : L('push przy nowych komentarzach w tym zgłoszeniu','пуш при новых комментариях в этом обращении','a push for new comments in this thread');
-    return `<button type="button" class="ntrow fb-watch" data-watch="${esc(id)}" role="switch" aria-checked="${on}" ${s.busy||s.loading?'disabled':''}>${ic('bell',18)}<span><b>${all ? L('Powiadamiaj o zgłoszeniach','Уведомлять об обращениях','Notify about feedback') : L('Powiadamiaj o odpowiedziach','Уведомлять об ответах','Notify about replies')}</b><small>${sub}</small></span><i class="ntsw"></i></button>`;
-  }
-  // inside a thread: just a bell with a switch (the label is for screen readers and the tooltip)
   function bell(s,id) {
-    const on = s.watches.has(id), t = L('Powiadamiaj o odpowiedziach','Уведомлять об ответах','Notify about replies');
+    const on = s.watches.has(id), t = id==='all' ? L('Powiadamiaj o wszystkich zgłoszeniach i komentarzach','Уведомлять обо всех обращениях и комментариях','Notify about all feedback and comments') : L('Powiadamiaj o odpowiedziach','Уведомлять об ответах','Notify about replies');
     return `<button type="button" class="fb-bell" data-watch="${esc(id)}" role="switch" aria-checked="${on}" aria-label="${t}" title="${t}" ${s.busy||s.loading?'disabled':''}>${ic('bell',18)}<i class="ntsw"></i></button>`;
   }
   async function toggle(s,id) {
@@ -182,9 +174,10 @@
     st.nsheet=null;
     go({scr:'feedback'});
     const s=state;
-    s.filter=''; s.open=id||null; s.add=false; s.images.clear();
+    s.archive=false; s.filter=''; s.open=id||null; s.add=false; s.images.clear();
     load(s).then(()=>{
       if (s!==state || st.scr!=='feedback' || s.open!==(id||null)) return;
+      if (id && isAdmin() && s.tasks.some(t=>t.id===id && t.archived)) { s.archive=true; paint(s); }
       const card=document.querySelector('.fb-card.open');
       if (card) card.scrollIntoView({block:'start'});
       else if (id && !s.failed) toast(L('Zgłoszenie jest niedostępne','Обращение недоступно','Feedback unavailable'));
@@ -197,9 +190,22 @@
       <div class="bl-text"><textarea ${s.files[id]?.length?'':'required'} id="fb-text-${id}" rows="${task?4:2}" data-grow maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea></div>
       ${picker(s,id)}${task?`<div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div>`:''}</form>`;
   }
+  const archiveLabel = () => L('Archiwum','Архив','Archive');
+  const boxIcon = SVG('<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>');
+  function actions(id,archived) {
+    const move = archived ? L('Przywróć','Восстановить','Restore') : L('Przenieś do archiwum','В архив','Move to archive');
+    return `<details class="fb-actions">
+      <summary aria-label="${L('Opcje zgłoszenia','Действия с обращением','Feedback actions')}">•••</summary>
+      <div>
+        <button data-fb-move="${id}">${archived?ic('back',18):boxIcon}${move}</button>
+        <button data-fb-delete="${id}">${SVG('<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>')}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>
+      </div>
+    </details>`;
+  }
   function card(s,t) {
     const id = esc(t.id), open = s.open === t.id, replies = s.threads.get(t.id) || [], fresh = isNew(s,t), freshC = replies.filter(c => isNew(s,c)).length;
     return `<article class="fb-card g-${KG[t.kind]}${open?' open':''}">
+      ${isAdmin()?actions(id,t.archived):''}
       <button class="fb-row" data-thread="${id}" aria-expanded="${open}">
         <span class="bl-badge sm">${KIC[t.kind]}</span>
         <span class="fb-main"><span class="fb-line"><b>${kinds()[t.kind]}</b><span class="fb-tag g-${SG[t.status]}">${statuses()[t.status]}</span>${fresh?`<em class="nw">${L('nowe','новое','new')}</em>`:''}</span>
@@ -209,16 +215,16 @@
       </button>
       ${open ? `<div class="fb-panel">
         ${gallery(s,t,'feedback_tasks')}
-        <div class="fb-ctl">${isAdmin()?`<label class="fb-stsel g-${SG[t.status]}"><span class="sr">${statusLabel()}</span><i class="dot"></i><select class="inp" data-fb-status="${esc(t.status)}" aria-label="${statusLabel()}" ${s.busy?'disabled':''}>${Object.entries(statuses()).map(([k,v]) => `<option value="${k}" ${t.status===k?'selected':''}>${v}</option>`).join('')}</select>${ic('chev',14)}</label>`:''}${bell(s,id)}</div>
+        ${t.archived?'':`<div class="fb-ctl">${isAdmin()?`<label class="fb-stsel g-${SG[t.status]}"><span class="sr">${statusLabel()}</span><i class="dot"></i><select class="inp" data-fb-status="${esc(t.status)}" aria-label="${statusLabel()}" ${s.busy?'disabled':''}>${Object.entries(statuses()).map(([k,v]) => `<option value="${k}" ${t.status===k?'selected':''}>${v}</option>`).join('')}</select>${ic('chev',14)}</label>`:''}${bell(s,id)}</div>`}
         ${replies.length?`<div class="fb-thread">${replies.map(c => comment(s,c)).join('')}</div>`:''}
-        ${canWrite()?editor(s,t.id):''}
-        ${canWrite() && t.created_by===me?`<button type="button" class="bl-btn danger fb-del" data-fb-delete="${id}" ${s.busy?'disabled':''}>${ic('x',16)}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>`:''}
+        ${!t.archived && canWrite()?editor(s,t.id):''}
+        ${!isAdmin() && canWrite() && t.created_by===me?`<button type="button" class="bl-btn danger fb-del" data-fb-delete="${id}" ${s.busy?'disabled':''}>${ic('x',16)}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>`:''}
       </div>` : ''}
     </article>`;
   }
   // a comment: its author can edit the text or delete it, an administrator can delete any comment
   function comment(s,c) {
-    const mine = canWrite() && c.created_by===me, del = mine || isAdmin(), photoOnly = c.body==='📷' && c.picture_count;
+    const mine = !s.archive && canWrite() && c.created_by===me, del = !s.archive && (mine || isAdmin()), photoOnly = c.body==='📷' && c.picture_count;
     const head = `<p class="ch"><b>${esc(c.created_by ? nameOf(c.created_by) : '…')}</b> <span>${esc(when(c))}${c.edited_at?' · '+L('edytowano','изменено','edited'):''}</span>${isNew(s,c)?` <em class="nw">${L('nowy','новый','new')}</em>`:''}</p>`;
     const av = `<span class="bl-av sm2">${esc(ini(nameOf(c.created_by)))}</span>`;
     if (s.editC===c.id && mine) return `<div class="cmt editing">${av}<div>${head}<form class="fb-cedit" data-fb-edit="${c.id}"><div class="bl-text"><textarea id="fb-edit-${c.id}" data-grow rows="2" maxlength="2000" aria-label="${L('Treść komentarza','Текст комментария','Comment text')}" ${s.busy?'disabled':''}>${esc(s.editText ?? (photoOnly?'':c.body))}</textarea></div>
@@ -231,22 +237,25 @@
     const s = state;
     if (!entered) { entered = true; s.seen = +(store.get(seenKey())||0); load(s).then(() => { store.set(seenKey(), String(Date.now())); UNSEEN.n = 0; }); }
     const order = Object.keys(statuses());
-    const rows = s.tasks.filter(t => !s.filter || t.status===s.filter).sort((a,b) => {
+    const archive = isAdmin() && !!s.archive;
+    const visible = s.tasks.filter(t => !!t.archived === archive);
+    const rows = visible.filter(t => !s.filter || t.status===s.filter).sort((a,b) => {
       if (s.sort==='status') return order.indexOf(a.status)-order.indexOf(b.status) || byDate(b,a);
       return s.sort==='asc'?byDate(a,b):byDate(b,a);
     });
-    const cnt = k => s.tasks.filter(t => !k || t.status===k).length;
+    const cnt = k => visible.filter(t => !k || t.status===k).length;
     const sorts = {desc:L('Najnowsze','Новые','Newest'),asc:L('Najstarsze','Старые','Oldest'),status:L('Status','Статус','Status')};
     const chips = [['', L('Wszystkie','Все','All')], ...Object.entries(statuses())].map(([k,v]) => `<button type="button" class="bl-chip${k?' g-'+SG[k]:''}" data-fb-filter="${k}" aria-pressed="${s.filter===k}">${v} <span class="cn">${cnt(k)}</span></button>`).join('');
-    return topbar(title(),`<button class="bl-x" data-fb-refresh aria-label="${refresh()}" ${s.loading?'disabled':''}>${ic('sync',18,2.2)}</button>`)+`<div class="scroll"><div class="fb">
-      ${canWrite() ? (s.add ? `<div class="fb-create">${editor(s,'task')}</div>` : `<button class="bl-btn wide fb-newbtn" data-fb-add>${ic('plus',18)}${L('Nowe zgłoszenie','Новое обращение','New feedback')}</button>`) : ''}
-      ${isAdmin()?watch(s,'all'):''}
+    const switchView = isAdmin() ? `<button class="bl-x" data-fb-archive aria-label="${archive?title():archiveLabel()}" aria-pressed="${archive}">${archive?ic('chat',18):boxIcon}</button>` : '';
+    return topbar(archive?archiveLabel():title(),switchView+`<button class="bl-x" data-fb-refresh aria-label="${refresh()}" ${s.loading?'disabled':''}>${ic('sync',18,2.2)}</button>`)+`<div class="scroll"><div class="fb">
+      ${!archive && canWrite() ? (s.add ? `<div class="fb-create">${editor(s,'task')}</div>` :
+        `<div class="fb-toolbar"><button class="bl-btn wide fb-newbtn" data-fb-add>${ic('plus',18)}${L('Nowe zgłoszenie','Новое обращение','New feedback')}</button>${isAdmin()?bell(s,'all'):''}</div>`) : ''}
       ${s.watches.size&&!ntfHere()?ntfWarn():''}
-      <p class="tip fb-tip">${L('Propozycje, błędy i pytania dotyczące aplikacji — widzą je wszyscy, odpowiada administrator.','Предложения, ошибки и вопросы по приложению — их видят все, отвечает администратор.','Suggestions, bugs and questions about the app — everyone sees them, the administrator answers.')}</p>
+      <p class="tip fb-tip">${archive?L('Archiwum zgłoszeń','Архив обращений','Archived feedback'):L('Propozycje, błędy i pytania dotyczące aplikacji — widzą je wszyscy, odpowiada administrator.','Предложения, ошибки и вопросы по приложению — их видят все, отвечает администратор.','Suggestions, bugs and questions about the app — everyone sees them, the administrator answers.')}</p>
       <div class="chiprow fb-chips"><div class="bl-chips nowrap">${chips}</div></div>
       <div class="bl-seg three fb-sort">${Object.entries(sorts).map(([k,v]) => `<button type="button" data-fb-sort="${k}" aria-pressed="${s.sort===k}">${v}</button>`).join('')}</div>
       ${s.failed?`<p class="err" role="alert">${L('Nie udało się odświeżyć','Не удалось обновить','Refresh failed')}</p>`:''}
-      <div class="fb-list">${rows.map(t => card(s,t)).join('') || (s.failed?'':`<div class="emptyx">${ic('chat',28)}<b>${s.loading?'…':s.filter?L('Brak zgłoszeń z tym statusem','Нет обращений с этим статусом','No feedback with this status'):L('Brak zgłoszeń','Пока нет обращений','No feedback yet')}</b>${!s.loading&&!s.filter&&canWrite()?`<p>${L('Masz pomysł albo coś nie działa? Napisz — to pomoże ulepszyć aplikację.','Есть идея или что-то не работает? Напиши — это поможет улучшить приложение.','Have an idea or something is broken? Write — it helps improve the app.')}</p>`:''}</div>`)}</div>
+      <div class="fb-list">${rows.map(t => card(s,t)).join('') || (s.failed?'':`<div class="emptyx">${ic('chat',28)}<b>${s.loading?'…':s.filter?L('Brak zgłoszeń z tym statusem','Нет обращений с этим статусом','No feedback with this status'):L('Brak zgłoszeń','Пока нет обращений','No feedback yet')}</b>${!archive&&!s.loading&&!s.filter&&canWrite()?`<p>${L('Masz pomysł albo coś nie działa? Napisz — to pomoże ulepszyć aplikację.','Есть идея или что-то не работает? Напиши — это поможет улучшить приложение.','Have an idea or something is broken? Write — it helps improve the app.')}</p>`:''}</div>`)}</div>
       </div></div>`;
   }
   const previous = nowScreen;
@@ -312,10 +321,33 @@
       if (task) Object.assign(s,{add:false,kind:'',filter:'',sort:'desc',open:null});
     });
   });
+  document.addEventListener('keydown',e => {
+    const menu = e.key==='Escape' && document.querySelector('.fb-actions[open]');
+    if (menu) { menu.open=false; menu.querySelector('summary').focus(); }
+  });
   document.addEventListener('click',async e => {
+    document.querySelectorAll('.fb-actions[open]').forEach(menu => {
+      if (!menu.contains(e.target) || e.target.closest('button')) menu.open=false;
+    });
+    const summary = e.target.closest('.fb-actions summary');
+    if (summary) requestAnimationFrame(() => {
+      const menu = summary.parentElement;
+      if (menu?.open && menu.lastElementChild.getBoundingClientRect().bottom > innerHeight-90) menu.scrollIntoView({block:'center'});
+    });
     const s = state, b = e.target.closest('button');
     if (!s || !b || st.scr!=='feedback') return;
     const d = b.dataset;
+    if ('fbArchive' in d && isAdmin() && !s.busy) {
+      s.archive=!s.archive; s.filter=''; s.open=null; s.editC=null; s.images.clear();
+      paint(s); return;
+    }
+    if (d.fbMove && isAdmin()) {
+      const t=s.tasks.find(x=>x.id===d.fbMove);
+      if (t) return save(s,sb.from('feedback_tasks').update({archived:!t.archived}).eq('id',t.id),()=>{
+        if (s.open===t.id) { s.open=null; s.editC=null; s.images.clear(); }
+      });
+      return;
+    }
     if (d.watch) return toggle(s,d.watch);
     if ('zoomFb' in d) return zoom(b.querySelector('img'));
     if (d.retryPics) { s.images.delete(d.retryPics); paint(s); return; }
@@ -336,8 +368,8 @@
     if ('fbRefresh' in d) load(s);
     if (d.thread) { s.images.clear(); s.open = s.open===d.thread?null:d.thread; paint(s); }
     const id = d.fbDelete;
-    if (id && canWrite() && s.tasks.some(t=>t.id===id && t.created_by===me) &&
-        await askConfirm(L('Usunąć zgłoszenie?','Удалить обращение?','Delete feedback?'),L('Usuniemy też komentarze.','Комментарии тоже будут удалены.','Comments will also be deleted.'),remove(),true)) {
+    if (id && s.tasks.some(t=>t.id===id && (isAdmin() || (canWrite() && t.created_by===me))) &&
+        await askConfirm(L('Usunąć zgłoszenie?','Удалить обращение?','Delete feedback?'),L('Usuniemy też komentarze i zdjęcia. Nie da się tego cofnąć.','Комментарии и фото тоже будут удалены. Отменить нельзя.','Comments and photos will also be deleted. This cannot be undone.'),remove(),true)) {
       save(s,sb.from('feedback_tasks').delete().eq('id',id),()=>{ delete s.drafts[id]; delete s.files[id]; s.images.clear(); s.open=null; });
     }
   });
