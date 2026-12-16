@@ -65,3 +65,4 @@ Realtime (`supabase_realtime`): species, collection, enclosures, records, photos
 
 ## Обратная связь по приложению
 Общая для отделов лента feedback_tasks (id, created_by, created_at, kind idea|bug|question, body 1..4000, status new|working|done|rejected) и feedback_comments (id, task_id cascade, created_by, created_at, body 1..2000). Активные аккаунты читают, staff/admin создают, только admin меняет status, только автор с правом записи удаляет задачу. Автор и время задаются сервером.
+notify_pause (user_id → profiles cascade pk default auth.uid(), until timestamptz, created_at) — «Urlop od powiadomień»: пока until в будущем, Edge Function notify ничего не шлёт этому аккаунту; каждый видит и меняет только свою строку (20261216_notify_pause.sql)

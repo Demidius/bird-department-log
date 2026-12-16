@@ -2,7 +2,7 @@
 // action 'tick'  — called every minute by pg_cron (header x-notify-secret = Vault 'notify_secret'; VAPID keys also in Vault, read via rpc notify_keys):
 //   task reminders due now (task subscriptions and the «tasks» option of animal / enclosure subscriptions), one-time reminders,
 //   queued changes (new record, card / record edited, new comment). Each user gets them only on their own enabled devices,
-//   never about their own changes. Times are Europe/Warsaw.
+//   never about their own changes, and nothing while the account's «Urlop od powiadomień» lasts (notify_pause). Times are Europe/Warsaw.
 // action 'test'  — a signed-in user (JWT) sends a test notification to one of their own devices.
 // The task rules mirror the app (model.js activeTreatments / activeWatches, feeding.js feedingPlans, schedule.js times — one time
 // for every frequency except 2× / 3× a day and «several times a day»; a task due only on some days uses it only then).
@@ -334,7 +334,10 @@ Deno.serve(async (req: Request) => {
       if (k === "pl") { const p = w.pl.find((x) => x.id === id); return !p || sees(m.user, p.department); }
       return !!profMap.get(m.user)?.active;
     };
-    const msgs = [...reminders(w, subs, tasks), ...(events?.length ? await changes(w, db, subs, events) : [])].filter(visible);
+    // «Urlop od powiadomień» (notify_pause): nothing to an account while its pause lasts
+    const { data: pauses } = await db.from("notify_pause").select("user_id, until").gt("until", new Date(now).toISOString());
+    const paused = new Set((pauses || []).map((x: Row) => x.user_id));
+    const msgs = [...reminders(w, subs, tasks), ...(events?.length ? await changes(w, db, subs, events) : [])].filter(visible).filter((m) => !paused.has(m.user));
     // already sent (a minute can be retried)
     const sentKeys = msgs.map((m) => m.key!).filter(Boolean), done = new Set<string>();
     for (let i = 0; i < sentKeys.length; i += 200) { const { data } = await db.from("notify_sent").select("key").in("key", sentKeys.slice(i, i + 200)); (data || []).forEach((x: Row) => done.add(x.key)); }

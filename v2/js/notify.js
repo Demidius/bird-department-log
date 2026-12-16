@@ -190,8 +190,7 @@ function ntfScreen() {
   ${tasks.length ? `<div class="mgrp">${tasks.map(taskRow).join('')}</div>` : `<p class="empty ntempty">${L('Włącz w menu ⋯ zadania w „Teraz”', 'Включается в меню ⋯ задачи в «Сейчас»', 'Turn on in the ⋯ menu of a task in “Now”')}</p>`}
   <div class="sec"><span>${L('Karty i wpisy', 'Карточки и записи', 'Cards and records')}</span><span>${cards.length || ''}</span></div>
   ${cards.length ? `<div class="mgrp">${cards.map(cardRow).join('')}</div>` : `<p class="empty ntempty">${L('Dzwonek w górnym pasku karty', 'Колокольчик в верхней панели карточки', 'The bell in the top bar of a card')}</p>`}
-  <div class="sec"><span>${L('Moje przypomnienia', 'Мои напоминания', 'My reminders')}</span><span>${onces.length || ''}</span></div>
-  ${onces.length ? `<div class="mgrp">${onces.map(ntfOnceRow).join('')}</div>` : ''}
+  ${onces.length ? `<div class="sec"><span>${L('Moje przypomnienia', 'Мои напоминания', 'My reminders')}</span><span>${onces.length}</span></div><div class="mgrp">${onces.map(ntfOnceRow).join('')}</div>` : ''}
   ${given.length ? `<div class="sec"><span>${L('Dla innych', 'Для других', 'For others')}</span><span>${given.length}</span></div><div class="mgrp">${given.map(givenRow).join('')}</div>` : ''}
   <button class="bl-btn wide ntnew" data-ntf-new="1">${ic('plus', 18, 2.6)}${L('Nowe przypomnienie', 'Новое напоминание', 'New reminder')}</button>
 </div>`;
