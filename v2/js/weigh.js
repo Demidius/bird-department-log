@@ -119,7 +119,7 @@ function wgPicker(f,day,kind,trigger) {
 }
 const _genericFormWg = genericForm;
 genericForm = function () {
-  const f = F(); if (!f || f.kind !== 'weigh') return _genericFormWg();
+  const f = F(); if (!f || f.completion || f.kind !== 'weigh') return _genericFormWg();
   wgInit(f);
   const target = targetChip(!!f.edit).replace('data-step="who"','data-wg="pick"');
   const media = whenPhoto().replace(/<span class="atwrap">[\s\S]*?<\/span>(?=<label|<\/div>$)/,'');
@@ -193,7 +193,7 @@ function wgRows(f, animals) {
 const _saveFormWg = saveForm;
 saveForm = async function () {
   const f=F();
-  if (!f || f.kind!=='weigh') return _saveFormWg();
+  if (!f || f.completion || f.kind!=='weigh') return _saveFormWg();
   if (f.busy || !canWrite()) return;
   let rows;
   try { rows=wgRows(f,tgt()); }

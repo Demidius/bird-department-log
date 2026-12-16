@@ -291,10 +291,19 @@ async function plEntry(k, aid) {
   if (p.f.pk === 1) Object.assign(f, {w: val, wu: p.f.wu || 'kg'});
   else if (p.f.pk === 0) f.kind = [mam ? 6 : 8]; else f.pname = p.f.pname;
   if (mam && p.f.pk !== 1) f.m = 1; if (p.f.place) f.via = p.f.place;
-  const r = await addRecord(p.f.pk === 1 ? 'weigh' : 'proc', a.name, a.species_id, f, '', Date.now()); // weighing is its own kind (weigh.js)
-  if (st.plw) delete st.plw[k + '|' + aid];
-  toast(L('Zapisano w karcie: ', 'Записано в карточку: ', 'Saved to the card: ') + (suffix(a) || anTitle(a)), {recs: [r.id]});
+  newAdd({step: 'form', kind: w ? 'weigh' : 'proc', target: 'animal', ani: a.id, fv: f, from: 'direct',
+    completion: {key: k + '|' + aid, title: plName2(p)}});
 }
+// Keep the animal and the occurrence fixed until the user confirms the entry.
+const _genericFormCompletion = genericForm;
+genericForm = function () {
+  const f = F();
+  if (!f?.completion) return _genericFormCompletion();
+  const weight = f.kind === 'weigh' ? ' · ' + f.fv.w + ' ' + f.fv.wu : '';
+  return `<div class="formbody">${targetChip(true)}<b>${esc(f.completion.title + weight)}</b>
+    <label class="bl-field"><span>${L('Komentarz', 'Комментарий', 'Comment')}</span>${area('note', f.note)}</label>
+    ${whenPhoto()}</div>${saveBtn()}`;
+};
 async function plMark(k, act, extra) {
   const {p, occ} = plFind(k); if (!p) return;
   return addRecord('plan_x', p.bird, p.sp, Object.assign({plan: p.id, occ, act}, p.f.place ? {place: p.f.place, noani: 1} : {}, extra || {}), '', Date.now());
