@@ -105,9 +105,21 @@ function nowStatusScreen() {
 /* ---------- Journal ---------- */
 const seen = () => { try { return JSON.parse(store.get('v2seen-' + me) || '{}'); } catch (x) { return {}; } };
 const markSeen = id => { const s = seen(); s[id] = Date.now(); store.set('v2seen-' + me, JSON.stringify(s)); };
+// A record saved for several animals at once keeps «common note» + «individual note» in one text (forms.js fullNote: common first,
+// then the animal's own lines). The own lines are the ones its siblings (same f.multiId) do not share; they are shown apart.
+function noteParts(r) {
+  const lines = String(r.note || '').split('\n'), sib = r.f && r.f.multiId ? D.rec.filter(x => x.id !== r.id && x.f && x.f.multiId === r.f.multiId) : [];
+  if (!sib.length) return {common: r.note || '', own: ''};
+  let k = lines.length;
+  for (const x of sib) { const o = String(x.note || '').split('\n'); let i = 0; while (i < k && i < o.length && o[i] === lines[i]) i++; k = i; }
+  return {common: lines.slice(0, k).join('\n').trim(), own: lines.slice(k).join('\n').trim()};
+}
+const ICON_ME = (n = 12) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`;
+const noteHTML = r => { const n = noteParts(r);
+  return (n.common ? `<small class="nt">${esc(n.common.slice(0, 140))}</small>` : '') + (n.own ? `<small class="nt own">${ICON_ME()}<span>${esc(n.own.slice(0, 140))}</span></small>` : ''); };
 function recHTML(r) {
   const cm = D.com.get(r.id) || [], s = seen()[r.id] || 0, nn = cm.filter(c => c.created_by !== me && new Date(c.created_at).getTime() > s).length;
-  return `<button class="bl-rec g-${kGroup(r.k)} recbtn" data-rec="${r.id}">${badge(kGroup(r.k), kIcon(r.k), 'sm')}<div><b>${esc(recTitle(r))}</b><span>${esc(recWho(r))}</span>${r.note ? `<small class="nt">${esc(r.note.slice(0, 140))}</small>` : ''}<small>${esc(nameOf(r.by))}</small></div><span class="rside"><time>${r.f.nt ? '—' : fTime(r.at)}</time>${cm.length ? `<span class="cc ${nn ? 'hasnew' : ''}">${ic('chat', 12, 2.4)}${cm.length}${nn ? `<i>+${nn}</i>` : ''}</span>` : ''}</span></button>`;
+  return `<button class="bl-rec g-${kGroup(r.k)} recbtn" data-rec="${r.id}">${badge(kGroup(r.k), kIcon(r.k), 'sm')}<div><b>${esc(recTitle(r))}</b><span>${esc(recWho(r))}</span>${r.note ? noteHTML(r) : ''}<small>${esc(nameOf(r.by))}</small></div><span class="rside"><time>${r.f.nt ? '—' : fTime(r.at)}</time>${cm.length ? `<span class="cc ${nn ? 'hasnew' : ''}">${ic('chat', 12, 2.4)}${cm.length}${nn ? `<i>+${nn}</i>` : ''}</span>` : ''}</span></button>`;
 }
 function recsByDay(list) { let d = '', h = ''; for (const r of list) { const k = dayKey(r.at); if (k !== d) { d = k; h += `<div class="bl-day log-day">${relDay(r.at)}</div>`; } h += recHTML(r); } return h; }
 // One row per shared entry in the main journal only. Keep the original records for
@@ -429,7 +441,7 @@ function recCard() {
   <dl class="bl-facts" style="margin-top:10px"><div><dt>${L('Kiedy', 'Когда', 'When')}</dt><dd>${relDay(r.at)}${r.f.nt ? '' : ' ' + fTime(r.at)}</dd></div><div><dt>${L('Autor', 'Автор', 'Author')}</dt><dd>${esc(nameOf(r.by))}</dd></div>${details.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${feeding && mine ? `<button type="button" class="bl-btn wide" style="margin-top:10px" ${edit}>${ic('pen', 17)}${editFeeding}</button>` : ''}
   ${feedStopButton(r)}
-  ${r.note ? `<div class="rnote">${esc(r.note)}</div>` : ''}
+  ${r.note ? (() => { const n = noteParts(r); return (n.common ? `<div class="rnote">${esc(n.common)}</div>` : '') + (n.own ? `<div class="rnote own"><span class="ownl">${ICON_ME(14)}${L('Indywidualnie', 'Индивидуально', 'Individually')}</span>${esc(n.own)}</div>` : ''); })() : ''}
   ${ph.length ? `<div class="pgrid" style="margin-top:10px">${ph.map(p => `<button class="ph" data-open="${esc(p.path)}">${urls.get(thumbOf(p.path)) ? `<img src="${esc(urls.get(thumbOf(p.path)))}" alt="">` : `<span class="pic">${ic('cam', 22)}</span>`}</button>`).join('')}</div>` : ''}
   ${mine ? (feeding ? '' : `<div class="bl-row" style="gap:6px;margin-top:10px"><button class="bl-btn" style="flex:1" data-editrec="1">${ic('pen', 17)}${L('Edytuj wpis', 'Редактировать запись', 'Edit record')}</button><button class="bl-btn" data-delrec="1" style="color:var(--health)">${ic('x', 17)}${L('Usuń wpis', 'Удалить запись', 'Delete record')}</button></div>`) : `<p class="ro">${ic('lock', 15)} ${L('Edytować może autor lub administrator — możesz dodać komentarz.', 'Редактировать может автор или администратор — можно добавить комментарий.', 'Only the author or an admin can edit — you can comment.')}</p>`}
   ${commentsOn ? `<div class="sec"><span>${L('Komentarze', 'Комментарии', 'Comments')}</span><span>${com.length}</span></div><div class="stack">${roots.map(c => cH(c) + kids(c.id).map(k => cH(k, 1)).join('')).join('') || `<p class="empty">${L('Brak komentarzy', 'Комментариев пока нет', 'No comments yet')}</p>`}</div>` : ''}
