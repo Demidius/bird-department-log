@@ -38,18 +38,20 @@ class BackupTest(unittest.TestCase):
                 run.drive_env()
 
     def test_temporary_reports_do_not_mask_missing_files(self):
-        permanent = [['journal-photos', 'current', '23', 't']]
-        cache = [['report-inventory', 'mail.xlsx', '35', 't'],
-                 ['bird-photos', 'legacy', '24', 't']]
+        current = [['journal-photos', 'current', '23', 't']]
+        legacy = [['bird-photos', 'legacy', '171824', 't']]
+        cache = [['report-inventory', 'mail.xlsx', '35', 't']]
+        with patch.object(run, 'pg', return_value=json.dumps(legacy+current+cache)):
+            self.assertEqual(run.inventory(), legacy+current)
+
+    def test_incomplete_or_unexpected_photo_inventory(self):
+        current = [['journal-photos', 'current', '23', 't']]
+        legacy = [['bird-photos', 'legacy', '171824', 't']]
         future = [['unexpected', 'future', '25', 't']]
-        with patch.object(run, 'pg', return_value=json.dumps(permanent+future)):
-            with self.assertRaises(RuntimeError):
-                run.inventory()
-        with patch.object(run, 'pg', return_value=json.dumps(permanent+cache)):
-            self.assertEqual(run.inventory(), permanent)
-        with patch.object(run, 'pg', return_value=json.dumps(cache)):
-            with self.assertRaises(RuntimeError):
-                run.inventory()
+        for rows in (current, legacy, current+legacy+legacy, current+legacy+future):
+            with self.subTest(rows=rows), patch.object(run, 'pg', return_value=json.dumps(rows)):
+                with self.assertRaises(RuntimeError):
+                    run.inventory()
 
     def test_roundtrip(self):
         pw = secrets.token_urlsafe(40)

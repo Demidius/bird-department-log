@@ -34,7 +34,7 @@ notify_events (очередь изменений от триггеров app.not
 Связи по **имени** (не по id): `collection.encl` → `enclosures.name`, `records.bird` → `collection.name`, `records.f.from/to` и `records.f.place` → `enclosures.name` (переименование места обновляет их триггером).
 Переименование поддерживают триггеры `*_sync`. Поэтому имена мест и животных уникальны по всей базе.
 Realtime (`supabase_realtime`): species, collection, enclosures, records, photos, profiles, change_log, comments, drugs, app_settings — приложение слушает их и перечитывает изменённое.
-Старые таблицы `birds`, `bird_events`, `department_members` (и политики bucket `bird-photos`) не используются.
+Старые таблицы `birds`, `bird_events`, `department_members` в текущем журнале не используются. Для резервной копии действует `backup_one_legacy_photo` на `storage.objects`. Только чтение одной версии одного объекта `bird-photos` по UUID и версии для исходного пользователя `backup` с активным доступом к `ptaszarnia`. Членство в старом отделе не выдаётся.
 
 ## Триггеры (схема `app`)
 | таблица | триггер | что делает |

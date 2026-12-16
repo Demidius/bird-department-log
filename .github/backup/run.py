@@ -72,13 +72,14 @@ def inventory():
                updated_at) order by bucket_id,name),'[]') from storage.objects"""
     result = json.loads(pg('psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', sql))
     # The report mailer generates these temporary Excel files from the database.
-    # The pre-v2 bucket belongs to the old app. Stop on other unexpected buckets.
+    # Require the approved legacy photo as well as a nonempty current journal.
     if any(row[0] not in ('report-inventory', 'bird-photos', 'journal-photos') for row in result):
         raise RuntimeError('Review new storage bucket')
-    permanent = [row for row in result if row[0] == 'journal-photos']
-    if not permanent:
+    if not any(row[0] == 'journal-photos' for row in result):
         raise RuntimeError('Empty storage')
-    return permanent
+    if sum(row[0] == 'bird-photos' for row in result) != 1:
+        raise RuntimeError('Review legacy photo inventory')
+    return [row for row in result if row[0] != 'report-inventory']
 
 
 def dump(folder):
