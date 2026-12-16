@@ -161,7 +161,7 @@ function ntfSheet() {
 
 // «More» → «Notifications»
 const NT_SCR = {an: 'card', pl: 'pcard', sp: 'scard', rec: 'rcard', task: 'rcard'}, NT_KEY = {an: 'ani', pl: 'plc', sp: 'sp', rec: 'rec', task: 'rec'};
-function ntfOpen(k, id) { if (k === 'ntf') { st.nsheet = null; return go({scr: 'ntf'}); } if (!NT_SCR[k] || !id) return; st.nsheet = null; const o = {scr: NT_SCR[k]}; o[NT_KEY[k]] = id; if (k === 'sp') { o.spTab = 'wild'; st.acc = new Set(); } go(o); }
+function ntfOpen(k, id) { if (k === "feedback") return window.openFeedback(id); if (k === 'ntf') { st.nsheet = null; return go({scr: 'ntf'}); } if (!NT_SCR[k] || !id) return; st.nsheet = null; const o = {scr: NT_SCR[k]}; o[NT_KEY[k]] = id; if (k === 'sp') { o.spTab = 'wild'; st.acc = new Set(); } go(o); }
 const ntfRow = (k, id, icon, t, sm, sid, dim) => `<div class="ntsub${dim ? ' dim' : ''}"><button class="ntopen" ${id ? `data-ntf-open="${k}" data-id="${esc(id)}"` : 'disabled'}><span class="mic2">${ic(icon, 20)}</span><span class="mt"><b>${esc(t)}</b><small>${esc(sm)}</small></span></button><button class="bl-x ntdel" data-ntf-del="${esc(sid)}" aria-label="${L('Usuń', 'Удалить', 'Delete')}">${ic('x', 16)}</button></div>`;
 function ntfOnceRow(s) {
   const at = new Date(s.opts.at).getTime(), l = s.opts.link, past = at <= Date.now();
@@ -270,7 +270,7 @@ addEventListener('DOMContentLoaded', () => {
 });
 // opened from a notification: ?n=<kind>:<id> (also when the app was already open — message from the service worker)
 let NTF_OPEN = null, ntfWait = 0;
-const ntfLink = u => { try { const q = new URL(u, location.href).searchParams.get('n'); return q && /^(an|pl|sp|rec|task|ntf):([0-9a-f-]{36})?$/i.test(q) ? q.split(':') : null; } catch (x) { return null; } };
+const ntfLink = u => { try { const q = new URL(u, location.href).searchParams.get('n'); return q && /^(an|pl|sp|rec|task|ntf|feedback):([0-9a-f-]{36})?$/i.test(q) ? q.split(':') : null; } catch (x) { return null; } };
 try { NTF_OPEN = ntfLink(location.href); if (NTF_OPEN) history.replaceState(history.state, '', location.pathname + location.hash); } catch (x) {}
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const l = e.data && e.data.ntfOpen && ntfLink(e.data.ntfOpen); if (l && st.gate === 'app') ntfOpen(l[0], l[1]); else if (l) NTF_OPEN = l; });
 addEventListener('popstate', e => { if (!st.nsheet) return; e.stopImmediatePropagation(); st.nsheet = null; history.pushState({v2: 1, nav: navOf()}, ''); render(); });

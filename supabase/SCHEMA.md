@@ -66,3 +66,6 @@ Realtime (`supabase_realtime`): species, collection, enclosures, records, photos
 ## Обратная связь по приложению
 Общая для отделов лента feedback_tasks (id, created_by, created_at, kind idea|bug|question, body 1..4000, status new|working|done|rejected) и feedback_comments (id, task_id cascade, created_by, created_at, body 1..2000). Активные аккаунты читают, staff/admin создают, только admin меняет status, только автор с правом записи удаляет задачу. Автор и время задаются сервером.
 notify_pause (user_id → profiles cascade pk default auth.uid(), until timestamptz, created_at) — «Urlop od powiadomień»: пока until в будущем, Edge Function notify ничего не шлёт этому аккаунту; каждый видит и меняет только свою строку (20261216_notify_pause.sql)
+
+В feedback_tasks и feedback_comments добавлены pictures (до трёх JPEG, base64 без префикса, по 960000 символов) и вычисляемый picture_count. Лента запрашивает только счётчики. Картинки читаются при раскрытии.
+feedback_watches: user_id по умолчанию auth.uid(), task_id с каскадным удалением, NULL только для администратора (весь раздел). Только свои подписки. app.queue_feedback_alert собирает для feedback_alerts по одному событию на получателя без автора действия и аккаунтов в отпуске. Доступ к очереди имеет только сервер. notify проверяет роль для общей подписки, активность и паузу, ссылка ?n=feedback:<uuid>.

@@ -4,7 +4,7 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
+  const db = {feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
@@ -21,6 +21,7 @@
   const clone = o => JSON.parse(JSON.stringify(o));
 
   function visible(table, row) {
+    if (table==='feedback_watches') return row.user_id===uidNow();
     if (!uidNow()) return false;
     if (table === 'notify_subs') return (row.user_id === uidNow() || row.created_by === uidNow()) && !!roleOf(uidNow());
     if (table === 'notify_pause') return row.user_id === uidNow() && !!roleOf(uidNow());
@@ -47,6 +48,7 @@
     return false;
   }
   function mayDelete(table, row) {
+    if (table==='feedback_watches') return row.user_id===uidNow();
     if (table === 'feedback_tasks') return canWrite() && row.created_by === uidNow();
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
     if (table === 'notify_pause') return row.user_id === uidNow();
@@ -94,7 +96,11 @@
       }
       if (this.op === 'insert') {
         const row = Object.assign({id: id(), created_at: now(), updated_at: now()}, clone(this.p));
-        if (this.t === 'feedback_tasks' || this.t === 'feedback_comments') row.created_by = uidNow();
+        if (this.t==='feedback_watches') {
+          if (!row.task_id && !isAdmin()) return {error:err('42501','admin')};
+          row.user_id=uidNow(); T.push(row); return this.out([row]);
+        }
+        if (this.t === 'feedback_tasks' || this.t === 'feedback_comments') { row.created_by = uidNow(); row.picture_count=(row.pictures||[]).length; }
         if (this.t === 'feedback_tasks') row.status = 'new';
         if (this.t === 'notify_pause') { if (row.user_id == null) row.user_id = uidNow();
           if (row.user_id !== uidNow() || !roleOf(uidNow())) return {data: null, error: err('42501', 'new row violates row-level security policy')};

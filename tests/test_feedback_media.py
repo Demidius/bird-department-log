@@ -1,0 +1,46 @@
+from pathlib import Path
+exec(Path(__file__).with_name('test_feedback.py').read_text().split('\nwith sync_playwright() as pw:')[0])
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(**CHROME, args=['--no-sandbox'])
+    p = page(b, w=360)
+    p.set_default_timeout(4000)
+    p.evaluate('window.__PROTO={}')
+    click(p,'[data-scr=more]')
+    click(p,'[data-scr=feedback]')
+    click(p,'[data-watch=all]')
+    assert p.locator('[data-watch=all]').get_attribute('aria-pressed')=='true'
+    click(p,'[data-fb-add]')
+    click(p,'[data-fb-kind=bug]')
+    p.fill('#fb-text-task','Nie widać zdjęcia')
+    img = dict(name='screen.png',mimeType='image/png',buffer=p.screenshot())
+    p.set_input_files('[data-fb-files]',[img,img])
+    p.wait_for_selector('[data-unpick="1"]')
+    click(p,'[data-unpick="1"]')
+    click(p,'.fb-create .solid')
+    click(p,'[data-thread]')
+    p.wait_for_selector('[data-zoom-fb]')
+    click(p,'[data-zoom-fb]')
+    click(p,'dialog img')
+    assert p.is_visible('dialog img.large')
+    click(p,'dialog button')
+    # A screenshot alone is a valid reply.
+    p.set_input_files('.fb-reply input[type=file]',img)
+    p.wait_for_selector('[data-unpick]')
+    click(p,'.fb-reply .solid')
+    p.wait_for_selector('.fb-thread [data-zoom-fb]')
+    assert p.locator('[data-zoom-fb]').count()==2
+    shot(p,'feedback_media')
+    assert not overflow(p),overflow(p)
+    click(p,'[data-watch=all]')
+    p.evaluate("myProfile.role='staff';render()")
+    assert not p.locator('[data-watch=all]').count()
+    click(p,'.fb-panel [data-watch]')
+    assert p.evaluate('__mock.db.feedback_watches.length')==1
+    click(p,'[data-scr=more]')
+    p.evaluate("ntfOpen(...ntfLink('/?n=feedback:'+__mock.db.feedback_tasks[0].id))")
+    p.wait_for_selector('.fb-panel [data-watch][aria-pressed=true]')
+    click(p,'.fb-panel [data-watch]')
+    assert not p.evaluate('__mock.db.feedback_watches.length')
+    assert not errors,errors
+    print('OK feedback media')

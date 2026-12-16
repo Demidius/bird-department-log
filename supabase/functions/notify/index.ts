@@ -226,7 +226,7 @@ function reminders(w: World, subs: Row[], tasks: Map<string, Task>): Msg[] {
     } else if (s.kind === "once") {
       const at = Date.parse(o.at), l = o.link;
       if (at <= w.now && at > w.now - 6 * 3600e3) out.push({ user: s.user_id, key: `o|${s.id}`, url: l && l.k && l.id ? `./v2/?n=${l.k}:${l.id}` : "./v2/",
-        text: (lang) => { const nm = l ? targetName(w, lang, l.k, l.id) : "", by = s.created_by && s.created_by !== s.user_id ? w.prof.get(s.created_by) : null, who = by ? by.display_name || by.login : "";
+        text: (lang) => { const nm = l ? targetName(w, lang, l.k, l.id) : "", by = s.created_by && s.created_by !== s.user_id ? w.prof.get(s.created_by) : null, who = by ? by.display_name || by.login || "" : "";
           return [L(lang, "Przypomnienie", "Напоминание", "Reminder") + (who ? L(lang, " od ", " от ", " from ") + who : ""), cut(String(o.text || ""), 180) + (nm ? " · " + nm : "")]; } });
     }
   }
@@ -272,6 +272,24 @@ async function all(q: () => any): Promise<Row[]> {
 }
 
 /* ---------- sending ---------- */
+function feedbackMessages(alerts: Row[], prof: Map<string, Row>, now: number): Msg[] {
+  const labels: Record<string, [string,string,string]> = {
+    created:["Nowe zgłoszenie","Новое обращение","New feedback"],
+    comment:["Nowy komentarz","Новый комментарий","New comment"],
+    deleted:["Usunięto zgłoszenie","Обращение удалено","Feedback deleted"],
+    new:["Do rozpatrzenia","Не рассмотрена","Pending review"],
+    working:["W trakcie","В работе","In progress"],
+    done:["Zrealizowane","Исполнена","Completed"],
+    rejected:["Odrzucone","Отклонена","Rejected"]
+  };
+  return alerts.flatMap((a): Msg[] => {
+    const p = prof.get(a.user_id), label = labels[a.action];
+    if (!p?.active || (a.global_only && p.role !== "admin") || !label || Date.parse(a.created_at)<now-3600000) return [];
+    return [{user:a.user_id, key:"feedback|"+a.id, url:"./?n=feedback:"+(a.action==="deleted"?"":a.task_id),
+      text: lang => [L(lang,"Zgłoszenia","Обращения","Feedback")+" · ZooJournal", L(lang,...label)+" · #"+a.task_id.slice(0,6)]}];
+  });
+}
+
 async function send(db: Row, devices: Row[], msgs: Msg[]) {
   let sent = 0;
   const dead = new Set<string>();
@@ -307,15 +325,18 @@ Deno.serve(async (req: Request) => {
 
     if (req.headers.get("x-notify-secret") !== keys.notify_secret) return json({ error: "unauthorized" }, 401);
     const now = Date.now();
-    const [{ data: subs }, { data: events }] = await Promise.all([
+    const [{ data: subs }, { data: events }, feedback] = await Promise.all([
       db.from("notify_subs").select("*"),
       db.from("notify_events").select("*").order("id").limit(500),
+      db.from("feedback_alerts").select("*").order("id").limit(500),
     ]);
-    if (!subs?.length) { if (events?.length) await db.from("notify_events").delete().lte("id", events[events.length - 1].id); return json({ sent: 0 }); }
-    const users = [...new Set(subs.map((s: Row) => s.user_id))];
+    const alerts: Row[] = feedback.data || [];
+    if (!subs) throw new Error("Cannot read subscriptions");
+    if (!subs.length && !alerts.length) { if (events?.length) await db.from("notify_events").delete().lte("id", events[events.length - 1].id); return json({ sent: 0 }); }
+    const users = [...new Set([...subs, ...alerts].map((s: Row) => s.user_id))];
     const [{ data: devices }, prof, recs, an, pl, sp] = await Promise.all([
       db.from("push_devices").select("*").in("user_id", users).eq("enabled", true),
-      all(() => db.from("profiles").select("id, login, display_name, active, departments").order("id")),
+      all(() => db.from("profiles").select("id, login, display_name, active, role, departments").order("id")),
       all(() => db.from("records").select("id, type, bird, department, event_at, created_at, f, note, species_id, created_by").gte("event_at", new Date(now - 400 * DAY).toISOString()).order("event_at").order("id")),
       all(() => db.from("collection").select("id, name, status, department, encl, encl_at, shared_history_ids").order("id")),
       all(() => db.from("enclosures").select("id, name, department, active").order("id")),
@@ -337,7 +358,7 @@ Deno.serve(async (req: Request) => {
     // «Urlop od powiadomień» (notify_pause): nothing to an account while its pause lasts
     const { data: pauses } = await db.from("notify_pause").select("user_id, until").gt("until", new Date(now).toISOString());
     const paused = new Set((pauses || []).map((x: Row) => x.user_id));
-    const msgs = [...reminders(w, subs, tasks), ...(events?.length ? await changes(w, db, subs, events) : [])].filter(visible).filter((m) => !paused.has(m.user));
+    const msgs = [...feedbackMessages(alerts, profMap, now), ...reminders(w, subs, tasks), ...(events?.length ? await changes(w, db, subs, events) : [])].filter(visible).filter((m) => !paused.has(m.user));
     // already sent (a minute can be retried)
     const sentKeys = msgs.map((m) => m.key!).filter(Boolean), done = new Set<string>();
     for (let i = 0; i < sentKeys.length; i += 200) { const { data } = await db.from("notify_sent").select("key").in("key", sentKeys.slice(i, i + 200)); (data || []).forEach((x: Row) => done.add(x.key)); }
@@ -345,6 +366,7 @@ Deno.serve(async (req: Request) => {
     if (fresh.length) await db.from("notify_sent").upsert(fresh.filter((m) => m.key).map((m) => ({ key: m.key })), { ignoreDuplicates: true });
     const sent = await send(db, devices || [], fresh);
     if (events?.length) await db.from("notify_events").delete().lte("id", events[events.length - 1].id);
+    if (alerts.length) await db.from("feedback_alerts").delete().in("id", alerts.map(a => a.id));
     // housekeeping
     await db.from("notify_sent").delete().lt("sent_at", new Date(now - 3 * DAY).toISOString());
     const oldOnce = subs.filter((s: Row) => s.kind === "once" && Date.parse(s.opts?.at) < now - 7 * DAY).map((s: Row) => s.id);

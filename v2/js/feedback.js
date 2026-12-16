@@ -23,7 +23,7 @@
     if (UNSEEN.busy || (UNSEEN.user === me && Date.now() - UNSEEN.at < 120000)) return;
     UNSEEN.busy = true; UNSEEN.at = Date.now(); UNSEEN.user = me;
     try {
-      const seen = +(store.get('v2fb-seen-' + (me || '')) || 0), [t, c] = await Promise.all(['feedback_tasks','feedback_comments'].map(x => fetchAll(x,'id')));
+      const seen = +(store.get('v2fb-seen-' + (me || '')) || 0), [t, c] = await Promise.all(['feedback_tasks','feedback_comments'].map(x => rows(x)));
       const n = [...t, ...c].filter(r => r.created_by !== me && Date.parse(r.created_at) > seen).length;
       if (n !== UNSEEN.n) { UNSEEN.n = n; if (st.scr === 'more' && st.gate === 'app') render(); }
     } catch (x) {} finally { UNSEEN.busy = false; }
@@ -45,10 +45,11 @@
     const version = ++s.version;
     s.loading = true;
     try {
-      const [tasks, replies] = await Promise.all(['feedback_tasks','feedback_comments'].map(t => fetchAll(t,'id')));
+      const [tasks, replies, watches] = await Promise.all([rows('feedback_tasks'), rows('feedback_comments'),fetchAll('feedback_watches','id')]);
       if (s.version !== version) return;
       const threads = new Map(tasks.map(t => [t.id,[]]));
       replies.sort(byDate).forEach(c => threads.get(c.task_id)?.push(c));
+      s.watches=new Map(watches.map(w=>[w.task_id||'all',w.id]));
       s.tasks = tasks;
       s.threads = threads;
       s.failed = false;
@@ -71,12 +72,117 @@
   const ini = n => String(n || '?').split(/[ .]/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const when = t => { const ms = Date.parse(t.created_at); return `${relDay(ms)} ${fTime(ms)}`; };
   const isNew = (s,r) => r.created_by !== me && Date.parse(r.created_at) > s.seen;
+  // Keep the list and the "More" counter free of image payloads.
+  async function rows(table) {
+    const cols = 'id,created_by,created_at,body,picture_count,'+(table==='feedback_tasks'?'kind,status':'task_id');
+    const result = [];
+    for (;;) {
+      const part = must(await sb.from(table).select(cols).order('id',{ascending:true}).range(result.length,result.length+999));
+      result.push(...part);
+      if (part.length<1000) return result;
+    }
+  }
+  function watch(s,id) {
+    const all = id==='all', on = s.watches.has(id);
+    const label = all ? L('Wszystkie zgłoszenia','Все обращения','All feedback') : L('To zgłoszenie','Это обращение','This thread');
+    return `<button type="button" class="bl-chip fb-watch" data-watch="${esc(id)}" aria-pressed="${on}" ${s.busy||s.loading?'disabled':''}>${ic('bell',17)}${label} · ${on?L('wł.','вкл.','on'):L('wył.','выкл.','off')}</button>`;
+  }
+  async function toggle(s,id) {
+    if (s.busy || s.loading || (id==='all'&&!isAdmin())) return;
+    const old = s.watches.get(id);
+    s.busy = true;
+    try {
+      if (!old && !ntfHere() && !await ntfEnable()) return;
+      if (state!==s || s.user!==me) return;
+      const table = sb.from('feedback_watches');
+      must(await (old ? table.delete().eq('id',old) : table.insert({task_id:id==='all'?null:id})).select('id').single());
+      await load(s);
+    } catch { toast(L('Nie udało się zmienić subskrypcji','Не удалось изменить подписку','Could not update subscription')); }
+    finally { s.busy=false; paint(s); }
+  }
+  const imageLabel = () => L('Zdjęcie lub zrzut ekranu','Фото или скриншот','Photo or screenshot');
+  const src = data => 'data:image/jpeg;base64,'+esc(data);
+  function picker(s,id) {
+    const files = s.files[id] || [];
+    return `<div class="fb-images">${files.map((x,i)=>`<button type="button" data-unpick="${i}" aria-label="${remove()}" ${s.busy?'disabled':''}><img src="${src(x)}" alt="">×</button>`).join('')}
+      ${files.length<3?`<label class="bl-chip">＋ ${imageLabel()}<input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>`:''}</div>`;
+  }
+  async function encode(file) {
+    const img = new Image(), url = URL.createObjectURL(file);
+    try {
+      img.src=url; await img.decode();
+      const c=document.createElement('canvas'), ctx=c.getContext('2d');
+      for (const size of [2560,1920,1440,1080,800]) {
+        const k=Math.min(1,size/Math.max(img.width,img.height));
+        c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
+        ctx.fillStyle='white'; ctx.fillRect(0,0,c.width,c.height); ctx.drawImage(img,0,0,c.width,c.height);
+        const jpeg=c.toDataURL('image/jpeg',.9).split(',')[1];
+        if (jpeg && jpeg.length<=960000) return jpeg;
+      }
+      throw Error('size');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function attach(s,id,files) {
+    if (!files.length || s.busy) return;
+    const list=s.files[id] ||= [];
+    if (files.length+list.length>3) return toast(L('Maksymalnie 3 zdjęcia','Максимум 3 фотографии','Up to 3 images'));
+    s.busy=true; paint(s);
+    try { for (const file of files) list.push(await encode(file)); }
+    catch { toast(L('Nie udało się wczytać zdjęcia','Не удалось открыть фото','Could not open image')); }
+    finally { s.busy=false; paint(s); }
+  }
+  document.addEventListener('change',e=>{
+    if (e.target.dataset.fbFiles) attach(state,e.target.dataset.fbFiles,[...e.target.files]);
+  });
+  document.addEventListener('paste',e=>{
+    const f=e.target.closest('form[data-feedback]');
+    if (f && e.clipboardData?.files.length) { e.preventDefault(); attach(state,f.dataset.feedback,[...e.clipboardData.files]); }
+  });
+  function gallery(s,r,table) {
+    if (!r.picture_count) return '';
+    const key=table+':'+r.id;
+    if (!s.images.has(key)) {
+      s.images.set(key,null);
+      (async()=>{
+        try {
+          const row=must(await sb.from(table).select('pictures').eq('id',r.id).single());
+          s.images.set(key,row.pictures);
+        } catch { s.images.set(key,false); }
+        if (s.open===(r.task_id||r.id)) paint(s);
+      })();
+    }
+    const items=s.images.get(key);
+    if (!items) return items===null?'…':`<button class="bl-btn" data-retry-pics="${esc(key)}">${refresh()}</button>`;
+    return `<div class="fb-images">${items.map(x=>`<button type="button" data-zoom-fb><img alt="${imageLabel()}" src="${src(x)}"></button>`).join('')}</div>`;
+  }
+  function zoom(img) {
+    const dialog=document.createElement('dialog');
+    dialog.className='fb-view';
+    dialog.innerHTML=`<button class="bl-x" aria-label="${L('Zamknij','Закрыть','Close')}">×</button><div></div>`;
+    const pic=img.cloneNode();
+    dialog.querySelector('div').append(pic);
+    dialog.onclick=e=>{ if(e.target===pic) pic.classList.toggle('large'); else dialog.close(); };
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog); dialog.showModal();
+  }
+  window.openFeedback = id => {
+    st.nsheet=null;
+    go({scr:'feedback'});
+    const s=state;
+    s.filter=''; s.open=id||null; s.add=false; s.images.clear();
+    load(s).then(()=>{
+      if (s!==state || st.scr!=='feedback' || s.open!==(id||null)) return;
+      const card=document.querySelector('.fb-card.open');
+      if (card) card.scrollIntoView({block:'start'});
+      else if (id && !s.failed) toast(L('Zgłoszenie jest niedostępne','Обращение недоступно','Feedback unavailable'));
+    });
+  };
   function editor(s,id) {
     const task = id === 'task', label = task ? L('Opisz propozycję, błąd lub pytanie…','Опиши предложение, ошибку или вопрос…','Describe the suggestion, bug or question…') : L('Dodaj komentarz…','Добавить комментарий…','Add a comment…');
     const kindsRow = task ? `<div class="bl-field"><span>${L('Typ','Тип','Type')}</span><div class="bl-chips">${Object.entries(kinds()).map(([k,t]) => `<button type="button" class="bl-chip g-${KG[k]}" data-fb-kind="${k}" aria-pressed="${s.kind===k}">${KIC[k]}${t}</button>`).join('')}</div></div>` : '';
     return `<form data-feedback="${id}" class="${task?'fb-form':'fb-reply'}">${kindsRow}
-      <div class="bl-text"><textarea required id="fb-text-${id}" rows="${task?4:2}" maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea>${typeof micBtn==='function'?micBtn('fb-text-'+id):''}</div>
-      <div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div></form>`;
+      <div class="bl-text"><textarea ${s.files[id]?.length?'':'required'} id="fb-text-${id}" rows="${task?4:2}" maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea>${typeof micBtn==='function'?micBtn('fb-text-'+id):''}</div>
+      ${picker(s,id)}<div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div></form>`;
   }
   function card(s,t) {
     const id = esc(t.id), open = s.open === t.id, replies = s.threads.get(t.id) || [], fresh = isNew(s,t), freshC = replies.filter(c => isNew(s,c)).length;
@@ -85,19 +191,21 @@
         <span class="bl-badge sm">${KIC[t.kind]}</span>
         <span class="fb-main"><span class="fb-line"><b>${kinds()[t.kind]}</b><span class="fb-tag g-${SG[t.status]}">${statuses()[t.status]}</span>${fresh?`<em class="nw">${L('nowe','новое','new')}</em>`:''}</span>
         <span class="fb-body">${esc(t.body)}</span>
-        <span class="fb-meta">${esc(t.created_by ? nameOf(t.created_by) : '…')} · ${esc(when(t))}<span class="fb-cnt${freshC?' hasnew':''}">${ic('chat',14)}${replies.length}${freshC?` <i>+${freshC}</i>`:''}</span></span></span>
+        <span class="fb-meta">${esc(t.created_by ? nameOf(t.created_by) : '…')} · ${esc(when(t))}${t.picture_count?' · 📎 '+t.picture_count:''}<span class="fb-cnt${freshC?' hasnew':''}">${ic('chat',14)}${replies.length}${freshC?` <i>+${freshC}</i>`:''}</span></span></span>
         <span class="fb-chev">${ic('chev',16)}</span>
       </button>
       ${open ? `<div class="fb-panel">
+        ${gallery(s,t,'feedback_tasks')}
+        ${watch(s,id)}
         ${isAdmin()?`<div class="bl-field"><span>${statusLabel()}</span><div class="bl-chips">${Object.entries(statuses()).map(([k,v]) => `<button type="button" class="bl-chip g-${SG[k]}" data-fb-status="${k}" aria-pressed="${t.status===k}" ${s.busy?'disabled':''}>${v}</button>`).join('')}</div></div>`:''}
-        ${replies.length?`<div class="fb-thread">${replies.map(c => `<div class="cmt"><span class="bl-av sm2">${esc(ini(nameOf(c.created_by)))}</span><div><p class="ch"><b>${esc(c.created_by ? nameOf(c.created_by) : '…')}</b> <span>${esc(when(c))}</span>${isNew(s,c)?` <em class="nw">${L('nowy','новый','new')}</em>`:''}</p><p class="ct">${esc(c.body)}</p></div></div>`).join('')}</div>`:''}
+        ${replies.length?`<div class="fb-thread">${replies.map(c => `<div class="cmt"><span class="bl-av sm2">${esc(ini(nameOf(c.created_by)))}</span><div><p class="ch"><b>${esc(c.created_by ? nameOf(c.created_by) : '…')}</b> <span>${esc(when(c))}</span>${isNew(s,c)?` <em class="nw">${L('nowy','новый','new')}</em>`:''}</p><p class="ct">${esc(c.body)}</p>${gallery(s,c,'feedback_comments')}</div></div>`).join('')}</div>`:''}
         ${canWrite()?editor(s,t.id):''}
         ${canWrite() && t.created_by===me?`<button type="button" class="bl-btn danger fb-del" data-fb-delete="${id}" ${s.busy?'disabled':''}>${ic('x',16)}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>`:''}
       </div>` : ''}
     </article>`;
   }
   function screen() {
-    if (!state || state.user !== me) state = {user:me,version:0,tasks:[],threads:new Map(),drafts:{},filter:'',sort:'desc',kind:'',seen:+(store.get(seenKey())||0)};
+    if (!state || state.user !== me) state = {user:me,version:0,tasks:[],threads:new Map(),drafts:{},files:{},images:new Map(),watches:new Map(),filter:'',sort:'desc',kind:'',seen:+(store.get(seenKey())||0)};
     const s = state;
     if (!entered) { entered = true; s.seen = +(store.get(seenKey())||0); load(s).then(() => { store.set(seenKey(), String(Date.now())); UNSEEN.n = 0; }); }
     const order = Object.keys(statuses());
@@ -110,6 +218,8 @@
     const chips = [['', L('Wszystkie','Все','All')], ...Object.entries(statuses())].map(([k,v]) => `<button type="button" class="bl-chip${k?' g-'+SG[k]:''}" data-fb-filter="${k}" aria-pressed="${s.filter===k}">${v} <span class="cn">${cnt(k)}</span></button>`).join('');
     return topbar(title(),`<button class="bl-x" data-fb-refresh aria-label="${refresh()}" ${s.loading?'disabled':''}>${ic('sync',18,2.2)}</button>`)+`<div class="scroll"><div class="fb">
       ${canWrite() ? (s.add ? `<div class="fb-create">${editor(s,'task')}</div>` : `<button class="bl-btn wide fb-newbtn" data-fb-add>${ic('plus',18)}${L('Nowe zgłoszenie','Новое обращение','New feedback')}</button>`) : ''}
+      ${isAdmin()?watch(s,'all'):''}
+      ${s.watches.size&&!ntfHere()?ntfWarn():''}
       <p class="tip fb-tip">${L('Propozycje, błędy i pytania dotyczące aplikacji — widzą je wszyscy, odpowiada administrator.','Предложения, ошибки и вопросы по приложению — их видят все, отвечает администратор.','Suggestions, bugs and questions about the app — everyone sees them, the administrator answers.')}</p>
       <div class="chiprow fb-chips"><div class="bl-chips nowrap">${chips}</div></div>
       <div class="bl-seg three fb-sort">${Object.entries(sorts).map(([k,v]) => `<button type="button" data-fb-sort="${k}" aria-pressed="${s.sort===k}">${v}</button>`).join('')}</div>
@@ -150,11 +260,12 @@
     const id = e.target.dataset.feedback;
     if (!id) return;
     e.preventDefault();
-    const s = state, body = (s.drafts[id] || '').trim(), task = id==='task';
+    const s = state, body = (s.drafts[id] || '').trim() || (s.files[id]?.length ? '📷' : ''), task = id==='task';
     if (!canWrite() || !body || (task && !s.kind)) return toast(task && !s.kind ? L('Wybierz typ zgłoszenia','Выбери тип обращения','Choose the type') : L('Napisz treść','Напиши текст','Write the text'));
-    const query = task ? sb.from('feedback_tasks').insert({kind:s.kind,body}) : sb.from('feedback_comments').insert({task_id:id,body});
+    const pictures=s.files[id] || [];
+    const query = task ? sb.from('feedback_tasks').insert({kind:s.kind,body,pictures}) : sb.from('feedback_comments').insert({task_id:id,body,pictures});
     save(s,query,() => {
-      delete s.drafts[id];
+      delete s.files[id]; delete s.drafts[id];
       if (task) Object.assign(s,{add:false,kind:'',filter:'',sort:'desc',open:null});
     });
   });
@@ -162,17 +273,21 @@
     const s = state, b = e.target.closest('button');
     if (!s || !b || st.scr!=='feedback') return;
     const d = b.dataset;
-    if ('fbAdd' in d) { s.add = !s.add; paint(s); if (s.add) { document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); document.getElementById('fb-text-task')?.focus({preventScroll:true}); } }
+    if (d.watch) return toggle(s,d.watch);
+    if ('zoomFb' in d) return zoom(b.querySelector('img'));
+    if (d.retryPics) { s.images.delete(d.retryPics); paint(s); return; }
+    if (d.unpick!=null) { s.files[b.closest('form').dataset.feedback].splice(+d.unpick,1); paint(s); return; }
+    if ('fbAdd' in d) { if (s.busy) return; s.add = !s.add; if (!s.add) { delete s.files.task; delete s.drafts.task; s.kind=""; } paint(s); if (s.add) { document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); document.getElementById('fb-text-task')?.focus({preventScroll:true}); } }
     if (d.fbKind) { s.kind = d.fbKind; paint(s); }
     if (d.fbFilter != null) { s.filter = d.fbFilter; paint(s); }
     if (d.fbSort) { s.sort = d.fbSort; paint(s); }
     if (d.fbStatus && isAdmin() && s.open) { const t = s.tasks.find(x => x.id===s.open); if (t && t.status!==d.fbStatus) save(s,sb.from('feedback_tasks').update({status:d.fbStatus}).eq('id',s.open),()=>{}); }
     if ('fbRefresh' in d) load(s);
-    if (d.thread) { s.open = s.open===d.thread?null:d.thread; paint(s); }
+    if (d.thread) { s.images.clear(); s.open = s.open===d.thread?null:d.thread; paint(s); }
     const id = d.fbDelete;
     if (id && canWrite() && s.tasks.some(t=>t.id===id && t.created_by===me) &&
         await askConfirm(L('Usunąć zgłoszenie?','Удалить обращение?','Delete feedback?'),L('Usuniemy też komentarze.','Комментарии тоже будут удалены.','Comments will also be deleted.'),remove(),true)) {
-      save(s,sb.from('feedback_tasks').delete().eq('id',id),()=>{ delete s.drafts[id]; s.open=null; });
+      save(s,sb.from('feedback_tasks').delete().eq('id',id),()=>{ delete s.drafts[id]; delete s.files[id]; s.images.clear(); s.open=null; });
     }
   });
 })();
