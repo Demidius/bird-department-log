@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -84,14 +85,30 @@ def config():
         raise ValueError('Use a random single-line passphrase of at least 32 characters')
 
 
+# Official SSL configuration link in the project's Supabase Database Settings.
+SUPABASE_CA = 'https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt'
+
+
+def fetch_ca(target):
+    with build_opener(NoRedirect()).open(SUPABASE_CA, timeout=30) as resp:
+        pem = resp.read(16385).strip()
+    if len(pem) > 16384 or pem.count(b'-----BEGIN CERTIFICATE-----') != 1:
+        raise ValueError('Unexpected certificate bundle')
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=pem.decode('ascii'))
+    if context.cert_store_stats()['x509_ca'] != 1:
+        raise ValueError('Invalid Supabase CA')
+    target.write_bytes(pem+b'\n')
+
+
 def pg(cmd, *args, **kw):
     env = dict(PGHOST=os.environ['DB_HOST'], PGUSER='postgres.nszeqgopzonpplfznaat',
                PGPASSWORD=os.environ['DB_PASSWORD'], PGDATABASE='postgres', PGPORT='5432',
-               PGSSLMODE='verify-full', PGSSLROOTCERT='/etc/ssl/certs/ca-certificates.crt',
+               PGSSLMODE='verify-full', PGSSLROOTCERT='/supabase.crt',
                PGCONNECT_TIMEOUT='20', PGOPTIONS='-c default_transaction_read_only=on')
     flags = [part for key in env for part in ('-e', key)]
-    ca = env['PGSSLROOTCERT']
-    return run('docker', 'run', '--rm', '-v', ca+':'+ca+':ro', *flags,
+    ca = str(Path(os.environ['ZJ_CA_DIR']) / 'supabase.crt')
+    return run('docker', 'run', '--rm', '-v', ca+':/supabase.crt:ro', *flags,
                'postgres:17', cmd, *args, env=env, **kw)
 
 
@@ -224,6 +241,9 @@ def main():
     config()
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as work:
+        print('Checking Supabase CA', flush=True)
+        os.environ['ZJ_CA_DIR'] = work
+        fetch_ca(Path(work)/'supabase.crt')
         folder = Path(work)/'backup'
         folder.mkdir()
         now = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')

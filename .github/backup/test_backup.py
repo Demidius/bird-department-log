@@ -61,6 +61,20 @@ class BackupTest(unittest.TestCase):
             e = run.subprocess.CalledProcessError(1, ['secret'], stderr=raw+b' private info')
             self.assertEqual(run.failure_category(e), expected)
 
+    def test_database_ca(self):
+        with patch.object(run, 'build_opener') as opener, tempfile.TemporaryDirectory() as work:
+            target = Path(work)/'supabase.crt'
+            response = opener.return_value.open.return_value.__enter__.return_value
+            for raw in (b'<html>error</html>', b'-----BEGIN CERTIFICATE-----'*2):
+                response.read.return_value = raw
+                with self.assertRaises(ValueError):
+                    run.fetch_ca(target)
+                self.assertFalse(target.exists())
+        with patch.dict(os.environ, DB_HOST='example', DB_PASSWORD='fake', ZJ_CA_DIR='/private'), patch.object(run,'run') as command:
+            run.pg('psql')
+            self.assertEqual(command.call_args.kwargs['env']['PGSSLMODE'], 'verify-full')
+            self.assertIn(':/supabase.crt:ro', ' '.join(command.call_args.args))
+
     def test_roundtrip(self):
         pw = secrets.token_urlsafe(40)
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, PASSPHRASE=pw):
