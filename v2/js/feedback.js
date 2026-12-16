@@ -85,7 +85,10 @@
   function watch(s,id) {
     const all = id==='all', on = s.watches.has(id);
     const label = all ? L('Wszystkie zgłoszenia','Все обращения','All feedback') : L('To zgłoszenie','Это обращение','This thread');
-    return `<button type="button" class="bl-chip fb-watch" data-watch="${esc(id)}" aria-pressed="${on}" ${s.busy||s.loading?'disabled':''}>${ic('bell',17)}${label} · ${on?L('wł.','вкл.','on'):L('wył.','выкл.','off')}</button>`;
+    // a switch row like the ones in «Powiadomienia»
+    const sub = all ? L('push przy każdym nowym zgłoszeniu i komentarzu','пуш при каждом новом обращении и комментарии','a push for every new item and comment')
+      : L('push przy nowych komentarzach w tym zgłoszeniu','пуш при новых комментариях в этом обращении','a push for new comments in this thread');
+    return `<button type="button" class="ntrow fb-watch" data-watch="${esc(id)}" role="switch" aria-checked="${on}" ${s.busy||s.loading?'disabled':''}>${ic('bell',18)}<span><b>${all ? L('Powiadamiaj o zgłoszeniach','Уведомлять об обращениях','Notify about feedback') : L('Powiadamiaj o odpowiedziach','Уведомлять об ответах','Notify about replies')}</b><small>${sub}</small></span><i class="ntsw"></i></button>`;
   }
   async function toggle(s,id) {
     if (s.busy || s.loading || (id==='all'&&!isAdmin())) return;
@@ -104,8 +107,9 @@
   const src = data => 'data:image/jpeg;base64,'+esc(data);
   function picker(s,id) {
     const files = s.files[id] || [];
-    return `<div class="fb-images">${files.map((x,i)=>`<button type="button" data-unpick="${i}" aria-label="${remove()}" ${s.busy?'disabled':''}><img src="${src(x)}" alt="">×</button>`).join('')}
-      ${files.length<3?`<label class="bl-chip">＋ ${imageLabel()}<input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>`:''}</div>`;
+    // thumbnails with a × in the corner and a dashed «add» tile, like the photos of a card
+    return `<div class="fb-images fb-pick">${files.map((x,i)=>`<span class="fb-th"><img src="${src(x)}" alt=""><button type="button" class="fb-unpick" data-unpick="${i}" aria-label="${remove()}" ${s.busy?'disabled':''}>${ic('x',12,3)}</button></span>`).join('')}
+      ${files.length<3?`<label class="fb-addpic">${ic('cam',20)}<span>${files.length?L('Jeszcze','Ещё','More'):L('Dodaj zdjęcie','Добавить фото','Add photo')}</span><input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>`:''}</div>`;
   }
   async function encode(file) {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -153,12 +157,12 @@
     }
     const items=s.images.get(key);
     if (!items) return items===null?'…':`<button class="bl-btn" data-retry-pics="${esc(key)}">${refresh()}</button>`;
-    return `<div class="fb-images">${items.map(x=>`<button type="button" data-zoom-fb><img alt="${imageLabel()}" src="${src(x)}"></button>`).join('')}</div>`;
+    return `<div class="fb-images fb-gal">${items.map(x=>`<button type="button" class="fb-th" data-zoom-fb><img alt="${imageLabel()}" src="${src(x)}"></button>`).join('')}</div>`;
   }
   function zoom(img) {
     const dialog=document.createElement('dialog');
     dialog.className='fb-view';
-    dialog.innerHTML=`<button class="bl-x" aria-label="${L('Zamknij','Закрыть','Close')}">×</button><div></div>`;
+    dialog.innerHTML=`<button class="bl-x" aria-label="${L('Zamknij','Закрыть','Close')}">${ic('x',20)}</button><div></div>`;
     const pic=img.cloneNode();
     dialog.querySelector('div').append(pic);
     dialog.onclick=e=>{ if(e.target===pic) pic.classList.toggle('large'); else dialog.close(); };

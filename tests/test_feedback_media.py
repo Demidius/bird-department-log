@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     click(p,'[data-scr=more]')
     click(p,'[data-scr=feedback]')
     click(p,'[data-watch=all]')
-    assert p.locator('[data-watch=all]').get_attribute('aria-pressed')=='true'
+    assert p.locator('[data-watch=all]').get_attribute('aria-checked')=='true'
     click(p,'[data-fb-add]')
     click(p,'[data-fb-kind=bug]')
     p.fill('#fb-text-task','Nie widać zdjęcia')
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     assert p.evaluate('__mock.db.feedback_watches.length')==1
     click(p,'[data-scr=more]')
     p.evaluate("ntfOpen(...ntfLink('/?n=feedback:'+__mock.db.feedback_tasks[0].id))")
-    p.wait_for_selector('.fb-panel [data-watch][aria-pressed=true]')
+    p.wait_for_selector('.fb-panel [data-watch][aria-checked=true]')
     click(p,'.fb-panel [data-watch]')
     assert not p.evaluate('__mock.db.feedback_watches.length')
     assert not errors,errors
