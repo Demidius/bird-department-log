@@ -109,8 +109,10 @@
     const files = s.files[id] || [], mic = typeof micBtn==='function' && SR;
     // thumbnails with a × in the corner, then one row of two equal buttons under the text: dictate · add photo
     const thumbs = files.length ? `<div class="fb-images fb-pick">${files.map((x,i)=>`<span class="fb-th"><img src="${src(x)}" alt=""><button type="button" class="fb-unpick" data-unpick="${i}" aria-label="${remove()}" ${s.busy?'disabled':''}>${ic('x',12,3)}</button></span>`).join('')}</div>` : '';
-    const add = files.length<3 ? `<label class="fb-addpic fb-tool">${ic('cam',20)}<span>${files.length?L('Jeszcze zdjęcie','Ещё фото','Another photo'):L('Dodaj zdjęcie','Добавить фото','Add photo')}</span><input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>` : '';
+    const add = files.length<3 ? `<label class="fb-addpic fb-tool">${ic('cam',20)}<span>${id!=='task'?(files.length?L('Jeszcze','Ещё','More'):L('Zdjęcie','Фото','Photo')):files.length?L('Jeszcze zdjęcie','Ещё фото','Another photo'):L('Dodaj zdjęcie','Добавить фото','Add photo')}</span><input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>` : '';
     const voice = mic ? `<button class="mic fb-tool" type="button" data-mic="fb-text-${id}" ${s.busy?'disabled':''}>${ic('mic',20)}<span>${L('Dyktuj','Надиктовать','Dictate')}</span></button>` : '';
+    // a reply: dictate · photo · send in one row (the send button comes from editor())
+    if (id!=='task') return thumbs + `<div class="fb-tools fb-bar">${voice}${add}<button class="bl-btn solid fb-tool" ${s.busy?'disabled':''}>${send()}</button></div>`;
     return thumbs + (add||voice ? `<div class="fb-tools">${voice}${add}</div>` : '');
   }
   async function encode(file) {
@@ -188,7 +190,7 @@
     const kindsRow = task ? `<div class="bl-field"><span>${L('Typ','Тип','Type')}</span><div class="bl-chips">${Object.entries(kinds()).map(([k,t]) => `<button type="button" class="bl-chip g-${KG[k]}" data-fb-kind="${k}" aria-pressed="${s.kind===k}">${KIC[k]}${t}</button>`).join('')}</div></div>` : '';
     return `<form data-feedback="${id}" class="${task?'fb-form':'fb-reply'}">${kindsRow}
       <div class="bl-text"><textarea ${s.files[id]?.length?'':'required'} id="fb-text-${id}" rows="${task?4:2}" data-grow maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea></div>
-      ${picker(s,id)}<div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div></form>`;
+      ${picker(s,id)}${task?`<div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div>`:''}</form>`;
   }
   function card(s,t) {
     const id = esc(t.id), open = s.open === t.id, replies = s.threads.get(t.id) || [], fresh = isNew(s,t), freshC = replies.filter(c => isNew(s,c)).length;
