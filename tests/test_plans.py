@@ -32,6 +32,7 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'rcard', rec: id})", k.split('|')[0]); p.wait_for_timeout(250)
     assert p.locator('.plrow:not(.done)').count() == len(res)
     p.fill(f'[data-plw="{k}|{res[1]}"]', '0,45'); click(p, f'[data-pldo="{k}|{res[1]}"]', t=500)
+    click(p, '[data-save]', t=500)
     w = p.evaluate("id => __mock.db.records.filter(r => (r.f || {}).plan === id).map(r => [r.bird, r.f.w, r.f.occ])", k.split('|')[0])
     assert len(w) == 1 and w[0][1] == 0.45, w
     assert p.locator('.plrow.done').count() == 1 and p.locator('.plrow:not(.done)').count() == len(res) - 1
@@ -41,6 +42,7 @@ with sync_playwright() as pw:
     facts = p.inner_text('.cardscr .bl-facts'); assert 'Skąd' not in facts and 'Ważenie' in facts, facts
     assert p.locator('.plrc .plrow:not(.done)').count() == len(res) - 1 and p.locator('.plrc .pln2 em').count() == len(res)
     p.fill(f'.plrc [data-plw="{k}|{res[2]}"]', '0,7'); click(p, f'.plrc [data-pldo="{k}|{res[2]}"]', t=500)
+    click(p, '[data-save]', t=500)
     assert p.locator('.plrc .plrow.done').count() == 2
     shot(p, 'pn2b_plan_card')
     y = p.evaluate("(() => { const s = document.querySelector('.cardscr .scroll'); s.scrollTop = 260; return s.scrollTop; })()")
@@ -50,6 +52,7 @@ with sync_playwright() as pw:
     for a in res:
         if a in (res[1], res[2]): continue
         p.fill(f'[data-plw="{k}|{a}"]', '1,2'); click(p, f'[data-pldo="{k}|{a}"]', t=400)
+        click(p, '[data-save]', t=500)
     p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(250)
     assert tasks(p) == [], tasks(p)
     # all done today → «Finished tasks» with the list (to check and undo)
@@ -72,6 +75,21 @@ with sync_playwright() as pw:
     t = tasks(p); assert len(t) == 1 and t[0][1] is True, t
     k2 = p.evaluate("(() => { const x = taskCards().find(x => x.plan && !x.doneToday); return x.plan.id + '|' + x.occ.key; })()")
     click(p, f'[data-pldo="{k2}|{a1}"]', t=500)
+    assert tasks(p), 'opening the form must not complete the task'
+    p.fill('[data-in="note"]', 'bath note')
+    photo = {'name':'bath.png', 'mimeType':'image/png', 'buffer':p.screenshot()}
+    p.locator('[data-fphoto]:not([data-hq])').set_input_files(photo)
+    click(p, '[data-save]', t=600)
+    rid = p.evaluate("D.rec.find(r => r.note === 'bath note').id")
+    p.evaluate("id => go({scr:'rcard', rec:id})", rid)
+    p.wait_for_selector('.pgrid [data-open]',timeout=3000)
+    p.locator('[data-upload="record:'+rid+'"]').set_input_files(photo)
+    p.wait_for_function("document.querySelectorAll('.pgrid [data-open]').length === 2", timeout=3000)
+    click(p, '.bl-btn[data-editrec]')
+    p.locator('[data-fphoto]:not([data-hq])').set_input_files(photo)
+    click(p, '[data-save]', t=600)
+    p.wait_for_function("id => !st.add && D.ph.filter(x => x.owner_type === 'record' && x.owner_id === id).length === 3", arg=rid, timeout=10000)
+    p.evaluate("go({scr:'now'})")
     assert p.evaluate("id => __mock.db.records.some(r => (r.f || {}).plan === id && (r.f.kind || [])[0] === 8)", k2.split('|')[0])
     assert tasks(p) == [], tasks(p)
     # 3) days of the week: today's weekday → today; 4) overdue period → move / skip; 5) end task

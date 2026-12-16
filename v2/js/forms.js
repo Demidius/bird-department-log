@@ -229,6 +229,15 @@ function buildF(base) {
   return clean(o);
 }
 const fullNote = (a, f) => [f.note.trim(), a ? String(getP(f, `pa.${a.id}.note`) || '').trim() : ''].filter(Boolean).join('\n');
+async function attachRecordPhotos(files, records) {
+  let failed = false;
+  for (const file of files || []) for (const r of records) {
+    try { await uploadPhoto(file, 'record', r.id); } catch { failed = true; }
+  }
+  if (files?.length) await ensureUrls(D.ph.map(p => thumbOf(p.path))).catch(() => {});
+  return failed;
+}
+const photoWarning = () => L('Zapisano wpis, ale nie wszystkie zdjęcia. Dodaj brakujące we wpisie.', 'Запись сохранена. Не все фото загрузились, добавь недостающие в записи.', 'Record saved. Add any missing photos from the record.');
 async function saveForm() {
   const f = F(), k = f.kind, at = atMs(), made = [], patches = [], fresh = [];
   const err = m => { f.err = m; render(); };
@@ -250,7 +259,8 @@ async function saveForm() {
       if (k === 'expo') fv = clean(Object.assign(fv, {to: f.mv.to, byId: f.mv.by, by: f.mv.by.map(nameOf)}));
       const note = f.feedOnly && k === 'incub' ? source.note : f.note.trim();
       await updateRecord(source, fv, note, f.feedOnly ? source.at : at);
-      st.add = null; toast(L('Zapisano zmiany', 'Изменения сохранены', 'Changes saved')); render(); return;
+      const failed = await attachRecordPhotos(f.files, [source]);
+      st.add = null; toast(failed ? photoWarning() : L('Zapisano zmiany', 'Изменения сохранены', 'Changes saved')); render(); return;
     }
     const multiId = f.target === 'multi' && st.multi.size > 1 && !f.fv.batch ? uuid() : null;
     if (k === 'dept') { made.push(await addRecord('dept', '—', null, buildF(), f.note.trim(), at)); }
@@ -274,14 +284,14 @@ async function saveForm() {
       if (k === 'injury' && f.fv.watch) made.push(await addRecord('watch', a.name, a.species_id, {why: 0, freq: 3, until: 1}, '', at));
       if (k === 'leave') { patches.push({id: a.id, prev: {status: a.status || 'active'}}); await putAnimal(a.id, {status: 'out'}); }
     }
-    for (const file of f.files || []) for (const r of made) await uploadPhoto(file, 'record', r.id).catch(() => {});
-    if (f.files && f.files.length) await ensureUrls(D.ph.map(p => thumbOf(p.path)));
+    if (f.completion && st.plw) delete st.plw[f.completion.key];
+    const failed = await attachRecordPhotos(f.files, made);
     const n = made.filter(r => r.k === k).length;
     const kid = ['hatch', 'birth'].includes(k) && f.fv.kid && tgt().length === 1 && !(f.fv.st || []).includes(2) && (num(f.fv.n) || 1) > 0;
     st.multi = new Set();
     if (kid) startKids(tgt()[0], num(f.fv.n) || 1, at, made);
     else st.add = null;
-    toast(n > 1 ? L(`Zapisano w kartach: ${n}`, `Записано в карточки: ${n}`, `Saved to ${n} cards`) : L('Zapisano', 'Записано', 'Saved'), {recs: made.map(r => r.id), patches});
+    toast(failed ? photoWarning() : n > 1 ? L(`Zapisano w kartach: ${n}`, `Записано в карточки: ${n}`, `Saved to ${n} cards`) : L('Zapisano', 'Записано', 'Saved'), {recs: made.map(r => r.id), patches});
   } catch (e) { f.busy = 0; f.err = errText(e); if (made.length) toast(L('Zapisano częściowo', 'Сохранено частично', 'Partly saved'), {recs: made.map(r => r.id), patches}); }
   if (st.add) st.add.busy = 0;
   render();
