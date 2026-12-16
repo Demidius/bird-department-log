@@ -12,6 +12,11 @@ with sync_playwright() as pw:
     assert p.locator('[data-watch=all]').get_attribute('aria-checked')=='true'
     click(p,'[data-fb-add]')
     click(p,'[data-fb-kind=bug]')
+    h0=p.evaluate("document.querySelector('#fb-text-task').offsetHeight")
+    p.fill('#fb-text-task','Długi tekst. '*80)
+    assert p.evaluate("document.querySelector('#fb-text-task').offsetHeight")>h0+100, 'text field grows with long text'
+    tw=p.evaluate("[...document.querySelectorAll('.fb-form .fb-tools > *')].map(e=>Math.round(e.getBoundingClientRect().width))")
+    assert len(tw)<2 or abs(tw[0]-tw[1])<=1, ('dictate and photo buttons share the row equally', tw)
     p.fill('#fb-text-task','Nie widać zdjęcia')
     img = dict(name='screen.png',mimeType='image/png',buffer=p.screenshot())
     p.set_input_files('[data-fb-files]',[img,img])

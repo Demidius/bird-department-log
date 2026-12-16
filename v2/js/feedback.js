@@ -106,10 +106,12 @@
   const imageLabel = () => L('Zdjęcie lub zrzut ekranu','Фото или скриншот','Photo or screenshot');
   const src = data => 'data:image/jpeg;base64,'+esc(data);
   function picker(s,id) {
-    const files = s.files[id] || [];
-    // thumbnails with a × in the corner and a dashed «add» tile, like the photos of a card
-    return `<div class="fb-images fb-pick">${files.map((x,i)=>`<span class="fb-th"><img src="${src(x)}" alt=""><button type="button" class="fb-unpick" data-unpick="${i}" aria-label="${remove()}" ${s.busy?'disabled':''}>${ic('x',12,3)}</button></span>`).join('')}
-      ${files.length<3?`<label class="fb-addpic">${ic('cam',20)}<span>${files.length?L('Jeszcze','Ещё','More'):L('Dodaj zdjęcie','Добавить фото','Add photo')}</span><input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>`:''}</div>`;
+    const files = s.files[id] || [], mic = typeof micBtn==='function' && SR;
+    // thumbnails with a × in the corner, then one row of two equal buttons under the text: dictate · add photo
+    const thumbs = files.length ? `<div class="fb-images fb-pick">${files.map((x,i)=>`<span class="fb-th"><img src="${src(x)}" alt=""><button type="button" class="fb-unpick" data-unpick="${i}" aria-label="${remove()}" ${s.busy?'disabled':''}>${ic('x',12,3)}</button></span>`).join('')}</div>` : '';
+    const add = files.length<3 ? `<label class="fb-addpic fb-tool">${ic('cam',20)}<span>${files.length?L('Jeszcze zdjęcie','Ещё фото','Another photo'):L('Dodaj zdjęcie','Добавить фото','Add photo')}</span><input type="file" accept="image/*" multiple data-fb-files="${id}" ${s.busy?'disabled':''}></label>` : '';
+    const voice = mic ? `<button class="mic fb-tool" type="button" data-mic="fb-text-${id}" ${s.busy?'disabled':''}>${ic('mic',20)}<span>${L('Dyktuj','Надиктовать','Dictate')}</span></button>` : '';
+    return thumbs + (add||voice ? `<div class="fb-tools">${voice}${add}</div>` : '');
   }
   async function encode(file) {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -185,7 +187,7 @@
     const task = id === 'task', label = task ? L('Opisz propozycję, błąd lub pytanie…','Опиши предложение, ошибку или вопрос…','Describe the suggestion, bug or question…') : L('Dodaj komentarz…','Добавить комментарий…','Add a comment…');
     const kindsRow = task ? `<div class="bl-field"><span>${L('Typ','Тип','Type')}</span><div class="bl-chips">${Object.entries(kinds()).map(([k,t]) => `<button type="button" class="bl-chip g-${KG[k]}" data-fb-kind="${k}" aria-pressed="${s.kind===k}">${KIC[k]}${t}</button>`).join('')}</div></div>` : '';
     return `<form data-feedback="${id}" class="${task?'fb-form':'fb-reply'}">${kindsRow}
-      <div class="bl-text"><textarea ${s.files[id]?.length?'':'required'} id="fb-text-${id}" rows="${task?4:2}" maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea>${typeof micBtn==='function'?micBtn('fb-text-'+id):''}</div>
+      <div class="bl-text"><textarea ${s.files[id]?.length?'':'required'} id="fb-text-${id}" rows="${task?4:2}" data-grow maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea></div>
       ${picker(s,id)}<div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div></form>`;
   }
   function card(s,t) {
@@ -239,6 +241,7 @@
       if (st.gate!=='app' || st.scr!=='feedback') entered = false;
       if (st.gate!=='app') state = null;
       old();
+      document.querySelectorAll('textarea[data-grow]').forEach(grow);
       if (entered) document.querySelectorAll('.bl-nav [data-scr=more],.pc-rail [data-scr=more]').forEach(b=>b.setAttribute('aria-current','page'));
     };
   });
@@ -255,7 +258,10 @@
       toast(L('Nie udało się zapisać','Не удалось сохранить','Could not save'));
     } finally { s.busy = false; paint(s); }
   }
+  // the text field grows with the text (up to ~60% of the screen, then it scrolls)
+  function grow(t) { t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+3, Math.round(innerHeight*.6))+'px'; }
   document.addEventListener('input',e => {
+    if (e.target.matches?.('textarea[data-grow]')) grow(e.target);
     const form = e.target.closest('form[data-feedback]');
     if (form && e.target.tagName==='TEXTAREA') state.drafts[form.dataset.feedback] = e.target.value;
   });
