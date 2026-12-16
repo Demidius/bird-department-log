@@ -90,6 +90,11 @@
       : L('push przy nowych komentarzach w tym zgłoszeniu','пуш при новых комментариях в этом обращении','a push for new comments in this thread');
     return `<button type="button" class="ntrow fb-watch" data-watch="${esc(id)}" role="switch" aria-checked="${on}" ${s.busy||s.loading?'disabled':''}>${ic('bell',18)}<span><b>${all ? L('Powiadamiaj o zgłoszeniach','Уведомлять об обращениях','Notify about feedback') : L('Powiadamiaj o odpowiedziach','Уведомлять об ответах','Notify about replies')}</b><small>${sub}</small></span><i class="ntsw"></i></button>`;
   }
+  // inside a thread: just a bell with a switch (the label is for screen readers and the tooltip)
+  function bell(s,id) {
+    const on = s.watches.has(id), t = L('Powiadamiaj o odpowiedziach','Уведомлять об ответах','Notify about replies');
+    return `<button type="button" class="fb-bell" data-watch="${esc(id)}" role="switch" aria-checked="${on}" aria-label="${t}" title="${t}" ${s.busy||s.loading?'disabled':''}>${ic('bell',18)}<i class="ntsw"></i></button>`;
+  }
   async function toggle(s,id) {
     if (s.busy || s.loading || (id==='all'&&!isAdmin())) return;
     const old = s.watches.get(id);
@@ -204,8 +209,7 @@
       </button>
       ${open ? `<div class="fb-panel">
         ${gallery(s,t,'feedback_tasks')}
-        ${watch(s,id)}
-        ${isAdmin()?`<div class="bl-field"><span>${statusLabel()}</span><div class="bl-chips">${Object.entries(statuses()).map(([k,v]) => `<button type="button" class="bl-chip g-${SG[k]}" data-fb-status="${k}" aria-pressed="${t.status===k}" ${s.busy?'disabled':''}>${v}</button>`).join('')}</div></div>`:''}
+        <div class="fb-ctl">${isAdmin()?`<label class="fb-stsel g-${SG[t.status]}"><span class="sr">${statusLabel()}</span><i class="dot"></i><select class="inp" data-fb-status="${esc(t.status)}" aria-label="${statusLabel()}" ${s.busy?'disabled':''}>${Object.entries(statuses()).map(([k,v]) => `<option value="${k}" ${t.status===k?'selected':''}>${v}</option>`).join('')}</select>${ic('chev',14)}</label>`:''}${bell(s,id)}</div>
         ${replies.length?`<div class="fb-thread">${replies.map(c => comment(s,c)).join('')}</div>`:''}
         ${canWrite()?editor(s,t.id):''}
         ${canWrite() && t.created_by===me?`<button type="button" class="bl-btn danger fb-del" data-fb-delete="${id}" ${s.busy?'disabled':''}>${ic('x',16)}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>`:''}
@@ -279,6 +283,12 @@
     if (form && e.target.tagName==='TEXTAREA') state.drafts[form.dataset.feedback] = e.target.value;
   });
 
+  document.addEventListener('change',e => {
+    const sel = e.target.closest?.('select[data-fb-status]'), s = state;
+    if (!sel || !s || !isAdmin() || !s.open) return;
+    const t = s.tasks.find(x => x.id===s.open);
+    if (t && t.status!==sel.value) save(s,sb.from('feedback_tasks').update({status:sel.value}).eq('id',s.open),()=>{});
+  });
   document.addEventListener('submit',e => {
     const cid = e.target.dataset?.fbEdit;
     if (cid) {
@@ -322,7 +332,7 @@
     if (d.fbKind) { s.kind = d.fbKind; paint(s); }
     if (d.fbFilter != null) { s.filter = d.fbFilter; paint(s); }
     if (d.fbSort) { s.sort = d.fbSort; paint(s); }
-    if (d.fbStatus && isAdmin() && s.open) { const t = s.tasks.find(x => x.id===s.open); if (t && t.status!==d.fbStatus) save(s,sb.from('feedback_tasks').update({status:d.fbStatus}).eq('id',s.open),()=>{}); }
+    if (d.fbStatus && b.tagName==='BUTTON' && isAdmin() && s.open) { const t = s.tasks.find(x => x.id===s.open); if (t && t.status!==d.fbStatus) save(s,sb.from('feedback_tasks').update({status:d.fbStatus}).eq('id',s.open),()=>{}); }
     if ('fbRefresh' in d) load(s);
     if (d.thread) { s.images.clear(); s.open = s.open===d.thread?null:d.thread; paint(s); }
     const id = d.fbDelete;

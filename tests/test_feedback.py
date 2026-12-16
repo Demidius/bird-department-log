@@ -28,8 +28,9 @@ with sync_playwright() as pw:
     click(p, '[data-fb-sort=asc]')
     assert p.locator('.fb-body').first.inner_text().startswith('idea')
     click(p, '[data-thread]')
-    click(p, '[data-fb-status=done]'); p.wait_for_function("__mock.db.feedback_tasks.some(t => t.status === 'done')")
-    assert p.locator('[data-fb-status=done][aria-pressed=true]').count() == 1
+    assert p.locator('.fb-ctl [data-watch]').count() == 1 and not p.inner_text('.fb-ctl [data-watch]').strip()
+    p.select_option('select[data-fb-status]', 'done'); p.wait_for_function("__mock.db.feedback_tasks.some(t => t.status === 'done')")
+    p.wait_for_timeout(300); assert p.eval_on_selector('select[data-fb-status]', 'e => e.value') == 'done'
     click(p, '[data-fb-sort=status]')
     assert p.locator('.fb-body').last.inner_text().startswith('idea')
     click(p, '[data-fb-filter=done]')
