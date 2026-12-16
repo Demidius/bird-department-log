@@ -25,6 +25,26 @@ def run(*cmd, env=None, data=None, out=subprocess.PIPE):
                           stdout=out, stderr=subprocess.PIPE, check=True).stdout
 
 
+def drive_env():
+    # Keep OAuth credentials out of argv, files and public logs. Start with
+    # a refresh so the first verification cannot pass on a short-lived token.
+    bundle = json.loads(os.environ['DRIVE_TOKEN'])
+    if not isinstance(bundle, dict) or not all(
+        isinstance(bundle.get(field), str) and re.fullmatch(r'[!-~]+', bundle[field])
+        for field in ('client_id', 'client_secret', 'refresh_token')
+    ):
+        raise ValueError('Incomplete Drive credentials')
+    if not re.fullmatch(r'[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com', bundle['client_id']):
+        raise ValueError('Invalid Google OAuth client')
+    # A blank access token triggers rclone's legacy format, losing refresh_token.
+    token = dict(refresh_token=bundle['refresh_token'], token_type='Bearer',
+                 expiry='2000-01-01T00:00:00Z', access_token='expired')
+    return dict(RCLONE_CONFIG_ZJ_TYPE='drive', RCLONE_CONFIG_ZJ_SCOPE='drive.file',
+                RCLONE_CONFIG_ZJ_CLIENT_ID=bundle['client_id'],
+                RCLONE_CONFIG_ZJ_CLIENT_SECRET=bundle['client_secret'],
+                RCLONE_CONFIG_ZJ_TOKEN=json.dumps(token))
+
+
 def config():
     keys = 'DB_HOST DB_PASSWORD VIEWER_LOGIN VIEWER_PASSWORD DRIVE_TOKEN PASSPHRASE'.split()
     for key in keys:
@@ -32,8 +52,7 @@ def config():
             raise ValueError('Missing ' + key)
     if not re.fullmatch(r'aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com', os.environ['DB_HOST']):
         raise ValueError('Use Session pooler host only')
-    if not json.loads(os.environ['DRIVE_TOKEN']).get('refresh_token'):
-        raise ValueError('Missing Drive refresh token')
+    drive_env()
     pw = os.environ['PASSPHRASE']
     if len(pw) < 32 or '\n' in pw or '\r' in pw:
         raise ValueError('Use a random single-line passphrase of at least 32 characters')
@@ -52,9 +71,14 @@ def inventory():
     sql = """select coalesce(json_agg(json_build_array(bucket_id,name,metadata->>'size',
                updated_at) order by bucket_id,name),'[]') from storage.objects"""
     result = json.loads(pg('psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', sql))
-    if not result:
+    # The report mailer generates these temporary Excel files from the database.
+    # The pre-v2 bucket belongs to the old app. Stop on other unexpected buckets.
+    if any(row[0] not in ('report-inventory', 'bird-photos', 'journal-photos') for row in result):
+        raise RuntimeError('Review new storage bucket')
+    permanent = [row for row in result if row[0] == 'journal-photos']
+    if not permanent:
         raise RuntimeError('Empty storage')
-    return result
+    return permanent
 
 
 def dump(folder):
@@ -148,8 +172,7 @@ def expired(names):
 
 
 def upload(file):
-    env = dict(RCLONE_CONFIG_ZJ_TYPE='drive', RCLONE_CONFIG_ZJ_SCOPE='drive.file',
-               RCLONE_CONFIG_ZJ_TOKEN=os.environ['DRIVE_TOKEN'])
+    env = drive_env()
     def drive(*args):
         return run('rclone', '--config', '/dev/null', *args, env=env)
     drive('copyto', file, ROOT+file.name, '--immutable')

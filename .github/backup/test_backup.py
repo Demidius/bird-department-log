@@ -1,4 +1,5 @@
 import io
+import json
 import os
 from pathlib import Path
 import secrets
@@ -10,7 +11,46 @@ from cryptography.exceptions import InvalidTag
 import run
 
 
+DRIVE = dict(client_id='123-demo.apps.googleusercontent.com',
+             client_secret='test_only_0000', refresh_token='sample2')
+
+
 class BackupTest(unittest.TestCase):
+    def test_isolated_drive_client(self):
+        with patch.dict(os.environ, DRIVE_TOKEN=json.dumps(DRIVE)):
+            env = run.drive_env()
+            self.assertEqual(env['RCLONE_CONFIG_ZJ_CLIENT_ID'], DRIVE['client_id'])
+            self.assertEqual(env['RCLONE_CONFIG_ZJ_CLIENT_SECRET'], DRIVE['client_secret'])
+            self.assertEqual(env['RCLONE_CONFIG_ZJ_SCOPE'], 'drive.file')
+            token = json.loads(env['RCLONE_CONFIG_ZJ_TOKEN'])
+            self.assertEqual(token['refresh_token'], DRIVE['refresh_token'])
+            self.assertEqual(token['access_token'], 'expired')
+            self.assertLess(token['expiry'], '2020-01-01')
+            self.assertNotIn('client_secret', token)
+
+    def test_no_shared_client_fallback(self):
+        for key in DRIVE:
+            with patch.dict(os.environ, DRIVE_TOKEN=json.dumps({**DRIVE, key: ''})):
+                with self.assertRaises(ValueError):
+                    run.drive_env()
+        with patch.dict(os.environ, DRIVE_TOKEN=json.dumps({**DRIVE, 'client_id': 'invalid'})):
+            with self.assertRaises(ValueError):
+                run.drive_env()
+
+    def test_temporary_reports_do_not_mask_missing_files(self):
+        permanent = [['journal-photos', 'current', '23', 't']]
+        cache = [['report-inventory', 'mail.xlsx', '35', 't'],
+                 ['bird-photos', 'legacy', '24', 't']]
+        future = [['unexpected', 'future', '25', 't']]
+        with patch.object(run, 'pg', return_value=json.dumps(permanent+future)):
+            with self.assertRaises(RuntimeError):
+                run.inventory()
+        with patch.object(run, 'pg', return_value=json.dumps(permanent+cache)):
+            self.assertEqual(run.inventory(), permanent)
+        with patch.object(run, 'pg', return_value=json.dumps(cache)):
+            with self.assertRaises(RuntimeError):
+                run.inventory()
+
     def test_roundtrip(self):
         pw = secrets.token_urlsafe(40)
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, PASSPHRASE=pw):
@@ -40,7 +80,7 @@ class BackupTest(unittest.TestCase):
 
     def test_bad_upload_does_not_prune(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,
-                DRIVE_TOKEN='test', PRUNE='true', GITHUB_EVENT_NAME='schedule'):
+                DRIVE_TOKEN=json.dumps(DRIVE), PRUNE='true', GITHUB_EVENT_NAME='schedule'):
             file = Path(root)/'test.zjb'
             file.write_bytes(b'original')
             (file.parent/'download.zjb').write_bytes(b'corrupted')
