@@ -62,3 +62,6 @@ Realtime (`supabase_realtime`): species, collection, enclosures, records, photos
 ## Отделы
 
 Доступы хранит `profiles.departments` (ptaszarnia, cites). Администратор назначает их через admin-users. Пользователь может скрыть выданные отделы через `department_preferences.muted`. При одном доступе фильтр игнорируется. RLS проверяет активные отделы и при чтении, и при записи. Виды общие. Карточки животных, вольеры, лекарства, события и журнал изменений содержат поле `department`; комментарии и фото наследуют область родителя. Новые корневые объекты при нескольких включённых отделах требуют явного выбора. Существующие имена животных и вольеров остаются уникальными, поскольку события ссылаются на них по имени.
+
+## Обратная связь по приложению
+Общая для отделов лента feedback_tasks (id, created_by, created_at, kind idea|bug|question, body 1..4000, status new|working|done|rejected) и feedback_comments (id, task_id cascade, created_by, created_at, body 1..2000). Активные аккаунты читают, staff/admin создают, только admin меняет status, только автор с правом записи удаляет задачу. Автор и время задаются сервером.

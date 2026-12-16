@@ -4,7 +4,7 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
+  const db = {feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
@@ -35,6 +35,7 @@
     return canRead();
   }
   function mayUpdate(table, row) {
+    if (table === 'feedback_tasks') return isAdmin();
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'notify_subs') return row.user_id === uidNow() || (row.created_by === uidNow() && canWrite());
     if (table === 'push_devices') return row.user_id === uidNow();
@@ -44,6 +45,7 @@
     return false;
   }
   function mayDelete(table, row) {
+    if (table === 'feedback_tasks') return canWrite() && row.created_by === uidNow();
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
     if (table === 'push_devices') return row.user_id === uidNow();
     if (table === 'records' || table === 'photos' || table === 'comments') return isAdmin() || (canWrite() && row.created_by === uidNow());
@@ -89,6 +91,8 @@
       }
       if (this.op === 'insert') {
         const row = Object.assign({id: id(), created_at: now(), updated_at: now()}, clone(this.p));
+        if (this.t === 'feedback_tasks' || this.t === 'feedback_comments') row.created_by = uidNow();
+        if (this.t === 'feedback_tasks') row.status = 'new';
         if (this.t === 'notify_subs') { // own rows (any active account), or for another active account (staff / admin), created_by = me
           if (row.created_by == null) row.created_by = uidNow();
           const okOwn = row.user_id === uidNow() && !!roleOf(uidNow()), okOther = row.created_by === uidNow() && canWrite() && db.profiles.some(p => p.id === row.user_id && p.active);
@@ -126,6 +130,7 @@
         const rows = T.filter(r => visible(this.t, r) && this.match(r) && mayDelete(this.t, r));
         for (const r of rows) {
           T.splice(T.indexOf(r), 1);
+          if (this.t === 'feedback_tasks') db.feedback_comments = db.feedback_comments.filter(c => c.task_id !== r.id);
           const ot = {records: 'record', collection: 'bird', species: 'species', enclosures: 'encl', drugs: 'drug'}[this.t];
           if (ot) db.photos = db.photos.filter(p => !(p.owner_type === ot && p.owner_id === r.id));
         }
