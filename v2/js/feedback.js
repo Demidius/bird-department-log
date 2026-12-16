@@ -16,12 +16,25 @@
   const remove = () => L('Usuń','Удалить','Delete');
   const send = () => L('Wyślij','Отправить','Send');
   const refresh = () => L('Odśwież','Обновить','Refresh');
+  // «Więcej»: the row shows how many feedback items and comments by others appeared since this user last opened «Zgłoszenia»
+  // (counted at most every 2 minutes while «Więcej» is shown).
+  const UNSEEN = window.FB_UNSEEN = {n: 0, at: 0, user: null, busy: false};
+  async function countUnseen() {
+    if (UNSEEN.busy || (UNSEEN.user === me && Date.now() - UNSEEN.at < 120000)) return;
+    UNSEEN.busy = true; UNSEEN.at = Date.now(); UNSEEN.user = me;
+    try {
+      const seen = +(store.get('v2fb-seen-' + (me || '')) || 0), [t, c] = await Promise.all(['feedback_tasks','feedback_comments'].map(x => fetchAll(x,'id')));
+      const n = [...t, ...c].filter(r => r.created_by !== me && Date.parse(r.created_at) > seen).length;
+      if (n !== UNSEEN.n) { UNSEEN.n = n; if (st.scr === 'more' && st.gate === 'app') render(); }
+    } catch (x) {} finally { UNSEEN.busy = false; }
+  }
   const more = moreScreen;
   moreScreen = function () {
     const html = more(), i = html.indexOf('data-scr="qrlist"');
     if (i < 0) return html;
-    const end = html.indexOf('</button>',i)+9;
-    return html.slice(0,end) + `<button class="mrow" data-scr="feedback"><span class="mic2">${ic('chat',20)}</span><span class="mt"><b>${title()}</b><small>${L('propozycje, błędy, pytania','предложения, ошибки, вопросы','suggestions, bugs, questions')}</small></span><span class="chev">${ic('chev',16)}</span></button>` + html.slice(end);
+    setTimeout(countUnseen, 0);
+    const end = html.indexOf('</button>',i)+9, n = UNSEEN.user === me ? UNSEEN.n : 0;
+    return html.slice(0,end) + `<button class="mrow" data-scr="feedback"><span class="mic2">${ic('chat',20)}</span><span class="mt"><b>${title()}</b><small>${L('propozycje, błędy, pytania','предложения, ошибки, вопросы','suggestions, bugs, questions')}</small></span>${n ? `<em class="fb-unseen">${n} ${L('nowe','новых','new')}</em>` : ''}<span class="chev">${ic('chev',16)}</span></button>` + html.slice(end);
   };
 
   let state, entered = false;
@@ -46,51 +59,62 @@
     }
   }
   const byDate = (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at);
-  const meta = r => `<small>${esc(r.created_by ? nameOf(r.created_by) : '…')} · ${esc(new Date(r.created_at).toLocaleString(LOC(),{dateStyle:'short',timeStyle:'short'}))}</small>`;
-  function select(key,label,options,value,disabled=false) {
-    return `<select id="fb-${key}" aria-label="${label}" ${disabled?'disabled':''}>${Object.entries(options).map(([v,t]) => `<option value="${v}" ${value===v?'selected':''}>${t}</option>`).join('')}</select>`;
-  }
+  // design: like the rest of the app — kind chips with icons, status chips with counts, a segmented sort, cards with a badge,
+  // comments like record comments, dictation. «nowe» marks what appeared since this user last opened the screen.
+  const SVG = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const KIC = {idea: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V17h5.2v-1.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
+    bug: SVG('<path d="M8 8a4 4 0 0 1 8 0v1H8zM7 9h10v5a5 5 0 0 1-10 0zM12 9v10M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2"/>'),
+    question: SVG('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>')};
+  const KG = {idea: 'keep', bug: 'health', question: 'obs'};
+  const SG = {new: 'breed', working: 'obs', done: 'keep', rejected: 'health'};
+  const seenKey = () => 'v2fb-seen-' + (me || '');
+  const ini = n => String(n || '?').split(/[ .]/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const when = t => { const ms = Date.parse(t.created_at); return `${relDay(ms)} ${fTime(ms)}`; };
+  const isNew = (s,r) => r.created_by !== me && Date.parse(r.created_at) > s.seen;
   function editor(s,id) {
-    const task = id === 'task', label = task ? L('Opis','Описание','Description') : L('Dodaj komentarz','Добавить комментарий','Add a comment');
-    const type = L('Typ zgłoszenia','Тип обращения','Feedback type');
-    return `<form data-feedback="${id}">${task?select('kind',type,{'':type,...kinds()},s.kind):''}
-      <textarea required id="fb-text-${id}" rows="${task?4:2}" maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id])}</textarea>
-      <button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></form>`;
+    const task = id === 'task', label = task ? L('Opisz propozycję, błąd lub pytanie…','Опиши предложение, ошибку или вопрос…','Describe the suggestion, bug or question…') : L('Dodaj komentarz…','Добавить комментарий…','Add a comment…');
+    const kindsRow = task ? `<div class="bl-field"><span>${L('Typ','Тип','Type')}</span><div class="bl-chips">${Object.entries(kinds()).map(([k,t]) => `<button type="button" class="bl-chip g-${KG[k]}" data-fb-kind="${k}" aria-pressed="${s.kind===k}">${KIC[k]}${t}</button>`).join('')}</div></div>` : '';
+    return `<form data-feedback="${id}" class="${task?'fb-form':'fb-reply'}">${kindsRow}
+      <div class="bl-text"><textarea required id="fb-text-${id}" rows="${task?4:2}" maxlength="${task?4000:2000}" aria-label="${label}" placeholder="${label}" ${s.busy?'disabled':''}>${esc(s.drafts[id]||'')}</textarea>${typeof micBtn==='function'?micBtn('fb-text-'+id):''}</div>
+      <div class="fb-acts">${task?`<button type="button" class="bl-btn" data-fb-add>${L('Anuluj','Отмена','Cancel')}</button>`:''}<button class="bl-btn solid" ${s.busy?'disabled':''}>${send()}</button></div></form>`;
   }
   function card(s,t) {
-    const id = esc(t.id), open = s.open === id, replies = s.threads.get(id);
-    return `<article class="mgrp">
+    const id = esc(t.id), open = s.open === t.id, replies = s.threads.get(t.id) || [], fresh = isNew(s,t), freshC = replies.filter(c => isNew(s,c)).length;
+    return `<article class="fb-card g-${KG[t.kind]}${open?' open':''}">
       <button class="fb-row" data-thread="${id}" aria-expanded="${open}">
-        <span class="fb-line"><b>${kinds()[t.kind]}</b><span class="fb-tag fb-${esc(t.status)}">${statuses()[t.status]}</span></span>
+        <span class="bl-badge sm">${KIC[t.kind]}</span>
+        <span class="fb-main"><span class="fb-line"><b>${kinds()[t.kind]}</b><span class="fb-tag g-${SG[t.status]}">${statuses()[t.status]}</span>${fresh?`<em class="nw">${L('nowe','новое','new')}</em>`:''}</span>
         <span class="fb-body">${esc(t.body)}</span>
-        <span class="fb-line">${meta(t)} ${ic('chat',16)} ${replies.length} ${ic('chev',15)}</span>
+        <span class="fb-meta">${esc(t.created_by ? nameOf(t.created_by) : '…')} · ${esc(when(t))}<span class="fb-cnt${freshC?' hasnew':''}">${ic('chat',14)}${replies.length}${freshC?` <i>+${freshC}</i>`:''}</span></span></span>
+        <span class="fb-chev">${ic('chev',16)}</span>
       </button>
       ${open ? `<div class="fb-panel">
-        <div class="fb-line">${isAdmin()?select('status',statusLabel(),statuses(),t.status,s.busy):''}
-        ${canWrite() && t.created_by===me?`<button class="bl-btn" data-fb-delete="${id}" ${s.busy?'disabled':''}>${remove()}</button>`:''}</div>
-        ${replies.map(c => `<div class="fb-comment">${meta(c)}<div class="fb-body">${esc(c.body)}</div></div>`).join('')}
-        ${canWrite()?editor(s,id):''}</div>` : ''}
+        ${isAdmin()?`<div class="bl-field"><span>${statusLabel()}</span><div class="bl-chips">${Object.entries(statuses()).map(([k,v]) => `<button type="button" class="bl-chip g-${SG[k]}" data-fb-status="${k}" aria-pressed="${t.status===k}" ${s.busy?'disabled':''}>${v}</button>`).join('')}</div></div>`:''}
+        ${replies.length?`<div class="fb-thread">${replies.map(c => `<div class="cmt"><span class="bl-av sm2">${esc(ini(nameOf(c.created_by)))}</span><div><p class="ch"><b>${esc(c.created_by ? nameOf(c.created_by) : '…')}</b> <span>${esc(when(c))}</span>${isNew(s,c)?` <em class="nw">${L('nowy','новый','new')}</em>`:''}</p><p class="ct">${esc(c.body)}</p></div></div>`).join('')}</div>`:''}
+        ${canWrite()?editor(s,t.id):''}
+        ${canWrite() && t.created_by===me?`<button type="button" class="bl-btn danger fb-del" data-fb-delete="${id}" ${s.busy?'disabled':''}>${ic('x',16)}${L('Usuń zgłoszenie','Удалить обращение','Delete feedback')}</button>`:''}
+      </div>` : ''}
     </article>`;
   }
   function screen() {
-    if (!state || state.user !== me) state = {user:me,version:0,tasks:[],drafts:{},filter:'',sort:'desc',kind:''};
+    if (!state || state.user !== me) state = {user:me,version:0,tasks:[],threads:new Map(),drafts:{},filter:'',sort:'desc',kind:'',seen:+(store.get(seenKey())||0)};
     const s = state;
-    if (!entered) { entered = true; load(s); }
+    if (!entered) { entered = true; s.seen = +(store.get(seenKey())||0); load(s).then(() => { store.set(seenKey(), String(Date.now())); UNSEEN.n = 0; }); }
     const order = Object.keys(statuses());
     const rows = s.tasks.filter(t => !s.filter || t.status===s.filter).sort((a,b) => {
       if (s.sort==='status') return order.indexOf(a.status)-order.indexOf(b.status) || byDate(b,a);
       return s.sort==='asc'?byDate(a,b):byDate(b,a);
     });
-    const all = L('Wszystkie statusy','Все статусы','All statuses');
-    const sorts = {desc:L('Najnowsze','Сначала новые','Newest first'),asc:L('Najstarsze','Сначала старые','Oldest first'),status:L('Według statusu','По статусу','By status')};
-    const add = canWrite()?`<button class="bl-btn solid" data-fb-add aria-expanded="${!!s.add}">${s.add?L('Zamknij','Закрыть','Close'):L('+ Dodaj','+ Добавить','+ Add')}</button>`:'';
-    return topbar(title(),add)+`<div class="scroll"><div class="fb">
-      ${s.add && canWrite()?`<div class="mgrp fb-create">${editor(s,'task')}</div>`:''}
-      <div class="fb-line">${select('filter',statusLabel(),{'':all,...statuses()},s.filter)}
-      ${select('sort',L('Sortowanie','Сортировка','Sort'),sorts,s.sort)}
-      <button data-fb-refresh aria-label="${refresh()}" ${s.loading?'disabled':''}>↻</button></div>
-      ${s.failed?`<p role="alert">${L('Nie udało się odświeżyć','Не удалось обновить','Refresh failed')}</p>`:''}
-      ${rows.map(t => card(s,t)).join('') || (s.failed?'':`<p class="empty">${s.loading?'…':L('Brak zgłoszeń','Нет обращений','No feedback')}</p>`)}
+    const cnt = k => s.tasks.filter(t => !k || t.status===k).length;
+    const sorts = {desc:L('Najnowsze','Новые','Newest'),asc:L('Najstarsze','Старые','Oldest'),status:L('Status','Статус','Status')};
+    const chips = [['', L('Wszystkie','Все','All')], ...Object.entries(statuses())].map(([k,v]) => `<button type="button" class="bl-chip${k?' g-'+SG[k]:''}" data-fb-filter="${k}" aria-pressed="${s.filter===k}">${v} <span class="cn">${cnt(k)}</span></button>`).join('');
+    return topbar(title(),`<button class="bl-x" data-fb-refresh aria-label="${refresh()}" ${s.loading?'disabled':''}>${ic('sync',18,2.2)}</button>`)+`<div class="scroll"><div class="fb">
+      ${canWrite() ? (s.add ? `<div class="fb-create">${editor(s,'task')}</div>` : `<button class="bl-btn wide fb-newbtn" data-fb-add>${ic('plus',18)}${L('Nowe zgłoszenie','Новое обращение','New feedback')}</button>`) : ''}
+      <p class="tip fb-tip">${L('Propozycje, błędy i pytania dotyczące aplikacji — widzą je wszyscy, odpowiada administrator.','Предложения, ошибки и вопросы по приложению — их видят все, отвечает администратор.','Suggestions, bugs and questions about the app — everyone sees them, the administrator answers.')}</p>
+      <div class="chiprow fb-chips"><div class="bl-chips nowrap">${chips}</div></div>
+      <div class="bl-seg three fb-sort">${Object.entries(sorts).map(([k,v]) => `<button type="button" data-fb-sort="${k}" aria-pressed="${s.sort===k}">${v}</button>`).join('')}</div>
+      ${s.failed?`<p class="err" role="alert">${L('Nie udało się odświeżyć','Не удалось обновить','Refresh failed')}</p>`:''}
+      <div class="fb-list">${rows.map(t => card(s,t)).join('') || (s.failed?'':`<div class="emptyx">${ic('chat',28)}<b>${s.loading?'…':s.filter?L('Brak zgłoszeń z tym statusem','Нет обращений с этим статусом','No feedback with this status'):L('Brak zgłoszeń','Пока нет обращений','No feedback yet')}</b>${!s.loading&&!s.filter&&canWrite()?`<p>${L('Masz pomysł albo coś nie działa? Napisz — to pomoże ulepszyć aplikację.','Есть идея или что-то не работает? Напиши — это поможет улучшить приложение.','Have an idea or something is broken? Write — it helps improve the app.')}</p>`:''}</div>`)}</div>
       </div></div>`;
   }
   const previous = nowScreen;
@@ -121,19 +145,13 @@
     const form = e.target.closest('form[data-feedback]');
     if (form && e.target.tagName==='TEXTAREA') state.drafts[form.dataset.feedback] = e.target.value;
   });
-  document.addEventListener('change',e => {
-    const s = state, el = e.target;
-    if (!el.closest('.fb') || !s) return;
-    if (el.id==='fb-kind') s.kind = el.value;
-    if (el.id==='fb-filter' || el.id==='fb-sort') { s[el.id.slice(3)] = el.value; paint(s); }
-    if (el.id==='fb-status' && isAdmin()) save(s,sb.from('feedback_tasks').update({status:el.value}).eq('id',s.open),()=>{});
-  });
+
   document.addEventListener('submit',e => {
     const id = e.target.dataset.feedback;
     if (!id) return;
     e.preventDefault();
     const s = state, body = (s.drafts[id] || '').trim(), task = id==='task';
-    if (!canWrite() || !body || (task && !s.kind)) return toast(L('Uzupełnij pola','Заполни поля','Complete the fields'));
+    if (!canWrite() || !body || (task && !s.kind)) return toast(task && !s.kind ? L('Wybierz typ zgłoszenia','Выбери тип обращения','Choose the type') : L('Napisz treść','Напиши текст','Write the text'));
     const query = task ? sb.from('feedback_tasks').insert({kind:s.kind,body}) : sb.from('feedback_comments').insert({task_id:id,body});
     save(s,query,() => {
       delete s.drafts[id];
@@ -144,7 +162,11 @@
     const s = state, b = e.target.closest('button');
     if (!s || !b || st.scr!=='feedback') return;
     const d = b.dataset;
-    if ('fbAdd' in d) { s.add = !s.add; paint(s); document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); }
+    if ('fbAdd' in d) { s.add = !s.add; paint(s); if (s.add) { document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); document.getElementById('fb-text-task')?.focus({preventScroll:true}); } }
+    if (d.fbKind) { s.kind = d.fbKind; paint(s); }
+    if (d.fbFilter != null) { s.filter = d.fbFilter; paint(s); }
+    if (d.fbSort) { s.sort = d.fbSort; paint(s); }
+    if (d.fbStatus && isAdmin() && s.open) { const t = s.tasks.find(x => x.id===s.open); if (t && t.status!==d.fbStatus) save(s,sb.from('feedback_tasks').update({status:d.fbStatus}).eq('id',s.open),()=>{}); }
     if ('fbRefresh' in d) load(s);
     if (d.thread) { s.open = s.open===d.thread?null:d.thread; paint(s); }
     const id = d.fbDelete;
