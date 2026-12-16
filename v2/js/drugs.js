@@ -112,7 +112,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-drug],[data-dnew],[data-dedit],[data-dclose],[data-dchip],[data-dsave],[data-dlock],[data-ddel]'); if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation(); const x = b.dataset;
   if (x.drug) { st.dform = null; go({scr: 'dcard', drug: x.drug}); return; }
-  if (x.dnew) st.dform = {routes: [], name: x.dname || ''};
+  if (x.dnew) st.dform = {routes: [], sourceName:x.dname, name: x.dname || ''};
   else if (x.dedit) { const d = drBy(st.drug); if (d) st.dform = JSON.parse(JSON.stringify(d)); }
   else if (x.dclose) st.dform = null;
   else if (x.dchip) { const f = st.dform, i = +x.i; if (drRo(f, x.dchip)) return; if (x.m) { const a = f[x.dchip] || []; f[x.dchip] = a.includes(i) ? a.filter(v => v !== i) : a.concat(i).sort(); } else f[x.dchip] = f[x.dchip] === i ? null : i; }

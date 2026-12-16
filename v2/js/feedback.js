@@ -248,8 +248,9 @@
     const chips = [['', L('Wszystkie','Все','All')], ...Object.entries(statuses())].map(([k,v]) => `<button type="button" class="bl-chip${k?' g-'+SG[k]:''}" data-fb-filter="${k}" aria-pressed="${s.filter===k}">${v} <span class="cn">${cnt(k)}</span></button>`).join('');
     const switchView = isAdmin() ? `<button class="bl-x" data-fb-archive aria-label="${archive?title():archiveLabel()}" aria-pressed="${archive}">${archive?ic('chat',18):boxIcon}</button>` : '';
     return topbar(archive?archiveLabel():title(),switchView+`<button class="bl-x" data-fb-refresh aria-label="${refresh()}" ${s.loading?'disabled':''}>${ic('sync',18,2.2)}</button>`)+`<div class="scroll"><div class="fb">
-      ${!archive && canWrite() ? (s.add ? `<div class="fb-create">${editor(s,'task')}</div>` :
-        `<div class="fb-toolbar"><button class="bl-btn wide fb-newbtn" data-fb-add>${ic('plus',18)}${L('Nowe zgłoszenie','Новое обращение','New feedback')}</button>${isAdmin()?bell(s,'all'):''}</div>`) : ''}
+      ${!archive && canWrite() && s.add ? `<div class="fb-create">${editor(s,'task')}</div>` : ''}
+      ${!archive && canWrite() && (!s.add || pcPanes()) ?
+        `<div class="fb-toolbar"><button class="bl-btn wide fb-newbtn" data-fb-add ${s.add?'disabled':''}>${ic('plus',18)}${L('Nowe zgłoszenie','Новое обращение','New feedback')}</button>${isAdmin()?bell(s,'all'):''}</div>` : ''}
       ${s.watches.size&&!ntfHere()?ntfWarn():''}
       <p class="tip fb-tip">${archive?L('Archiwum zgłoszeń','Архив обращений','Archived feedback'):L('Propozycje, błędy i pytania dotyczące aplikacji — widzą je wszyscy, odpowiada administrator.','Предложения, ошибки и вопросы по приложению — их видят все, отвечает администратор.','Suggestions, bugs and questions about the app — everyone sees them, the administrator answers.')}</p>
       <div class="chiprow fb-chips"><div class="bl-chips nowrap">${chips}</div></div>
@@ -352,7 +353,7 @@
     if ('zoomFb' in d) return zoom(b.querySelector('img'));
     if (d.retryPics) { s.images.delete(d.retryPics); paint(s); return; }
     if (d.unpick!=null) { s.files[b.closest('form').dataset.feedback].splice(+d.unpick,1); paint(s); return; }
-    if ('fbAdd' in d) { if (s.busy) return; s.add = !s.add; if (!s.add) { delete s.files.task; delete s.drafts.task; s.kind=""; } paint(s); if (s.add) { document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); document.getElementById('fb-text-task')?.focus({preventScroll:true}); } }
+    if ('fbAdd' in d) { if (s.busy) return; s.add = !s.add; if (s.add && pcPanes()) s.open=null; if (!s.add) { delete s.files.task; delete s.drafts.task; s.kind=""; } paint(s); if (s.add) { document.querySelector('.fb-create')?.scrollIntoView({block:'nearest'}); document.getElementById('fb-text-task')?.focus({preventScroll:true}); } }
     if (d.fbCedit) { if (s.busy) return; s.editC = d.fbCedit; s.editText = null; paint(s); const t = document.getElementById('fb-edit-'+d.fbCedit); if (t) { t.focus(); t.setSelectionRange(t.value.length,t.value.length); } return; }
     if ('fbCeditCancel' in d) { s.editC = null; s.editText = null; paint(s); return; }
     if (d.fbCdel) {
@@ -366,7 +367,7 @@
     if (d.fbSort) { s.sort = d.fbSort; paint(s); }
     if (d.fbStatus && b.tagName==='BUTTON' && isAdmin() && s.open) { const t = s.tasks.find(x => x.id===s.open); if (t && t.status!==d.fbStatus) save(s,sb.from('feedback_tasks').update({status:d.fbStatus}).eq('id',s.open),()=>{}); }
     if ('fbRefresh' in d) load(s);
-    if (d.thread) { s.images.clear(); s.open = s.open===d.thread?null:d.thread; paint(s); }
+    if (d.thread) { if (pcPanes()) s.add=false; s.images.clear(); s.open = s.open===d.thread?null:d.thread; paint(s); }
     const id = d.fbDelete;
     if (id && s.tasks.some(t=>t.id===id && (isAdmin() || (canWrite() && t.created_by===me))) &&
         await askConfirm(L('Usunąć zgłoszenie?','Удалить обращение?','Delete feedback?'),L('Usuniemy też komentarze i zdjęcia. Nie da się tego cofnąć.','Комментарии и фото тоже будут удалены. Отменить нельзя.','Comments and photos will also be deleted. This cannot be undone.'),remove(),true)) {
