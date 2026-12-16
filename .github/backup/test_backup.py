@@ -53,6 +53,14 @@ class BackupTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     run.inventory()
 
+    def test_safe_errors(self):
+        for raw, expected in [(b'password authentication failed', 'database login'),
+                              (b'certificate verify failed', 'TLS validation'),
+                              (b'invalid_grant', 'Drive authorization'),
+                              (b'error', 'external tool exit 1')]:
+            e = run.subprocess.CalledProcessError(1, ['secret'], stderr=raw+b' private info')
+            self.assertEqual(run.failure_category(e), expected)
+
     def test_roundtrip(self):
         pw = secrets.token_urlsafe(40)
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, PASSPHRASE=pw):

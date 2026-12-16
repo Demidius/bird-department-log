@@ -25,6 +25,32 @@ def run(*cmd, env=None, data=None, out=subprocess.PIPE):
                           stdout=out, stderr=subprocess.PIPE, check=True).stdout
 
 
+def failure_category(error):
+    # Only emit fixed labels. stderr may include names, account data or credentials.
+    if isinstance(error, subprocess.CalledProcessError):
+        detail = (error.stderr or b'').lower()
+        for label, fragments in (
+            ('CA bundle', (b'root certificate file', b'could not read root certificate')),
+            ('TLS validation', (b'certificate verify failed', b'does not match host name', b'self-signed')),
+            ('database login', (b'password authentication failed', b'wrong password', b'invalid password', b'sasl authentication failed')),
+            ('database address', (b'tenant or user not found', b'could not translate host name', b'tenant not found')),
+            ('connection limit', (b'max client', b'too many connections', b'pool_size', b'circuit breaker')),
+            ('connection options', (b'unsupported startup parameter', b'unsupported parameter', b'options parameter')),
+            ('database privileges', (b'permission denied', b'row-level security')),
+            ('network', (b'timeout', b'timed out', b'connection refused', b'network is unreachable')),
+            ('database TLS', (b'ssl error', b'ssl connection', b'ssl handshake')),
+            ('client version', (b'version mismatch', b'unsupported version')),
+            ('Drive authorization', (b'invalid_grant', b'invalid_client', b'failed to refresh', b'configure drive')),
+            ('Drive quota', (b'storagequotaexceeded', b'quota exceeded')),
+            ('container', (b'docker:', b'cannot connect to the docker daemon')),
+            ('connection rejected', (b'fatal:', b'connection to server')),
+        ):
+            if any(part in detail for part in fragments):
+                return label
+        return 'external tool exit ' + str(int(error.returncode))
+    return type(error).__name__
+
+
 def drive_env():
     # Keep OAuth credentials out of argv, files and public logs. Start with
     # a refresh so the first verification cannot pass on a short-lived token.
@@ -64,7 +90,9 @@ def pg(cmd, *args, **kw):
                PGSSLMODE='verify-full', PGSSLROOTCERT='/etc/ssl/certs/ca-certificates.crt',
                PGCONNECT_TIMEOUT='20', PGOPTIONS='-c default_transaction_read_only=on')
     flags = [part for key in env for part in ('-e', key)]
-    return run('docker', 'run', '--rm', *flags, 'postgres:17', cmd, *args, env=env, **kw)
+    ca = env['PGSSLROOTCERT']
+    return run('docker', 'run', '--rm', '-v', ca+':'+ca+':ro', *flags,
+               'postgres:17', cmd, *args, env=env, **kw)
 
 
 def inventory():
@@ -87,6 +115,7 @@ def dump(folder):
     with target.open('wb') as f:
         pg('pg_dump', '-Fc', '--schema=public', '--schema=app', '--schema=auth',
            '--schema=storage', '--schema=supabase_migrations', out=f)
+    print('Validating database archive', flush=True)
     # Read every compressed segment locally. Do not execute SQL on the source.
     run('docker', 'run', '--rm', '-v', str(target)+':/dump:ro', 'postgres:17',
         'pg_restore', '-f', '/dev/null', '/dump')
@@ -203,6 +232,7 @@ def main():
             raise ValueError('Unexpected run ID')
         print('Checking database and Storage inventory', flush=True)
         rows = inventory()
+        print('Exporting database', flush=True)
         dump(folder)
         print('Checking Storage downloads', flush=True)
         photos(folder, rows)
@@ -220,5 +250,5 @@ if __name__ == '__main__':
         main()
     except Exception as error:
         # Logs of this repository are public.
-        print('Backup failed:', type(error).__name__, file=sys.stderr)
+        print('Backup failed:', failure_category(error), file=sys.stderr)
         sys.exit(1)

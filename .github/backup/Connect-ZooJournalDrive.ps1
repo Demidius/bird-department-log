@@ -34,7 +34,96 @@ function New-ZooDriveSecret($Client, $OAuth) {
               refresh_token=$OAuth.refresh_token} | ConvertTo-Json -Compress)
 }
 
+function New-ZooClipboardData([string]$Value) {
+    $payload = [System.Windows.Forms.DataObject]::new()
+    $payload.SetText($Value,[System.Windows.Forms.TextDataFormat]::UnicodeText)
+    foreach ($flag in @('CanIncludeInClipboardHistory','CanUploadToCloudClipboard','ExcludeClipboardContentFromMonitorProcessing')) {
+        $payload.SetData($flag, $false, [IO.MemoryStream]::new([byte[]]@(0,0,0,0)))
+    }
+    return $payload
+}
+
+function Show-ZooDriveTransfer([string]$Value, [switch]$TestOnly) {
+    $labels = switch ([Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName) {
+        'pl' { @('Kopiuj klucz','Zapisano','Wklej w GitHub do pola Value (Ctrl+V), kliknij Add secret i zamknij to okno.','Skopiowano. Po 2 min lub po zrobieniu zrzutu ekranu skopiuj ponownie.','Kliknij „Kopiuj klucz”. Okno zamknie się po 15 min.','Nie udało się skopiować. Spróbuj ponownie.') }
+        'en' { @('Copy key','Saved','Paste into Value on GitHub (Ctrl+V), click Add secret and close this window.','Copied. Copy again after 2 minutes or if you take a screenshot.','Click Copy key. This window closes after 15 minutes.','Could not copy. Try again.') }
+        default { @('Скопировать ключ','Сохранил','На GitHub вставь ключ в Value (Ctrl+V), нажми Add secret и закрой это окно.','Скопировано. Через 2 минуты или после скриншота скопируй ещё раз.','Нажми «Скопировать ключ». Окно закроется через 15 минут.','Не удалось скопировать. Попробуй ещё раз.') }
+    }
+    $form = [System.Windows.Forms.Form]::new()
+    $timer = [System.Windows.Forms.Timer]::new()
+    $state = @{until=$null; end=[DateTime]::UtcNow.AddMinutes(15)}
+    $clear = {
+        if ($null -ne $state.until) {
+            if ([System.Windows.Forms.Clipboard]::GetText() -ceq $Value) {
+                [System.Windows.Forms.Clipboard]::Clear()
+            }
+            $state.until = $null
+        }
+    }
+    try {
+        $form.Text = 'ZooJournal Backups | GitHub - DRIVE_TOKEN'
+        $form.StartPosition = 'CenterScreen'
+        $form.FormBorderStyle = 'FixedDialog'
+        $form.MaximizeBox = $false
+        $form.Font = [Drawing.Font]::new('Segoe UI',[single]11)
+        $form.ClientSize = [Drawing.Size]::new(548,220)
+        $info = [System.Windows.Forms.Label]::new()
+        $info.SetBounds(18,14,512,57)
+        $info.Text = $labels[2]
+        $status = [System.Windows.Forms.Label]::new()
+        $status.SetBounds(18,74,512,68)
+        $status.Text = $labels[4]
+        $copy = [System.Windows.Forms.Button]::new()
+        $copy.SetBounds(18,154,260,46)
+        $copy.Text = $labels[0]
+        $done = [System.Windows.Forms.Button]::new()
+        $done.SetBounds(292,154,238,46)
+        $done.Text = $labels[1]
+        $form.Controls.AddRange(@($info,$status,$copy,$done))
+        $form.AcceptButton = $copy
+        $done.Add_Click({$form.Close()})
+        $copy.Add_Click({
+            try {
+                $payload = New-ZooClipboardData $Value
+                [System.Windows.Forms.Clipboard]::SetDataObject($payload,$true,10,100)
+                $state.until = [DateTime]::UtcNow.AddMinutes(2)
+                if ([System.Windows.Forms.Clipboard]::GetText() -cne $Value) { throw 'Copy failed' }
+                $status.ForeColor = [Drawing.Color]::DarkGreen
+                $status.Text = $labels[3]
+            } catch {
+                $status.ForeColor = [Drawing.Color]::DarkRed
+                $status.Text = $labels[5]
+            }
+        })
+        $timer.Interval = 1000
+        $timer.Add_Tick({
+            if ([DateTime]::UtcNow -ge $state.end) { $form.Close(); return }
+            if ($null -ne $state.until -and [DateTime]::UtcNow -ge $state.until) {
+                try { & $clear } catch { return }
+                $status.ForeColor = [Drawing.Color]::Black
+                $status.Text = $labels[4]
+            }
+        })
+        if ($TestOnly) {
+            $mock = New-ZooClipboardData $Value
+            if ($mock.GetText() -cne $Value -or $labels.Count -ne 6 -or $form.Controls.Count -ne 4) {
+                throw 'Clipboard form test failed'
+            }
+            return
+        }
+        $form.Add_Shown({$form.Activate(); $copy.PerformClick()})
+        $timer.Start()
+        $null = $form.ShowDialog()
+    } finally {
+        $timer.Dispose()
+        $form.Dispose()
+        try { & $clear } catch { Write-Host 'Please clear the clipboard manually.' }
+    }
+}
+
 if ($SelfTest) {
+    Add-Type -AssemblyName System.Windows.Forms
+    Show-ZooDriveTransfer 'dummy-test-data' -TestOnly
     $sample = @{token='{"access_token":"sample","refresh_token":"sample2","token_type":"Bearer"}'} | ConvertTo-Json -Compress
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sample)).TrimEnd('=')
     $result = ConvertFrom-ZooDriveResponse @('Paste the following into your remote machine --->',$encoded,'<---End paste')
@@ -60,7 +149,6 @@ $dir = Join-Path ([IO.Path]::GetTempPath()) ('ZooJournal-' + [Guid]::NewGuid().T
 $zip = Join-Path $dir 'rclone.zip'
 $exe = Join-Path $dir 'rclone.exe'
 $stage = 'download'
-$copied = $false
 try {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -111,30 +199,12 @@ try {
     $oauth = ConvertFrom-ZooDriveResponse $out | ConvertFrom-Json
     $token = New-ZooDriveSecret $client $oauth
     $stage = 'clipboard'
-    $data = New-Object System.Windows.Forms.DataObject
-    $data.SetText($token,[System.Windows.Forms.TextDataFormat]::UnicodeText)
-    foreach ($flag in @('CanIncludeInClipboardHistory','CanUploadToCloudClipboard','ExcludeClipboardContentFromMonitorProcessing')) {
-        $data.SetData($flag, $false, [IO.MemoryStream]::new([byte[]]@(0,0,0,0)))
-    }
-    [System.Windows.Forms.Clipboard]::SetDataObject($data,$true,10,100)
-    $copied = $true
-    Write-Host 'Ready! Paste into GitHub > zoo-backup > DRIVE_TOKEN > Value with Ctrl+V. Click Add secret.' -ForegroundColor Green
-    Write-Host 'Do not share this token. Clipboard clears in 2 minutes. Press Enter after saving.'
-    $end = [DateTime]::UtcNow.AddMinutes(2)
-    while ([DateTime]::UtcNow -lt $end) {
-        if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') {break}
-        Start-Sleep -Milliseconds 250
-    }
+    Show-ZooDriveTransfer $token
 } catch {
     Write-Host "Stopped at $stage. No details shown to protect your account." -ForegroundColor Yellow
     $null = Read-Host 'Press Enter to close'
 } finally {
-    if ($copied) {
-        try {
-            if ([System.Windows.Forms.Clipboard]::GetText() -ceq $token) {[System.Windows.Forms.Clipboard]::Clear()}
-        } catch {Write-Host 'Please clear the clipboard manually.'}
-    }
-    $data = $token = $out = $oauth = $client = $proc = $response = $errors = $job = $null
+    $token = $out = $oauth = $client = $proc = $response = $errors = $job = $null
     foreach ($file in @($exe,$zip)) {
         if (Test-Path -LiteralPath $file -PathType Leaf) {Remove-Item -LiteralPath $file -Force}
     }
