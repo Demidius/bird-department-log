@@ -1,0 +1,49 @@
+// Owner's rule (17.12.2026): elements that belong to one task sit together in one frame (section.arrcard).
+// Every form in a sheet is grouped here right after it is drawn, so each form module keeps building plain fields:
+//   • the fields describing one thing go into one frame; a new frame starts at the fields in FR_BREAK —
+//     e.g. a prescription: Lek · Dawka · Podanie | Jak często … Ile dni | Powód; an animal card: Gatunek | Typ karty … Chip |
+//     Przybył · Pochodzenie | Miejsce | Rodzice | Notatka;
+//   • a section heading (.sec, .sub2) opens a frame for itself and the fields after it;
+//   • a switch row (.tgl2), the route of a transfer, «Opis» and the date / photo row stand in frames of their own;
+//   • a hint or a warning joins the frame before it.
+// Forms that draw their own frames (.arrive, .wg-form) or carry data-noframe are left alone.
+// records: freq, reason; animal card: grp, arrived, encl, parents; species: group, incub_days; place: area
+const FR_BREAK = new Set(['freq', 'reason', 'grp', 'arrived', 'encl', 'parents', 'group', 'incub_days', 'area']);
+const frKey = e => {
+  const l = e.querySelector('[data-lock]'); if (l) return l.dataset.lock;
+  const k = e.querySelector('[data-fv],[data-in],[data-ein]'); return k ? String(k.dataset.fv || k.dataset.in || k.dataset.ein).replace(/^(fv|e|v)\./, '') : '';
+};
+function frKind(e) {
+  if (e.matches('.arrcard, section, .bl-whochip, .msub, h3, h4, .err, script, style, input[type=hidden]')) return 'skip';
+  if (e.matches('.sec, .sub2')) return 'head';
+  if (e.matches('.tip:last-child')) return 'skip'; // the «AI» lock legend under an edit form
+  if (e.matches('.tip, .warnbox, .hint')) return 'tail';
+  if (e.matches('.tgl2, .bl-row, .route') || (e.querySelector('textarea') && ['note', 'notes'].includes(frKey(e)))) return 'alone';
+  return 'data';
+}
+function frameForm(fb) {
+  const kids = [...fb.children];
+  if (!kids.some(e => frKind(e) !== 'skip')) return;
+  const act = document.activeElement, sel = act && typeof act.selectionStart === 'number' ? [act.selectionStart, act.selectionEnd] : null;
+  let cur = null, curKind = null;
+  const wrap = (e, cls, kind) => { cur = document.createElement('section'); cur.className = 'arrcard' + (cls ? ' ' + cls : ''); e.before(cur); cur.append(e); curKind = kind; };
+  for (const e of kids) {
+    const k = frKind(e);
+    if (k === 'skip') { cur = null; continue; }
+    if (k === 'head') { wrap(e, 'sec', 'sec'); continue; }
+    if (k === 'tail' && cur) { cur.append(e); continue; }
+    if (k === 'alone' || k === 'tail') { wrap(e, e.matches('.tgl2') ? 'tg' : '', 'alone'); continue; }
+    if (cur && (curKind === 'sec' || (curKind === 'data' && !FR_BREAK.has(frKey(e))))) { cur.append(e); continue; }
+    wrap(e, '', 'data');
+  }
+  if (act && act !== document.activeElement && document.contains(act)) {
+    act.focus({preventScroll: true});
+    if (sel) try { act.setSelectionRange(sel[0], sel[1]); } catch (_) {}
+  }
+}
+function frameAll() {
+  document.querySelectorAll('.bl-sheet .formbody:not(.arrive):not(.wg-form):not([data-noframe])').forEach(fb => {
+    if ([...fb.children].some(e => frKind(e) !== 'skip')) frameForm(fb);
+  });
+}
+new MutationObserver(frameAll).observe(document.documentElement, {childList: true, subtree: true});

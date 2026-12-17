@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     assert p.locator('[data-fv=fstate]').count() == 3  # typed food: state shown
     p.fill('[data-in="fv.fqty"]', '15'); click(p, '[data-fv=ate][data-i="4"]'); shot(p, 'fed_other')  # grams by default
     # «when it was fed» at the top: a date and time field
-    assert p.locator('.formbody > .bl-field').first.inner_text().startswith('KIEDY') or 'Kiedy karmiono' in p.locator('.formbody').inner_text()
+    assert p.locator('.formbody .bl-field').first.inner_text().startswith('KIEDY') or 'Kiedy karmiono' in p.locator('.formbody').inner_text()
     assert p.locator('[data-showat]').count() == 0 and p.locator('input.fdat').count() == 1
     assert p.locator('[data-fdat]').count() == 0  # only the date and time field
     p.fill('input.fdat', p.evaluate("localDT(Date.now() - 4 * 864e5).slice(0, 11) + '18:30'")); shot(p, 'fed_when')
