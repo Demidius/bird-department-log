@@ -745,3 +745,11 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 /* Keep account settings and validation messages reachable on short screens. */
 .app .bl-sheet:has(>[data-usave]){overflow-y:auto;overscroll-behavior:contain}
 .bl-sheet:has(>[data-usave])>*{flex-shrink:0}
+/* «Przybycie»: every part of the form in its own frame, like an animal's block */
+.formbody.arrive{gap:10px}
+.arrcard{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;background:var(--bg)}
+.arrcard>.bl-field{margin:0}
+.arrcard .inp,.arrcard .combo input,.arrcard .dd-btn,.arrcard textarea,.arrcard .seg2,.arrcard .bl-btn:not(.solid){background:var(--card)}
+.arrcard .inj{background:var(--card)}
+.arrcard .inj .inp,.arrcard .inj .seg2{background:var(--bg)}
+.arrcard.tg{padding:0}.arrcard.tg>.tgl2{border:0;background:transparent;box-shadow:none;min-height:64px;padding:12px}

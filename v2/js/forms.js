@@ -174,18 +174,22 @@ function arriveForm() {
   if (f.mv.to && dep && plByName(f.mv.to)?.department !== dep) f.mv.to = '';
   v.to = f.mv.to || '';
   const cnt = v.cnt ?? 0, to = v.to ? plByName(v.to) : null;
-  return `<div class="formbody">${departmentPicker(f)}
-  ${fld(L('Gatunek', 'Вид', 'Species'), `<div class="combo"><input id="spin" data-in="spq" value="${esc(sp ? spName(sp) : f.spq || '')}" placeholder="${L('Nazwa lub łacina', 'Название или латынь', 'Name or Latin')}" autocomplete="off"><button class="cbtn" data-spopen="1">${ic('chev', 18)}</button>
-  ${f.spOpen ? `<div class="clist">${list.map(s => `<button data-spsel="${s.id}"><span><b>${esc(spName(s))}</b><small><i>${esc(s.latin || '')}</i></small></span><em>${anActive().filter(a => a.species_id === s.id).length || ''}</em></button>`).join('')}<button data-edform="sp" data-new="1"><span><b>+ ${L('Nowy gatunek', 'Новый вид', 'New species')}</b><small>${L('utwórz kartę gatunku', 'создать карточку вида', 'create a species card')}</small></span></button></div>` : ''}</div>`)}
-  ${fld(L('Ile osobników', 'Сколько особей', 'How many'), `<div class="seg2 big">${['1', '2', '3', '4', L('Grupa', 'Группа', 'Group')].map((x, i) => `<button data-fv="cnt" data-i="${i}" aria-pressed="${cnt === i}">${x}</button>`).join('')}</div>`)}
+  // every part of the form in its own frame (.arrcard); «Skąd» and «Instytucja / osoba» share one
+  const dp = departmentPicker(f);
+  return `<div class="formbody arrive">${dp ? `<section class="arrcard">${dp}</section>` : ''}
+  <section class="arrcard">${fld(L('Gatunek', 'Вид', 'Species'), `<div class="combo"><input id="spin" data-in="spq" value="${esc(sp ? spName(sp) : f.spq || '')}" placeholder="${L('Nazwa lub łacina', 'Название или латынь', 'Name or Latin')}" autocomplete="off"><button class="cbtn" data-spopen="1">${ic('chev', 18)}</button>
+  ${f.spOpen ? `<div class="clist">${list.map(s => `<button data-spsel="${s.id}"><span><b>${esc(spName(s))}</b><small><i>${esc(s.latin || '')}</i></small></span><em>${anActive().filter(a => a.species_id === s.id).length || ''}</em></button>`).join('')}<button data-edform="sp" data-new="1"><span><b>+ ${L('Nowy gatunek', 'Новый вид', 'New species')}</b><small>${L('utwórz kartę gatunku', 'создать карточку вида', 'create a species card')}</small></span></button></div>` : ''}</div>`)}</section>
+  <section class="arrcard">${fld(L('Ile osobników', 'Сколько особей', 'How many'), `<div class="seg2 big">${['1', '2', '3', '4', L('Grupa', 'Группа', 'Group')].map((x, i) => `<button data-fv="cnt" data-i="${i}" aria-pressed="${cnt === i}">${x}</button>`).join('')}</div>`)}
   ${cnt === 4 ? fld(L('Skład grupy', 'Состав группы', 'Group composition'), `<div class="grpin">${[['m', '♂'], ['f', '♀'], ['u', '?'], ['j', L('młode', 'мол.', 'young')]].map(([k, x]) => `<label><b>${x}</b>${inpt('fv.g' + k, v['g' + k], '0', 'inputmode="numeric"')}</label>`).join('')}</div>`) + fld(L('Nazwa grupy', 'Название группы', 'Group name'), inpt('fv.n0', v.n0, sp ? sp.name_pl || spName(sp) : ''))
     : `<div class="injl">${Array.from({length: cnt + 1}).map((_, i) => `<div class="inj"><div class="injh"><span class="bl-av sm2">${i + 1}</span>${inpt('fv.n' + i, v['n' + i], L('Imię (opcjonalnie)', 'Кличка (необязательно)', 'Name (optional)'), 'style="flex:1;min-height:40px;font-size:14px"')}<div class="seg2">${['m', 'f', ''].map(s => `<button data-fv="sx${i}" data-s="${s}" aria-pressed="${(v['sx' + i] ?? '') === s}">${sexSym(s)}</button>`).join('')}</div></div>${inpt('fv.r' + i, v['r' + i], L('Obrączka / znak', 'Кольцо / примета', 'Ring / mark'), 'style="min-height:40px;font-size:14px"')}</div>`).join('')}</div>`}
-  ${fieldHTML(['chips', 'from', L('Skąd', 'Откуда', 'From'), 'from'])}
-  ${fieldHTML(['text', 'org', L('Instytucja / osoba', 'Организация / человек', 'Institution / person'), L('np. ZOO Wrocław', 'напр. ZOO Wrocław', 'e.g. ZOO Wrocław')])}
-  ${fld(L('Dokąd', 'Куда', 'Where to'), many && !dep ? `<p class="tip">${L('Najpierw wybierz dział', 'Сначала выбери отдел', 'Choose the department first')}</p>`
-    : `<div class="dd arrto ${f.mv.open ? 'open' : ''}"><button type="button" class="dd-btn" data-mvopen="1" aria-expanded="${!!f.mv.open}"><span class="${to ? '' : 'dd-ph'}">${to ? esc(plName(to)) + (pkPath(to) ? `<small>${esc(pkPath(to))}</small>` : '') : L('Wybierz…', 'Выбрать…', 'Choose…')}</span>${ic('chev', 18, 2.4)}</button></div>${f.mv.open ? pkTree(f.mv, []) : ''}`)}
-  ${fieldHTML(['toggle', 'quar', L('Pod obserwacją', 'На наблюдение', 'Under observation'), L('codziennie, ocena 1–5, do odwołania', 'каждый день, оценка 1–5, до отмены', 'daily, score 1–5, until cancelled')])}
-  <label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label>${whenPhoto()}</div>${saveBtn(L('Zapisz i utwórz kartę', 'Сохранить и создать карточку', 'Save and create the card'))}`;
+  </section>
+  <section class="arrcard">${fieldHTML(['chips', 'from', L('Skąd', 'Откуда', 'From'), 'from'])}
+  ${fieldHTML(['text', 'org', L('Instytucja / osoba', 'Организация / человек', 'Institution / person'), L('np. ZOO Wrocław', 'напр. ZOO Wrocław', 'e.g. ZOO Wrocław')])}</section>
+  <section class="arrcard">${fld(L('Dokąd', 'Куда', 'Where to'), many && !dep ? `<p class="tip">${L('Najpierw wybierz dział', 'Сначала выбери отдел', 'Choose the department first')}</p>`
+    : `<div class="dd arrto ${f.mv.open ? 'open' : ''}"><button type="button" class="dd-btn" data-mvopen="1" aria-expanded="${!!f.mv.open}"><span class="${to ? '' : 'dd-ph'}">${to ? esc(plName(to)) + (pkPath(to) ? `<small>${esc(pkPath(to))}</small>` : '') : L('Wybierz…', 'Выбрать…', 'Choose…')}</span>${ic('chev', 18, 2.4)}</button></div>${f.mv.open ? pkTree(f.mv, []) : ''}`)}</section>
+  <section class="arrcard tg">${fieldHTML(['toggle', 'quar', L('Pod obserwacją', 'На наблюдение', 'Under observation'), L('codziennie, ocena 1–5, do odwołania', 'каждый день, оценка 1–5, до отмены', 'daily, score 1–5, until cancelled')])}</section>
+  <section class="arrcard"><label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label></section>
+  <section class="arrcard">${whenPhoto()}</section></div>${saveBtn(L('Zapisz i utwórz kartę', 'Сохранить и создать карточку', 'Save and create the card'))}`;
 }
 function kidsForm() {
   const f = F(), k = f.kids, a = anById(k.parent), sp = spBy(a.species_id), mam = isMammal(sp);
