@@ -84,3 +84,6 @@
 
 ## 17.12.2026 - Ptilinopus greyi
 - Owocożer czerwonobrzuchy. [Zoo Leipzig](https://www.zoo-leipzig.de/tier/greyfruchttaube/) указывает 1 яйцо и 18 дней насиживания. Срок вылета, половую зрелость и продолжительность жизни подтвердить не удалось. Фото JJ Harrison (CC BY-SA 3.0). Остальные источники в карточке.
+
+## 17.12.2026 - Tangara mexicana
+- Tangarka żółtobrzucha. [University of the West Indies](https://sta.uwi.edu/fst/lifesciences/sites/default/files/lifesciences/documents/ogatt/Tangara_mexicana%20-%20Turquoise%20Tanager.pdf) указывает 12–14 дней насиживания. Срок вылета, возраст половой зрелости и продолжительность жизни не подтверждены. Фото lwolfartist (CC BY 2.0). Остальные источники в карточке.
