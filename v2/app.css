@@ -755,3 +755,7 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .arrcard.tg{padding:0}.arrcard.tg>.tgl2{border:0;background:transparent;box-shadow:none;min-height:64px;padding:12px}
 .arrcard.sec>.sec{margin:0}
 .arrcard>.sub2{margin:0}
+.arrcard>.fdplan{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0;background:none}.arrcard>.fdplan>.sec{margin:0}
+/* inside a section frame (.sec heading or a block with its own heading) every field sits on a darker panel */
+:root{--frm-in:color-mix(in srgb,#000 6%,var(--bg))}[data-theme=dark]{--frm-in:color-mix(in srgb,#000 45%,var(--bg))}
+.arrcard.sec>:not(.sec):not(.sub2),.arrcard>.fdplan>:not(.sec){padding:10px;border-radius:12px;background:var(--frm-in);margin:0}

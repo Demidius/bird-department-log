@@ -7,8 +7,8 @@
 //   • a switch row (.tgl2), the route of a transfer, «Opis» and the date / photo row stand in frames of their own;
 //   • a hint or a warning joins the frame before it.
 // Forms that draw their own frames (.arrive, .wg-form) or carry data-noframe are left alone.
-// records: freq, reason; animal card: grp, arrived, encl, parents; species: group, incub_days; place: area
-const FR_BREAK = new Set(['freq', 'reason', 'grp', 'arrived', 'encl', 'parents', 'group', 'incub_days', 'area']);
+// records: freq, reason; regular procedure: pm («Kiedy»); animal card: grp, arrived, encl, parents; species: group, incub_days; place: area
+const FR_BREAK = new Set(['freq', 'reason', 'pm', 'grp', 'arrived', 'encl', 'parents', 'group', 'incub_days', 'area']);
 const frKey = e => {
   const l = e.querySelector('[data-lock]'); if (l) return l.dataset.lock;
   const k = e.querySelector('[data-fv],[data-in],[data-ein]'); return k ? String(k.dataset.fv || k.dataset.in || k.dataset.ein).replace(/^(fv|e|v)\./, '') : '';
@@ -16,6 +16,7 @@ const frKey = e => {
 function frKind(e) {
   if (e.matches('.arrcard, section, .bl-whochip, .msub, h3, h4, .err, script, style, input[type=hidden]')) return 'skip';
   if (e.matches('.sec, .sub2')) return 'head';
+  if (e.matches('.fdplan')) return 'alone'; // a block with its own heading (default food of a feeding procedure)
   if (e.matches('.tip:last-child')) return 'skip'; // the «AI» lock legend under an edit form
   if (e.matches('.tip, .warnbox, .hint')) return 'tail';
   if (e.matches('.tgl2, .bl-row, .route') || (e.querySelector('textarea') && ['note', 'notes'].includes(frKey(e)))) return 'alone';
