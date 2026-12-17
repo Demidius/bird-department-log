@@ -771,3 +771,4 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .ntc.on .ntc-ic{background:var(--accent);color:var(--on-accent,#fff)}.ntc.on .ntc-t small{color:var(--ink-2)}
 .ntc-body{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
 .ntc-body .ntwho,.ntc-body .ntat{padding:10px;border-radius:12px;background:var(--frm-in)}
+.ntc-warn{padding:0 12px 12px}.ntcard .ntfbox.ntc{background:var(--card);box-shadow:var(--shadow-card);padding:0!important}

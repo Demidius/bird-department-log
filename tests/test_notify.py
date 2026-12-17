@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     click(p, '[data-scr=ntf]'); assert p.locator('[data-ntf-dev][aria-checked=false]').count() == 1 and p.locator('[data-ntf-test]').count() == 0
     # task menu
     click(p, '[data-scr=now]'); assert p.locator('[data-tmenu]').count() > 0
-    click(p, '[data-tmenu]'); assert p.locator('[data-ntf-task][aria-pressed=false]').count() == 1
+    click(p, '[data-tmenu]'); assert p.locator('.ntc:not(.on) [data-ntc^="task:"]').count() == 1; click(p, '[data-ntc^="task:"]'); assert p.locator('[data-ntf-task][aria-pressed=false]').count() == 1
     click(p, '[data-ntf-task]', t=400)
     assert subs(p) in ([['task', {'lead': 15}]], [['task', {'at': '09:00'}]]), subs(p)
     assert p.evaluate("__mock.db.push_devices.length") == 1 and p.evaluate("__mock.db.push_devices[0].enabled")
@@ -58,6 +58,7 @@ with sync_playwright() as pw:
     # «Remind me» in the record card of a task and in the form that creates one
     rid = p.evaluate("taskCards().find(x => x.rx).rx.id")
     p.evaluate("id => go({scr: 'rcard', rec: id})", rid); p.wait_for_timeout(250)
+    if not p.locator('.ntcard [data-ntf-task]').count(): click(p, '.ntcard [data-ntc]')
     assert p.locator('.ntcard [data-ntf-task]').count() == 1
     if p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count(): click(p, '.ntcard [data-ntf-task]', t=400)
     n0 = len(subs(p)); click(p, '.ntcard [data-ntf-task]', t=400); assert len(subs(p)) == n0 + 1 and p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count() == 1

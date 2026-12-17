@@ -12,7 +12,7 @@ with sync_playwright() as pw:
       const r = {anna: mk('Anna', ['ptaszarnia'], true), ola: mk('Ola', ['ptaszarnia'], false), kasia: mk('Kasia', ['cites'], true)}; return LOAD.profiles().then(() => LOAD.ntf()).then(() => { render(); return r; }); })()""")
     # task menu: only Anna (Ola inactive, Kasia another department)
     click(p, '[data-scr=now]'); click(p, '[data-tmenu]')
-    names = p.locator('[data-ntf-tw]').all_inner_texts(); assert names == ['Anna'], names
+    click(p, '[data-ntc^="task:"]'); names = p.locator('[data-ntf-tw]').all_inner_texts(); assert names == ['Anna'], names
     click(p, '[data-ntf-tw]', t=400)
     g = given(p); assert len(g) == 1 and g[0][0] == 'Anna' and g[0][1] == 'task', g
     assert p.evaluate("__mock.db.notify_subs.every(s => s.created_by === __mock.users[0].id)")
@@ -58,6 +58,7 @@ with sync_playwright() as pw:
     # a duplicate (Anna already has the same task reminder) is refused with a clear message
     p.evaluate("""([a, id]) => { __mock.db.notify_subs.push({id: crypto.randomUUID(), user_id: a, created_by: a, kind: 'task', target: id, opts: {lead: 0}}); }""", [ids['anna'], rid2])
     p.evaluate("id => go({scr: 'rcard', rec: id})", rid2); p.wait_for_timeout(250)
+    if p.locator('.ntcard [data-ntc]').count() and not p.locator('.ntcard [data-ntf-tw]').count(): click(p, '.ntcard [data-ntc]')
     if p.locator('.ntcard [data-ntf-tw]').count():
         click(p, '.ntcard [data-ntf-tw]', t=400); assert 'już ma' in p.locator('#toast').inner_text(), p.locator('#toast').inner_text()
     # a viewer sets nothing for others

@@ -25,7 +25,8 @@ with sync_playwright() as pw:
     assert p.locator(f'.bl-task[data-trec="{pid}"] .ntmark').count() >= 1
     # record card: the switch is on, with the time; off → no subscription; on again → 09:00
     p.evaluate("id => go({scr: 'rcard', rec: id})", pid); p.wait_for_timeout(250)
-    assert p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count() == 1
+    if not p.locator('.ntcard [data-ntf-task]').count(): click(p, '.ntcard [data-ntc]')
+    assert p.locator('.ntcard .ntc.on').count() == 1 and p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count() == 1
     assert 'w dni zadania o' in p.inner_text('.ntcard'), p.inner_text('.ntcard')
     shot(p, 'pn_ntf_card')
     click(p, '.ntcard [data-ntf-task]', t=400); assert not [s for s in subs(p) if s[1] == pid]

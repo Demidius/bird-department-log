@@ -21,7 +21,7 @@
 // Loads after exports.js, before ux4.js / main.js.
 
 BirdLog.icons.bell = BirdLog.icons.bell || '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
-const NTF = {on: false, subs: [], dev: [], given: [], others: false, busy: false, ti: 0};
+const NTF = {on: false, subs: [], dev: [], given: [], others: false, busy: false, ti: 0, open: new Set()};
 const NTF_VAPID = 'BMZuAmtRjFdGVN8Hfe9NX9vR-NW25cCJOTKIj7UQllsa11RRK_stMhxH7V9XMMSCGGkXkpelNgoe15h2Q0l8KeU'; // public VAPID key of the push server (Edge Function «notify»; both keys in Supabase Vault)
 const ntfDevId = (() => { let v = store.get('v2ntfdev'); if (!v) { v = uuid(); store.set('v2ntfdev', v); } return v; })();
 const NTD = {text: '', date: '', time: '09:00'}; // draft of a one-time reminder
@@ -99,11 +99,12 @@ function ntfTaskBlock(id) {
   const s = ntfSub('task', id), on = !!s, tm = ntfTimes(r), gv = NTF.given.filter(g => g.kind === 'task' && g.target === id), base = s || gv[0];
   const ppl = ntfPeople(r.department || 'ptaszarnia'), sel = new Set(gv.map(g => g.user_id));
   const meChip = `<button type="button" class="bl-chip phrase" data-ntf-task="${esc(id)}" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
-  return `<div class="ntfbox">${ntfWho('data-ntf-tw', ppl, sel, ntfWhoLbl(), meChip, ` data-id="${esc(id)}"`)}
-  ${base ? (tm.length ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+base.opts.lead || 0) === v}">${t}</button>`).join('')}</div>`
-    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`)
-    + `<p class="ntsum">${esc(ntfTaskSub(base, r))}</p>` : ''}
-  ${on && !ntfHere() ? ntfWarn() : ''}</div>`;
+  const any = on || sel.size > 0, open = NTF.open.has(id);
+  return ntfFold('task:' + id, open, any, any ? `${esc(ntfNames(on, sel))}${base ? ' · ' + esc(ntfTaskSub(base, r)) : ''}` : ntfOffLine(),
+    `${ntfWho('data-ntf-tw', ppl, sel, L('Komu', 'Кому', 'Who'), meChip, ` data-id="${esc(id)}"`)}
+  ${base ? (tm.length ? `<div class="ntwho"><span>${L('Kiedy', 'Когда', 'When')}</span><div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+base.opts.lead || 0) === v}">${t}</button>`).join('')}</div></div>`
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`) : ''}`,
+    '', on && !ntfHere() ? `<div class="ntc-warn">${ntfWarn()}</div>` : '');
 }
 // after the list of a «⋯» menu (not inside: .mlist styles every button in it)
 function ntfAfterList(h, block) {
@@ -339,12 +340,15 @@ recCard = function () {
 };
 const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
 const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
-// the reminder block of a form: one compact row — a bell, «Przypomnienie» and a summary (who · when), a chevron;
-// it opens under itself to choose the people and the time (f.ntfOpen). Shared by the task forms and the plan form (planntf.js).
+// the reminder block: one compact row — a bell, «Przypomnienie» and a summary (who · when), a chevron; it opens under itself
+// to choose the people and the time. In a form (f.ntfOpen) and in a task's record card or «⋯» menu (NTF.open, by record id).
 function ntfNames(me1, who) { const n = [...(me1 ? [L('Ja', 'Я', 'Me')] : []), ...[...who].map(u => nameOf(u))]; return n.length > 3 ? n.slice(0, 2).join(', ') + ` +${n.length - 2}` : n.join(', '); }
+function ntfFold(key, open, any, line, body, cls, after) {
+  return `<div class="ntfbox ntc${cls ? ' ' + cls : ''}${any ? ' on' : ''}${open ? ' open' : ''}"><button type="button" class="ntc-head" data-ntc="${esc(key)}" aria-expanded="${open}"><span class="ntc-ic">${ic('bell', 18, 2.2)}</span><span class="ntc-t"><b>${L('Przypomnienie', 'Напоминание', 'Reminder')}</b><small>${line}</small></span>${ic('chev', 16)}</button>${after || ''}${open ? `<div class="ntc-body">${body}</div>` : ''}</div>`;
+}
+const ntfOffLine = () => L('Wyłączone — dotknij, aby ustawić', 'Выключено — нажми, чтобы настроить', 'Off — tap to set');
 function ntfCompact(f, body, any, sum) {
-  const open = !!f.ntfOpen, line = any ? `${esc(ntfNames(!!(f.ntf || {}).on, new Set((f.ntf || {}).who || [])))} · ${esc(sum)}` : L('Wyłączone — dotknij, aby ustawić', 'Выключено — нажми, чтобы настроить', 'Off — tap to set');
-  return `<div class="ntfbox ntform ntc${any ? ' on' : ''}${open ? ' open' : ''}"><button type="button" class="ntc-head" data-ntc="1" aria-expanded="${open}"><span class="ntc-ic">${ic('bell', 18, 2.2)}</span><span class="ntc-t"><b>${L('Przypomnienie', 'Напоминание', 'Reminder')}</b><small>${line}</small></span>${ic('chev', 16)}</button>${open ? `<div class="ntc-body">${body}</div>` : ''}</div>`;
+  return ntfFold('form', !!f.ntfOpen, any, any ? `${esc(ntfNames(!!(f.ntf || {}).on, new Set((f.ntf || {}).who || [])))} · ${esc(sum)}` : ntfOffLine(), body, 'ntform');
 }
 function ntfFormBlock() {
   const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';
@@ -369,7 +373,10 @@ addRecord = async function (kind) {
   return r;
 };
 document.addEventListener('click', e => {
-  const h = e.target.closest && e.target.closest('[data-ntc]'), f0 = F(); if (h && f0) { e.preventDefault(); e.stopImmediatePropagation(); f0.ntfOpen = !f0.ntfOpen; render(); return; }
+  const h = e.target.closest && e.target.closest('[data-ntc]');
+  if (h) { const k = h.dataset.ntc, f0 = F(); if (k.startsWith('task:')) { const id = k.slice(5); NTF.open.has(id) ? NTF.open.delete(id) : NTF.open.add(id); }
+    else if (f0) f0.ntfOpen = !f0.ntfOpen; else return;
+    e.preventDefault(); e.stopImmediatePropagation(); render(); return; }
   const b = e.target.closest && e.target.closest('[data-ntf-form],[data-ntf-flead],[data-ntf-fw]'), f = F(); if (!b || !f) return;
   e.preventDefault(); e.stopImmediatePropagation();
   f.ntf = f.ntf || {lead: 15, at: '09:00'};
