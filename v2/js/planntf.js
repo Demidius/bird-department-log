@@ -19,8 +19,8 @@ function pnFormBlock() {
   const o = f.ntf || {}, on = !!o.on, who = new Set(o.who || []), any = on || who.size > 0;
   const meChip = `<button type="button" class="bl-chip phrase" data-pn-form="1" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
   const dep = (Array.isArray(f.fv.ani) && f.fv.ani.length && anById(f.fv.ani[0]) && anById(f.fv.ani[0]).department) || f.department || 'ptaszarnia';
-  return `<div class="ntfbox ntform">${ntfWho('data-pn-fw', ntfPeople(dep), who, ntfWhoLbl(), meChip)}
-  ${any ? `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-pn-at="1" value="${esc(o.at || '09:00')}"></label><p class="ntsum">${pnSub() + esc(o.at || '09:00')}</p>` : ''}</div>`;
+  return ntfCompact(f, `${ntfWho('data-pn-fw', ntfPeople(dep), who, L('Komu', 'Кому', 'Who'), meChip)}
+  ${any ? `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-pn-at="1" value="${esc(o.at || '09:00')}"></label>` : ''}`, any, pnSub() + (o.at || '09:00'));
 }
 const _planFormPn = planForm;
 planForm = function () { const h = _planFormPn(), b = pnFormBlock(), i = h.indexOf('<p class="err" id="ferr"'); return b && i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; };

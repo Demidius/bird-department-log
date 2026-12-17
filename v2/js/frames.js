@@ -14,7 +14,7 @@ const frKey = e => {
   const k = e.querySelector('[data-fv],[data-in],[data-ein]'); return k ? String(k.dataset.fv || k.dataset.in || k.dataset.ein).replace(/^(fv|e|v)\./, '') : '';
 };
 function frKind(e) {
-  if (e.matches('.arrcard, section, .bl-whochip, .msub, h3, h4, .err, script, style, input[type=hidden]')) return 'skip';
+  if (e.matches('.arrcard, section, .ntc, .bl-whochip, .msub, h3, h4, .err, script, style, input[type=hidden]')) return 'skip';
   if (e.matches('.sec, .sub2')) return 'head';
   if (e.matches('.fdplan')) return 'alone'; // a block with its own heading (default food of a feeding procedure)
   if (e.matches('.tip:last-child')) return 'skip'; // the «AI» lock legend under an edit form

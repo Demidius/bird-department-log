@@ -28,6 +28,7 @@ with sync_playwright() as pw:
     # new-task form: Anna only
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp && a.department !== 'cites').id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
+    click(p, '[data-ntc]')
     assert p.locator('[data-ntf-fw]').all_inner_texts() == ['Anna']
     click(p, '[data-ntf-fw]'); assert p.locator('[data-ntf-fw][aria-pressed=true]').count() == 1 and (p.locator('.ntform [data-ntf-flead]').count() == 3 or p.locator('.ntform [data-ntf-fat]').count() == 1)
     shot(p, 'ntfothers_form')

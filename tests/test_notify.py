@@ -67,7 +67,8 @@ with sync_playwright() as pw:
     shot(p, 'notify_rcard')
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
-    assert p.locator('[data-ntf-form][aria-pressed=false]').count() == 1
+    assert p.locator('.ntc:not(.on) [data-ntc][aria-expanded=false]').count() == 1 and not p.locator('[data-ntf-form]').count()
+    click(p, '[data-ntc]'); assert p.locator('[data-ntf-form][aria-pressed=false]').count() == 1
     click(p, '[data-ntf-form]'); assert p.locator('[data-ntf-form][aria-pressed=true]').count() == 1
     p.fill('#medin', 'Notify test'); click(p, '[data-save]', t=600)
     p.wait_for_function("__mock.db.records.some(r => r.type === 'tstart' && r.f.drug === 'Notify test')")

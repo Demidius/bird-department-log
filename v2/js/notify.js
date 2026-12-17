@@ -339,14 +339,21 @@ recCard = function () {
 };
 const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
 const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
+// the reminder block of a form: one compact row — a bell, «Przypomnienie» and a summary (who · when), a chevron;
+// it opens under itself to choose the people and the time (f.ntfOpen). Shared by the task forms and the plan form (planntf.js).
+function ntfNames(me1, who) { const n = [...(me1 ? [L('Ja', 'Я', 'Me')] : []), ...[...who].map(u => nameOf(u))]; return n.length > 3 ? n.slice(0, 2).join(', ') + ` +${n.length - 2}` : n.join(', '); }
+function ntfCompact(f, body, any, sum) {
+  const open = !!f.ntfOpen, line = any ? `${esc(ntfNames(!!(f.ntf || {}).on, new Set((f.ntf || {}).who || [])))} · ${esc(sum)}` : L('Wyłączone — dotknij, aby ustawić', 'Выключено — нажми, чтобы настроить', 'Off — tap to set');
+  return `<div class="ntfbox ntform ntc${any ? ' on' : ''}${open ? ' open' : ''}"><button type="button" class="ntc-head" data-ntc="1" aria-expanded="${open}"><span class="ntc-ic">${ic('bell', 18, 2.2)}</span><span class="ntc-t"><b>${L('Przypomnienie', 'Напоминание', 'Reminder')}</b><small>${line}</small></span>${ic('chev', 16)}</button>${open ? `<div class="ntc-body">${body}</div>` : ''}</div>`;
+}
 function ntfFormBlock() {
   const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';
   const o = f.ntf || {}, who = new Set(o.who || []), on = !!o.on, any = on || who.size > 0, timed = ntfFormTimed(f), lead = o.lead ?? 15, each = ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check')})[f.kind] || L('każdego karmienia', 'каждого кормления', 'each feeding');
   const sum = timed ? (lead ? L(`${lead} min przed `, `за ${lead} мин до `, `${lead} min before `) : L('w chwili ', 'в момент ', 'at ')) + each : L('codziennie o ', 'каждый день в ', 'daily at ') + (o.at || '09:00');
   const meChip = `<button type="button" class="bl-chip phrase" data-ntf-form="1" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
-  return `<div class="ntfbox ntform">${ntfWho('data-ntf-fw', ntfPeople((tgt()[0] && tgt()[0].department) || f.department || 'ptaszarnia'), who, ntfWhoLbl(), meChip)}
-  ${any ? (timed ? `<div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button type="button" class="bl-chip phrase" data-ntf-flead="${v}" aria-pressed="${lead === v}">${t}</button>`).join('')}</div>`
-    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) + `<p class="ntsum">${esc(sum)}</p>` : ''}</div>`;
+  return ntfCompact(f, `${ntfWho('data-ntf-fw', ntfPeople((tgt()[0] && tgt()[0].department) || f.department || 'ptaszarnia'), who, L('Komu', 'Кому', 'Who'), meChip)}
+  ${any ? (timed ? `<div class="ntwho"><span>${L('Kiedy', 'Когда', 'When')}</span><div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button type="button" class="bl-chip phrase" data-ntf-flead="${v}" aria-pressed="${lead === v}">${t}</button>`).join('')}</div></div>`
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-fat="1" value="${esc(o.at || '09:00')}"></label>`) : ''}`, any, sum);
 }
 const ntfIntoForm = h => { const b = ntfFormBlock(), i = h.indexOf('<p class="err" id="ferr"'); return b && i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; };
 const _medFormN = medForm; medForm = function () { return ntfIntoForm(_medFormN()); };
@@ -362,6 +369,7 @@ addRecord = async function (kind) {
   return r;
 };
 document.addEventListener('click', e => {
+  const h = e.target.closest && e.target.closest('[data-ntc]'), f0 = F(); if (h && f0) { e.preventDefault(); e.stopImmediatePropagation(); f0.ntfOpen = !f0.ntfOpen; render(); return; }
   const b = e.target.closest && e.target.closest('[data-ntf-form],[data-ntf-flead],[data-ntf-fw]'), f = F(); if (!b || !f) return;
   e.preventDefault(); e.stopImmediatePropagation();
   f.ntf = f.ntf || {lead: 15, at: '09:00'};

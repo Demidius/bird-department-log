@@ -759,3 +759,15 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 /* inside a section frame (.sec heading or a block with its own heading) every field sits on a darker panel */
 :root{--frm-in:color-mix(in srgb,#000 6%,var(--bg))}[data-theme=dark]{--frm-in:color-mix(in srgb,#000 45%,var(--bg))}
 .arrcard.multi>:not(.sec):not(.sub2):not(.tip):not(.warnbox):not(.hint):not(.fdplan),.arrcard>.fdplan>:not(.sec){padding:10px;border-radius:12px;background:var(--frm-in);margin:0}
+/* the reminder block of a form: one row with a bell (notify.js ntfCompact), opens under itself */
+.ntfbox.ntform.ntc{padding:0!important;gap:0;overflow:hidden;background:var(--bg);box-shadow:none;border:1.5px solid transparent;margin:0}
+.ntc-head{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.ntc-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--muted)}
+.ntc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ntc-t b{font:700 15px/1.2 var(--font-text)}
+.ntc-t small{font:500 12.5px/1.3 var(--font-text);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ntc-head>.bl-ico{flex:none;color:var(--muted);transform:rotate(90deg);transition:transform .15s}
+.ntc.open .ntc-head>.bl-ico{transform:rotate(-90deg)}
+.ntc.on{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.ntc.on .ntc-ic{background:var(--accent);color:var(--on-accent,#fff)}.ntc.on .ntc-t small{color:var(--ink-2)}
+.ntc-body{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
+.ntc-body .ntwho,.ntc-body .ntat{padding:10px;border-radius:12px;background:var(--frm-in)}
