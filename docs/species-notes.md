@@ -81,3 +81,6 @@
 ## 15.12.2026 - Anodorhynchus hyacinthinus
 - Гиацинтовый ара (Ara hiacyntowa). В карточке 9 источников, фото Jan Helebrant (Commons, CC0). Инкубация 27–30 дней по EAZA, в Пантанале Instituto Arara Azul указывает 28–30. Для вылета принято около 107 дней по наблюдениям [Instituto Arara Azul](https://www.institutoararaazul.org.br/especies/arara-azul/), [WPT](https://parrots.org/encyclopedia/hyacinth-macaws/) указывает 14 недель.
 - Для половой зрелости взята нижняя граница EAZA (5–6 лет, рис. 20), оценки расходятся (SeaWorld 2–4 года). Первое размножение в природе в 7–9 лет по Instituto Arara Azul. Сроки жизни ориентировочные, подтверждённый рекорд и средние отдельно для природы и зоопарков не установлены. Сведения о кормлении по WPT, местный рацион не указан.
+
+## 17.12.2026 - Ptilinopus greyi
+- Owocożer czerwonobrzuchy. [Zoo Leipzig](https://www.zoo-leipzig.de/tier/greyfruchttaube/) указывает 1 яйцо и 18 дней насиживания. Срок вылета, половую зрелость и продолжительность жизни подтвердить не удалось. Фото JJ Harrison (CC BY-SA 3.0). Остальные источники в карточке.
