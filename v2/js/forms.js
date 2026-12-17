@@ -56,7 +56,8 @@ const FS = () => {
 };
 function fieldHTML(x) {
   const f = F(), [type, k, lab, o, multi] = x, v = f.fv[k];
-  if (type === 'chips') return fld(lab, `<div class="bl-chips">${OPT[o]().map((t, i) => `<button class="bl-chip phrase" data-fv="${k}" data-i="${i}" data-m="${multi ? 1 : ''}" aria-pressed="${multi ? !!(v && v.includes(i)) : v === i}">${esc(t)}</button>`).join('')}</div>`);
+  // Keep index 3 readable on old arrivals. New custom sources use the institution field.
+  if (type === 'chips') return fld(lab, `<div class="bl-chips">${OPT[o]().map((t, i) => o === 'from' && i === 3 ? '' : `<button class="bl-chip phrase" data-fv="${k}" data-i="${i}" data-m="${multi ? 1 : ''}" aria-pressed="${multi ? !!(v && v.includes(i)) : v === i}">${esc(t)}</button>`).join('')}</div>`);
   if (type === 'toggle') return `<button class="tgl2 ${v ? 'on' : ''}" data-fv="${k}" data-i="t"><span class="box">${v ? ic('check', 14, 3) : ''}</span><span><b>${lab}</b><small>${o}</small></span></button>`;
   if (type === 'text') return fld(lab, inpt('fv.' + k, v, o));
   if (type === 'auto') return fld(lab, `<div class="auto">${o}</div>`);
