@@ -42,9 +42,15 @@ function frameForm(fb) {
     if (sel) try { act.setSelectionRange(sel[0], sel[1]); } catch (_) {}
   }
 }
+// a frame holding several fields: every field on a darker panel of its own (.multi); a single field stays plain
+const frFields = s => [...s.children].filter(e => !e.matches('.sec, .sub2, .tip, .warnbox, .hint, .err'));
 function frameAll() {
   document.querySelectorAll('.bl-sheet .formbody:not(.arrive):not(.wg-form):not([data-noframe])').forEach(fb => {
     if ([...fb.children].some(e => frKind(e) !== 'skip')) frameForm(fb);
+  });
+  document.querySelectorAll('.bl-sheet .formbody section.arrcard:not(.tg)').forEach(s => {
+    const m = frFields(s).length > 1 || !!s.querySelector(':scope > .fdplan');
+    if (s.classList.contains('multi') !== m) s.classList.toggle('multi', m);
   });
 }
 new MutationObserver(frameAll).observe(document.documentElement, {childList: true, subtree: true});
