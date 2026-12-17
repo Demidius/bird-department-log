@@ -213,7 +213,7 @@ whenPhoto = function (noPhoto) {
   const seg = `<div class="bl-field"><span>${L('Kiedy', 'Когда', 'When')}</span><div class="seg2 atseg">${b('dt', L('Data i godzina', 'Дата и время', 'Date and time'))}${b('d', L('Tylko data', 'Только дата', 'Date only'))}${b('none', L('Bez daty', 'Без даты', 'No date'))}</div></div>`;
   let h = _whenPhotoArr(noPhoto);
   if (m === 'd') h = h.replace(/<span class="atwrap">[\s\S]*?<\/span>(?=<label|<\/div>$)/, `<span class="atwrap"><input class="inp" type="date" data-in="atd" value="${esc(f.atd || ymd(Date.now()))}" max="${ymd(Date.now())}" style="flex:1"></span>`);
-  if (m === 'none') h = h.replace(/<span class="atwrap">[\s\S]*?<\/span>(?=<label|<\/div>$)/, `<span class="atwrap"><span class="atnone">${L('Bez wpisu w dzienniku i kalendarzu', 'Без записи в журнал и календарь', 'No journal or calendar entry')}</span></span>`);
+  if (m === 'none') h = h.replace(/<span class="atwrap">[\s\S]*?<\/span>(?=<label|<\/div>$)/, '');
   return seg + h;
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-atmode]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); const f = F(); if (!f) return; f.atMode = b.dataset.atmode; render(); }, true);
@@ -243,7 +243,7 @@ async function arrSave() {
       : Array.from({length: (v.cnt ?? 0) + 1}).map((_, i) => Object.assign({name: String(v['n' + i] || '').trim() || `${base} - ${SX[v['sx' + i] ?? '']}`, sex: v['sx' + i] ?? '', ring: String(v['r' + i] || '').trim()}, arrBorn(v, i, at)));
     for (const r of rows) {
       const id = uuid(), name = uniqName(r.name);
-      const a = await putAnimal(id, clean({name, species_id: sp.id, sex: r.sex, ring: r.ring, grp: r.grp, born: r.born, age_class: r.age_class, age_n: r.age_n, age_at: r.age_at, arrived: mode === 'none' ? undefined : ymd(at),
+      const a = await putAnimal(id, clean({name, species_id: sp.id, sex: r.sex, ring: r.ring, grp: r.grp, born: r.born, age_class: r.age_class, age_n: r.age_n, age_at: r.age_at, arrived: mode === 'none' ? undefined : ymd(at), note: mode === 'none' ? f.note.trim() : undefined,
         origin: String(v.org || '').trim() || (v.from != null ? pick('from', v.from) : ''), encl: v.to, encl_at: new Date(at).toISOString(), status: 'active'}), true);
       ans.push(a.id);
       if (mode !== 'none') made.push(await addRecord('arrive', a.name, sp.id, clean({from: v.from, org: v.org, to: v.to, nt: mode === 'd' ? 1 : undefined}), f.note.trim(), at));
