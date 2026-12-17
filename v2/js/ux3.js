@@ -170,7 +170,12 @@ taskCards = function () {
 };
 
 /* 6) arrival: «from» options */
-OPT.from = () => LA(['Urodzony w ZOO', 'Z innego ZOO', 'CITES', 'Inne'], ['Родился в зоопарке', 'Из другого зоопарка', 'CITES', 'Другое'], ['Born in the zoo', 'From another zoo', 'CITES', 'Other']);
+// Preserve stored indices 0-3 and leave the legacy model.js slots 4-5 unused.
+OPT.from = () => LA(
+  ['Urodzony w ZOO', 'Z innego ZOO', 'CITES', 'Inne', , , 'Policja', 'Centralny Azyl', 'Straż Miejska'],
+  ['Родился в зоопарке', 'Из другого зоопарка', 'CITES', 'Другое', , , 'Полиция', 'Центральный приют', 'Муниципальная стража'],
+  ['Born in the zoo', 'From another zoo', 'CITES', 'Other', , , 'Police', 'Central Animal Shelter', 'Municipal Guard']
+);
 
 /* 7) arrival: age and «when» */
 // age stages of a species (days): chick → until fledging, young → until maturity, adult → until 75 % of lifespan, old → lifespan
