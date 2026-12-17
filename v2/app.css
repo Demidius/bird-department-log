@@ -742,3 +742,6 @@ details[open] .jr-count svg{transform:rotate(-90deg)}
 .stool-actions .bl-btn{padding:9px 12px;min-height:44px;font-size:14px}
 body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .app .sec.wcnone{align-items:center}
+/* Keep account settings and validation messages reachable on short screens. */
+.app .bl-sheet:has(>[data-usave]){overflow-y:auto;overscroll-behavior:contain}
+.bl-sheet:has(>[data-usave])>*{flex-shrink:0}

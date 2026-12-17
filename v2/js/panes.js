@@ -7,7 +7,7 @@ const pcPanes = () => isPC() && paneMedia.matches;
   const selected = el => el?.classList.add('pcsel');
   function layout() {
     const procedure = st.add?.step === 'form' && ['plan','stool','stool_delay'].includes(st.add.kind);
-    if ((!procedure && !screens.includes(st.scr)) || !pcPanes()) return;
+    if ((!procedure && !st.uform && !screens.includes(st.scr)) || !pcPanes()) return;
     const list = document.querySelector('.pc-list'), right = document.querySelector('.pc-det');
     if (!list || !right) return;
     function pane(key, title, close='') {
@@ -21,6 +21,10 @@ const pcPanes = () => isPC() && paneMedia.matches;
       right.dataset.pane = key;
       right.replaceChildren(sheet);
       sheet.classList.add('pane-sheet');
+    }
+    if (st.uform) {
+      dock(document.querySelector('.scrim[data-close="uform"] + .bl-sheet'), 'user-' + st.uform.id);
+      return;
     }
     if (procedure) {
       dock(document.querySelector('.scrim[data-close="add"] + .bl-sheet'),st.add.kind);
@@ -96,7 +100,7 @@ const pcPanes = () => isPC() && paneMedia.matches;
         if (scroll) { scroll.scrollTop=top; scroll.scrollLeft=left; }
       }
     };
-    paneMedia.addEventListener('change',()=>{ if (screens.includes(st.scr) || st.add?.step === 'form') render(); });
+    paneMedia.addEventListener('change',()=>{ if (screens.includes(st.scr) || st.uform || st.add?.step === 'form') render(); });
   });
   // The email sheet is rebuilt on resize as well as on button clicks.
   document.addEventListener('input',e=>{

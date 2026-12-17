@@ -7,7 +7,7 @@ const inpt = (path, val, ph, extra = '') => `<input class="inp" data-in="${path}
 const fld = (label, body, cls = '') => `<div class="bl-field ${cls}"><span>${label}</span>${body}</div>`;
 const getP = (o, p) => p.split('.').reduce((x, k) => x == null ? undefined : x[k], o);
 function setP(o, p, v) { const ks = p.split('.'), last = ks.pop(); let x = o; for (const k of ks) { if (x[k] == null || typeof x[k] !== 'object') x[k] = {}; x = x[k]; } x[last] = v; }
-const staffList = () => [...D.prof.values()].filter(p => p.active !== false && p.role !== 'viewer').sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : (a.display_name || a.login).localeCompare(b.display_name || b.login)));
+const staffList = () => [...D.prof.values()].filter(p => p.active !== false && p.show_in_lists !== false && p.role !== 'viewer').sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : (a.display_name || a.login).localeCompare(b.display_name || b.login)));
 
 /* ---------- target ---------- */
 const F = () => st.add;
@@ -211,7 +211,7 @@ function addSheet() {
   }
   return `<div class="scrim" data-close="add"></div><div class="bl-sheet ${g} full"><div class="grip"></div><div class="head">${back ? `<button class="bl-x" data-step="${back}" aria-label="${L('Wstecz', 'Назад', 'Back')}">${ic('back', 18)}</button>` : ''}<h3>${title}</h3>${f.edit && f.step === 'form' ? `<div class="edit-actions"><button class="bl-btn solid" data-save="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button><button class="bl-btn" data-close="add">${L('Anuluj', 'Отменить', 'Cancel')}</button></div>` : `<button class="bl-x" data-close="add" aria-label="×">${ic('x', 18)}</button>`}</div><div class="shbody ${f.edit && f.step === 'form' ? 'edit-body' : ''}">${body}</div></div>`;
 }
-function newAdd(o) { st.add = Object.assign({step: 'menu', target: 'animal', fv: {}, pa: {}, note: '', at: '', files: [], mv: {to: '', by: [me], proc: [], wing: {}, w: {}, wu: 'kg', inj: {}, injt: {}, mk: {}, mkv: {}}}, o); }
+function newAdd(o) { st.add = Object.assign({step: 'menu', target: 'animal', fv: {}, pa: {}, note: '', at: '', files: [], mv: {to: '', by: D.prof.get(me)?.show_in_lists === false ? [] : [me], proc: [], wing: {}, w: {}, wu: 'kg', inj: {}, injt: {}, mk: {}, mkv: {}}}, o); }
 function openEdit(r) {
   const a = anByName(r.bird), f = JSON.parse(JSON.stringify(r.f)); delete f.k;
   newAdd({step: 'form', kind: r.k, edit: r, target: r.k === 'dept' ? 'dept' : r.f.place ? 'place' : 'animal', ani: a ? a.id : null, plc: r.f.place ? (plByName(r.f.place) || {}).id : null, fv: f, note: r.note, at: localDT(r.at)});
@@ -224,7 +224,7 @@ function buildF(base) {
   const f = F(), o = Object.assign({}, base || f.fv);
   for (const k of ['n', 'dur', 'days', 'w']) if (o[k] != null && o[k] !== '') { const n = num(o[k]); if (n == null) delete o[k]; else o[k] = n; }
   if (o.w != null) o.wu = o.wu || 'kg'; else delete o.wu;
-  if (Array.isArray(o.by) && f.kind === 'proc') o.by = o.by.map(nameOf);
+  if (Array.isArray(o.by) && f.kind === 'proc') o.by = o.by.map(id => D.prof.has(id) ? nameOf(id) : id);
   if (tgtMammal() && ['injury', 'proc'].includes(f.kind)) o.m = 1;
   return clean(o);
 }
@@ -517,6 +517,7 @@ function userSheet() {
   ${fld(L('Dostęp do działów', 'Доступ к отделам', 'Department access'), '<div class="bl-chips">' + departmentButtons('user-department', JOURNAL_DEPARTMENTS, u.departments || [], u.busy) + '</div>')}
   ${fld(L('Rola', 'Роль', 'Role'), `<div class="bl-seg three">${R.map(([k, l]) => `<button data-urole="${k}" aria-pressed="${u.role === k}">${l}</button>`).join('')}</div>`)}
   ${p ? `<button class="tgl2 ${u.active ? 'on' : ''}" data-uactive="1"><span class="box">${u.active ? ic('check', 14, 3) : ''}</span><span><b>${L('Konto aktywne', 'Аккаунт активен', 'Account active')}</b><small>${L('wyłącz, aby zablokować wejście', 'выключи, чтобы закрыть вход', 'turn off to block sign-in')}</small></span></button>` : ''}
+  <button class="tgl2 ${u.visible ? 'on' : ''}" data-uvisible="1" role="checkbox" aria-checked="${u.visible}" ${u.busy ? 'disabled' : ''}><span class="box">${u.visible ? ic('check', 14, 3) : ''}</span><span><b>${L('Pokazuj na listach', 'Показывать в списках', 'Show in lists')}</b><small>${L('przy wyborze wykonawców i odbiorców przypomnień', 'при выборе исполнителей и получателей напоминаний', 'when choosing staff and reminder recipients')}</small></span></button>
   <p class="err" role="alert">${esc(u.err || '')}</p><button class="bl-btn solid save wide" style="background:var(--fab);color:var(--on-fab)" data-usave="1" ${u.busy ? 'disabled' : ''}>${p ? L('Zapisz', 'Сохранить', 'Save') : L('Utwórz konto', 'Создать аккаунт', 'Create account')}</button></div>`;
 }
 async function saveUser() {
@@ -538,10 +539,11 @@ async function saveUser() {
       if (name !== p.display_name) body.display_name = name;
       if (u.role !== p.role) body.role = u.role;
       if (!!u.active !== (p.active !== false)) body.active = !!u.active;
+      if (u.visible !== (p.show_in_lists !== false)) body.show_in_lists = u.visible;
       if (pass) body.password = pass;
       const result = await callAdmin(body);
       if (pass && result.password_changed !== true) throw {appCode: 'password_unconfirmed'};
-    } else await callAdmin({action: 'create', login, password: pass, display_name: name, role: u.role, departments: u.departments || []});
+    } else await callAdmin({action: 'create', login, password: pass, display_name: name, role: u.role, show_in_lists: u.visible, departments: u.departments || []});
     u.pass = '';
     if (st.uform === u) st.uform = null;
     toast(p && pass ? L(`Hasło zmienione. Login: ${p.login}`, `Пароль изменён. Логин: ${p.login}`, `Password changed. Login: ${p.login}`) : L('Zapisano', 'Сохранено', 'Saved'));

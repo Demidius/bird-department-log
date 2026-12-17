@@ -6,7 +6,7 @@
 
 ## Таблицы `public` (RLS везде включён)
 ```
-profiles   (id → auth.users, login unique lower без пробелов, display_name, role admin|staff|viewer, active, created_at)
+profiles   (id → auth.users, login unique lower без пробелов, display_name, role admin|staff|viewer, active, show_in_lists boolean not null default true (выбор исполнителей и адресатов напоминаний), created_at)
 species    (id, name_ru, name_pl, name_en, latin, note, info jsonb object, created_by, created_at, updated_at)
            хоть одно из названий/латыни непустое; latin уникальна без учёта регистра (если непустая)
 collection (id, name unique lower(btrim), species_id → species, sex ''|m|f, ring, chip, born date, arrived date, origin,

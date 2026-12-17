@@ -34,6 +34,8 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
 
+    const visible = body.show_in_lists;
+    if (visible !== undefined && typeof visible !== "boolean") return json({ error: "bad_visibility" }, 400);
     const departments = body.departments;
     if (departments !== undefined && (!Array.isArray(departments) ||
         departments.some(d => d !== "ptaszarnia" && d !== "cites") ||
@@ -61,6 +63,7 @@ Deno.serve(async (req: Request) => {
         role,
         departments: departments ?? [],
         active: true,
+        show_in_lists: visible ?? true,
       });
       if (profErr) {
         await admin.auth.admin.deleteUser(created.user.id);
@@ -75,6 +78,7 @@ Deno.serve(async (req: Request) => {
       const { data: target } = await admin.from("profiles").select("id, role, active").eq("id", id).maybeSingle();
       if (!target) return json({ error: "not_found" }, 404);
       const patch: Record<string, unknown> = {};
+      if (visible !== undefined) patch.show_in_lists = visible;
       if (departments !== undefined) patch.departments = departments;
       if (body.display_name !== undefined) patch.display_name = clean(body.display_name, 80);
       if (body.role !== undefined) {

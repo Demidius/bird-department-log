@@ -55,7 +55,7 @@ const ntfThis = () => NTF.dev.find(d => d.id === ntfDevId);
 const ntfHere = () => !!(ntfThis() && ntfThis().enabled);
 const ntfHas = (k, id) => !!(ntfSub(k, id) || ntfOnce(id).length || (k === 'rec' && ntfSub('task', id)));
 // colleagues: who can get a reminder of something in department dep (active accounts that see it), and what I set for them
-const ntfPeople = dep => !NTF.others || !canWrite() ? [] : [...D.prof.values()].filter(p => p.id !== me && p.active !== false && (!dep || (p.departments || ['ptaszarnia']).includes(dep)))
+const ntfPeople = dep => !NTF.others || !canWrite() ? [] : [...D.prof.values()].filter(p => p.id !== me && p.active !== false && p.show_in_lists !== false && (!dep || (p.departments || ['ptaszarnia']).includes(dep)))
   .sort((x, y) => nameOf(x.id).localeCompare(nameOf(y.id)));
 const ntfGiven = (k, id, u) => NTF.given.find(s => s.kind === k && s.target === id && s.user_id === u);
 const ntfDep = (k, id) => { const o = k === 'an' ? anById(id) : k === 'pl' ? plById(id) : (k === 'rec' || k === 'task') ? ntfRec(id) : null; return o ? o.department || 'ptaszarnia' : null; };

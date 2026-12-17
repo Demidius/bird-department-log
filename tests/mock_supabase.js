@@ -241,7 +241,7 @@
           if (db.profiles.some(p => p.login === body.login)) return fail(409, 'login_taken');
           const u = {id: id(), email: body.login + '@' + DOMAIN, password: body.password, confirmed: true, banned: false};
           users.push(u);
-          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, role: body.role, departments: body.departments || [], active: true, created_at: now()});
+          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, role: body.role, show_in_lists: body.show_in_lists ?? true, departments: body.departments || [], active: true, created_at: now()});
           db.account_passwords.push({user_id: u.id, password: body.password, updated_at: now()});
           return {data: {ok: true, id: u.id, password_saved: true}, error: null};
         }
@@ -261,6 +261,7 @@
             db.account_passwords = db.account_passwords.filter(x => x.user_id !== p.id).concat({user_id: p.id, password: body.password, updated_at: now()}); }
           if (body.display_name !== undefined) p.display_name = body.display_name;
           if (body.role) p.role = body.role;
+          if (body.show_in_lists !== undefined) p.show_in_lists = body.show_in_lists;
           if (body.active !== undefined) { p.active = !!body.active; users.find(u => u.id === p.id).banned = !p.active; }
           return {data: {ok: true, password_changed: typeof body.password === 'string', password_saved: typeof body.password === 'string' || undefined}, error: null};
         }
