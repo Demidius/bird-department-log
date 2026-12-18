@@ -11,6 +11,7 @@ with sync_playwright() as pw:
         n0 = p.evaluate("activeTreatments().length")
         p.evaluate("id => go({scr: 'card', ani: id})", aid); p.wait_for_timeout(200)
         click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
+        if p.locator('[data-rxmore]').count(): click(p, '[data-rxmore]')  # «Pierwsze podanie» is behind «Więcej opcji» (entry.js)
         assert p.locator('[data-rxfrom="0"][aria-pressed=true]').count() == 1  # today by default
         click(p, '[data-rxfrom="1"]'); assert p.locator('[data-rxfrom="1"][aria-pressed=true]').count() == 1
         day = p.evaluate("rxDay(13)")

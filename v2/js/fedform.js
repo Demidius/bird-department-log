@@ -66,9 +66,9 @@ function fedForm() {
   ${fieldHTML(['toggle', 'regurg', L('Zwrócił pokarm', 'Срыгнул', 'Regurgitated'), L('po karmieniu', 'после кормления', 'after feeding')])}
   ${fieldHTML(['chips', 'fact', L('Aktywność podczas jedzenia', 'Активность во время еды', 'Activity while eating'), 'fdact'])}
   ${fieldHTML(['chips', 'fcond', L('Stan ogólny podczas jedzenia', 'Общее состояние во время еды', 'General state while eating'), 'fdcond'])}
-  <label class="bl-field"><span>${descLbl()}</span>${area('note', f.note, L('Jak jadł, zachowanie, uwagi…', 'Как ел, поведение, замечания…', 'How it ate, behaviour, notes…'), 3)}</label>
   <div class="sec fdsec"><span>${L('Co podano', 'Что дали', 'What was given')}</span></div>
-  ${fedFoodFields(v)}${perAnimal()}${wp}</div>${saveBtn()}`;
+  ${fedFoodFields(v)}
+  <label class="bl-field"><span>${descLbl()}</span>${area('note', f.note, L('Jak jadł, zachowanie, uwagi…', 'Как ел, поведение, замечания…', 'How it ate, behaviour, notes…'), 3)}</label>${perAnimal()}${wp}</div>${saveBtn()}`; // «Opis» at the end, as in every form
 }
 const _genericFormFed = genericForm;
 genericForm = function () { const f = F(); return f && f.kind === 'fed' ? fedForm() : _genericFormFed(); };

@@ -1,4 +1,4 @@
-// «Co zapisać?» (owner's design, 18.12.2026): a search field on top; the favourites as a list under it; then the four categories —
+// «Co zapisać?» (owner's design, 18.12.2026): a search field on top; the favourites as a list under it, then «Ostatnio» (the last 3 kinds for these animals); then the four categories —
 // a category opens its own buttons (f.kwcat). Typing in the search shows every matching button instead. Every button has a star
 // that adds it to the favourites (kept on this device, per user: localStorage «zoo-kfav-<user>»).
 // The full list for the search lives in a <template> (not in the page until something is typed), so every button is in the page once.
@@ -9,6 +9,17 @@ const kwFavs = () => { try { const v = JSON.parse(store.get(KW_KEY()) || '[]'); 
 const kwSave = a => store.set(KW_KEY(), JSON.stringify(a));
 const kwId = b => { if (b.dataset.kind) return 'k:' + b.dataset.kind; const a = [...b.attributes].find(x => x.name.startsWith('data-')); return a ? a.name + '=' + a.value : ''; };
 const kwNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').trim();
+// words people search with that are not in a button's name (normalised: no diacritics, lower case)
+const KW_SYN = {
+  'k:weigh': 'waga masa wazyc zwazyc gramy kg', 'k:injury': 'rana kontuzja choroba objawy kulawizna krew', 'k:tstart': 'lek leczenie antybiotyk recepta kuracja zlecenie',
+  'k:tdose': 'lek dawka podac zastrzyk tabletka krople iniekcja', 'k:proc': 'pazury dziob lotki obcinanie przyciecie badanie probka szczepienie odrobaczanie kapiel pielegnacja',
+  'k:stool': 'kal kupa odchody stolec wyproznienie', 'k:obs': 'notatka zachowanie uwagi', 'k:watch': 'obserwacja kwarantanna monitorowanie', 'k:score': 'ocena skala punkty',
+  'k:mate': 'krycie kopulacja gody para', 'k:lay': 'jajko jaja zniesienie skladanie', 'k:incub': 'wysiadywanie inkubacja gniazdo', 'k:hatch': 'wyklucie piskle piskleta mlode',
+  'k:fledge': 'gniazdo wylot opierzenie', 'k:birth': 'porod mlode narodziny', 'k:expo': 'przeniesienie przeprowadzka zmiana woliery transport', 'k:diet': 'dieta jedzenie pokarm zmiana karmy',
+  'k:fed': 'karmienie jedzenie pokarm karma posilek', 'k:feed': 'dokarmianie dodatkowe karmienie', 'k:env': 'sprzatanie woliera klatka temperatura srodowisko', 'k:enr': 'zabawka trening wzbogacenie zajecie',
+  'k:leave': 'smierc padniecie eutanazja wyjscie archiwum', 'data-plg=health': 'plan zaplanuj zadanie probka badanie kal krew laboratorium', 'data-plg=obs': 'plan zaplanuj zadanie',
+  'data-plg=breed': 'plan zaplanuj zadanie', 'data-plg=keep': 'plan zaplanuj zadanie karmienie',
+};
 const KW_IC = {health: 'plus', obs: 'eye', breed: 'egg', keep: 'home'};
 
 const _stepWhatKW = stepWhat;
@@ -32,16 +43,23 @@ stepWhat = function () {
   const lead = [...box.children].filter(e => !groups.includes(e)).map(e => e.outerHTML).join('');
   const cat = f.kwcat && groups.find(g => g.classList.contains('g-' + f.kwcat)) ? f.kwcat : '';
   const fav = favs.map(k => all.find(x => x.b.dataset.kwid === k)).filter(Boolean);
+  // «Ostatnio»: the last 3 kinds recorded for these animals (not already among the favourites)
+  const names = new Set(tgt().map(a => key(a.name))), seen = new Set(favs), recent = [];
+  if (names.size) for (const r of D.rec.filter(r => names.has(key(r.bird))).sort((a, b) => b.at - a.at)) {
+    const k = 'k:' + r.k; if (seen.has(k)) continue; seen.add(k);
+    const x = all.find(y => y.b.dataset.kwid === k); if (x) recent.push(x); if (recent.length >= 3) break;
+  }
   const row = x => { const c = x.b.cloneNode(true); c.classList.add('kwrow'); c.classList.remove('tbtn'); return `<div class="g-${x.g} kwrw">${c.outerHTML}</div>`; };
   const tile = g => { const id = (g.className.match(/\bg-(\w+)/) || [])[1];
     return `<button type="button" class="kwcat g-${id}" data-kwcat="${id}"><span class="bl-badge">${(g.querySelector('.bl-grouphead svg') || {}).outerHTML || ic(KW_IC[id] || 'list', 22)}</span><b>${esc(g.dataset.kwname)}</b></button>`; };
   const open = cat ? groups.find(g => g.classList.contains('g-' + cat)) : null;
   return `${lead}
   <label class="kwsearch">${ic('search', 18)}<input class="inp" type="search" data-kwq="1" value="${esc(f.kwq || '')}" placeholder="${L('Szukaj, np. waga, lek, jajo…', 'Поиск, например вес, лекарство, яйцо…', 'Search, e.g. weight, drug, egg…')}" autocomplete="off" aria-label="${L('Szukaj', 'Поиск', 'Search')}"></label>
-  <template class="kwall">${all.map(x => `<div class="g-${x.g} kwrw" data-kwn="${esc(kwNorm(x.name + ' ' + groups.find(g => g.classList.contains('g-' + x.g)).dataset.kwname))}">${x.b.outerHTML}</div>`).join('')}</template>
+  <template class="kwall">${all.map(x => `<div class="g-${x.g} kwrw" data-kwn="${esc(kwNorm(x.name + ' ' + groups.find(g => g.classList.contains('g-' + x.g)).dataset.kwname) + ' ' + (KW_SYN[x.b.dataset.kwid] || ''))}">${x.b.outerHTML}</div>`).join('')}</template>
   <div class="kwres" hidden></div><p class="kwnone" hidden>${L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>
   <div class="kwmain">
   ${fav.length ? `<div class="kwfav"><div class="kwh">${KW_STAR(true)}${L('Ulubione', 'Избранное', 'Favourites')}</div>${fav.map(row).join('')}</div>` : ''}
+  ${recent.length ? `<div class="kwfav kwrecent"><div class="kwh">${ic('clock', 14)}${L('Ostatnio', 'Недавно', 'Recent')}</div>${recent.map(row).join('')}</div>` : ''}
   ${open ? `<div class="kwopen g-${cat}"><button type="button" class="kwback" data-kwcat="">${ic('back', 18)}<span>${esc(open.dataset.kwname)}</span></button><div class="tgrid">${[...open.querySelectorAll('.tgrid > button')].map(b => b.outerHTML).join('')}</div></div>`
     : `${fav.length ? '' : `<p class="kwtip">${KW_STAR(false)}${L('Dotknij gwiazdki, aby dodać do ulubionych', 'Нажми звёздочку, чтобы добавить в избранное', 'Tap a star to add to favourites')}</p>`}<div class="kwcats">${groups.map(tile).join('')}</div>`}
   </div>`;

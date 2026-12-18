@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     # search: matching buttons from every category instead of the favourites and the categories
     p.fill('[data-kwq]', 'karm'); p.wait_for_timeout(150)
     assert p.locator('.kwmain').is_hidden() and p.locator('.kwres [data-kind]').count() >= 2
-    assert all('karm' in t.lower() for t in p.locator('.kwres [data-kind]').all_inner_texts())
+    got = p.locator('.kwres [data-kind]').all_inner_texts(); assert 'Karmienie' in got and 'Dodatkowe karmienie' in got, got  # synonyms may add more (e.g. «Dieta»)
     assert p.evaluate("document.activeElement.dataset.kwq") == '1'
     p.fill('[data-kwq]', 'zzzz'); p.wait_for_timeout(100); assert p.locator('.kwnone').is_visible()
     p.fill('[data-kwq]', 'zabieg'); p.wait_for_timeout(100); p.locator('.kwres [data-kind=proc]').click(); p.wait_for_timeout(300)

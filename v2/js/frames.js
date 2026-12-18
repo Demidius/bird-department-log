@@ -6,7 +6,7 @@
 //   • a section heading (.sec, .sub2) opens a frame for itself and the fields after it;
 //   • a switch row (.tgl2), the route of a transfer, «Opis» and the date / photo row stand in frames of their own;
 //   • a hint or a warning joins the frame before it.
-// Forms that draw their own frames (.arrive, .wg-form) or carry data-noframe are left alone.
+// Forms that draw their own frames (.arrive) or carry data-noframe are left alone; «Ważenie» draws its measurements frame itself.
 // records: freq, reason; regular procedure: pm («Kiedy»); animal card: grp, arrived, encl, parents; species: group, incub_days; place: area
 const FR_BREAK = new Set(['freq', 'reason', 'pm', 'grp', 'arrived', 'encl', 'parents', 'group', 'incub_days', 'area']);
 const frKey = e => {
@@ -45,7 +45,7 @@ function frameForm(fb) {
 // a frame holding several fields: every field on a darker panel of its own (.multi); a single field stays plain
 const frFields = s => [...s.children].filter(e => !e.matches('.sec, .sub2, .tip, .warnbox, .hint, .err'));
 function frameAll() {
-  document.querySelectorAll('.bl-sheet .formbody:not(.arrive):not(.wg-form):not([data-noframe])').forEach(fb => {
+  document.querySelectorAll('.bl-sheet .formbody:not(.arrive):not([data-noframe])').forEach(fb => {
     if ([...fb.children].some(e => frKind(e) !== 'skip')) frameForm(fb);
   });
   document.querySelectorAll('.bl-sheet .formbody section.arrcard:not(.tg)').forEach(s => {

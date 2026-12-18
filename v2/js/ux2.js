@@ -182,7 +182,7 @@ const _whenPhotoAt = whenPhoto;
 whenPhoto = function (noPhoto) {
   const f = F(); if (!f) return _whenPhotoAt(noPhoto); f.showAt = 0;
   const h = _whenPhotoAt(noPhoto), set = !!f.at;
-  const btn = `<span class="atwrap"><button class="bl-btn atbtn${set ? ' set' : ''}" data-atpick="1" type="button">${ic('clock', 17)}<span>${set ? fDate(atMs()) + ' ' + fTime(atMs()) : L('Teraz', 'Сейчас', 'Now')}</span></button>`
+  const btn = `<span class="atwrap"><button class="bl-btn atbtn${set ? ' set' : ''}" data-atpick="1" type="button">${ic('clock', 17)}<span>${set ? fDate(atMs()) + ' ' + fTime(atMs()) : L('Teraz', 'Сейчас', 'Now') + ', ' + fTime(Date.now())}</span>${ic('pen', 14)}</button>` // the time is visible and the pen says it can be changed (18.12.2026)
     + (set && !f.edit ? `<button class="atclr" data-atclr="1" type="button" aria-label="${L('Ustaw: teraz', 'Поставить «сейчас»', 'Set to now')}">${ic('x', 14, 2.4)}</button>` : '')
     + `<input class="athid" type="datetime-local" data-atin="1" value="${esc(f.at || localDT(Date.now()))}" max="${localDT(Date.now() + DAY)}" tabindex="-1" aria-hidden="true"></span>`;
   return h.replace(/<button class="bl-btn" style="flex:1" data-showat="1">[\s\S]*?<\/button>/, btn);

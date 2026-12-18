@@ -51,6 +51,7 @@ const FS = () => {
     wend: [],
     dept: [['chips', 'kind', L('Czego dotyczy', 'О чём', 'About'), 'dept'], ['toggle', 'rep', L('Przypominaj co tydzień', 'Напоминать каждую неделю', 'Remind weekly'), L('pojawi się w „Teraz” za 7 dni', 'появится в «Сейчас» через 7 дней', 'appears in “Now” in 7 days')]],
     leave: [['chips', 'why', L('Powód', 'Причина', 'Reason'), 'leave']],
+    stool: [['chips', 'scons', L('Konsystencja', 'Консистенция', 'Consistency'), 'stcons'], ['chips', 'smix', L('Domieszki', 'Примеси', 'Admixtures'), 'stmix', 1, 'x'], ['chips', 'scol', L('Kolor', 'Цвет', 'Colour'), 'stcol', 0, 'x']],
     arrive: [['chips', 'from', L('Skąd', 'Откуда', 'From'), 'from'], ['text', 'org', L('Instytucja / osoba', 'Организация / человек', 'Institution / person'), '']]
   };
 };
@@ -149,7 +150,7 @@ function moveForm() {
   ${fieldHTML(['chips', 'why', L('Przyczyna', 'Причина', 'Reason'), 'mvwhy'])}
   ${fld(L('Kto przenosił', 'Кто переносил', 'Who carried'), `<div class="bl-chips">${staff.map(p => `<button class="bl-chip phrase" data-mvby="${p.id}" aria-pressed="${mv.by.includes(p.id)}">${p.id === me ? L('Ja · ', 'Я · ', 'Me · ') : ''}${esc(p.display_name || p.login)}</button>`).join('')}</div>`)}
   ${f.edit ? '' : fld(L('Przy przeniesieniu', 'При переносе', 'During the transfer'), `<div class="procs">${procs.map(([k, i, l]) => `<div class="proc ${on(k) ? 'on' : ''}"><button class="proch" data-mvproc="${k}"><span class="box">${on(k) ? ic('check', 14, 3) : ''}</span>${ic(i, 17)}<span>${l}</span></button>${on(k) ? `<div class="pdet">${body(k)}</div>` : ''}</div>`).join('')}</div>`)}
-  <label class="bl-field"><span>${descLbl(L('Uwagi', 'Примечание', 'Notes'))}</span>${area('note', f.note)}</label>${perAnimal()}${whenPhoto()}</div>${saveBtn()}`;
+  <label class="bl-field"><span>${descLbl()}</span>${area('note', f.note)}</label>${perAnimal()}${whenPhoto()}</div>${saveBtn()}`;
 }
 function leaveForm() {
   const f = F(), why = f.fv.why;
@@ -213,7 +214,7 @@ function addSheet() {
   if (f.step === 'kids') { g = 'g-breed'; title = `${ic('egg', 20)}${L('Karty potomstwa', 'Карточки потомства', 'Offspring cards')}`; back = ''; body = kidsForm(); }
   if (f.step === 'form') {
     const k = f.kind, displayKind = f.feedOnly ? 'feed' : k;
-    g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? L('Wolny wpis', 'Свободная запись', 'Free note') : kName(displayKind)}`;
+    g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? L('Wolny wpis', 'Свободная запись', 'Free note') : k === 'plan' && !f.edit ? L('Zaplanuj', 'Запланировать', 'Plan') : kName(displayKind)}`;
     back = f.edit || k === 'arrive' || k === 'dept' || f.from === 'direct' ? '' : 'what';
     body = (k === 'dept' && !f.edit ? departmentPicker(f) : '') + (k === 'expo' ? moveForm() : k === 'leave' ? leaveForm() : k === 'arrive' && !f.edit ? arriveForm() : ['tstart', 'tdose'].includes(k) ? medForm() : k === 'dept' ? freeForm() : genericForm());
   }

@@ -60,8 +60,9 @@ function wgBlocks(f, list) {
       ${lines}${f.edit?'':`<button class="wg-more" data-wg="add" data-owner="${esc(a.id)}">${ic('plus',16)}${L('Dodaj pomiar','Добавить замер','Add measurement')}</button>`}
     </section>`;
   }).join('');
-  return `<div class="bl-row"><b style="flex:1">${mass}</b><div class="seg2">${units}</div></div>${blocks}
-    ${f.edit?'':`<small class="tip">${L('Puste pola masy zostaną pominięte.','Пустые поля веса пропускаются.','Blank weights are skipped.')}</small>`}`;
+  // one frame (frames.js rule): the unit, every animal's measurements, the hint
+  return `<section class="arrcard wgcard"><div class="bl-row"><b style="flex:1">${mass}</b><div class="seg2">${units}</div></div>${blocks}
+    ${f.edit?'':`<small class="tip">${L('Puste pola masy zostaną pominięte.','Пустые поля веса пропускаются.','Blank weights are skipped.')}</small>`}</section>`;
 }
 function wgMonth(month,selected,today) {
   const d=new Date(month+'-01T12:00'), y=d.getFullYear(), m=d.getMonth();
