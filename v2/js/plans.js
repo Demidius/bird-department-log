@@ -203,7 +203,7 @@ function planForm() {
   const units = v.pk === 1 ? fld(L('Jednostka', 'Единица', 'Unit'), `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(v.wu || 'kg') === u}">${u}</button>`).join('')}</div>`) : '';
   return `<div class="formbody">${targetChip(!!f.edit)}${fld(L('Co', 'Что', 'What'), kinds)}${also}${v.pk === 2 && !v.sample && !v.act ? fld(L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${sample}${units}
   ${v.pk === 4 ? stoolSchedule(v, date) : oftenRow + sched}
-  ${fieldHTML(['staff', 'by', L('Kto wykona', 'Кто выполнит', 'Who will do it')])}
+  ${fieldHTML(['staff', 'by', L('Kto wykona', 'Кто выполнит', 'Who will do it')]).replace('class="bl-field ', 'class="bl-field fr-new ')}
   <label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label></div>${saveBtn()}`;
 }
 const _genericFormPl = genericForm;
@@ -387,7 +387,7 @@ function stoolSchedule(v, date) {
   v.gap ??= 1;
   v.gapUnit ??= 2;
   return fld(L('Maksymalny odstęp','Максимальный интервал','Maximum interval'),
-    inpt('fv.gap',v.gap,'1','inputmode="numeric" maxlength="4"')) +
+    inpt('fv.gap',v.gap,'1','inputmode="numeric" maxlength="4"'), 'fr-new') +
     fieldHTML(['chips','gapUnit','','gapUnit']) + date('s', L('Początek obserwacji','Начало наблюдения','Start monitoring')) +
     `<p class="tip">${L('Każdy wpis rozpoczyna nowy okres. Przypomnienie pojawi się dzień po terminie.','Каждая запись запускает отсчёт заново. Напоминание появится на следующий день после срока.','Each entry restarts the interval. The reminder appears the day after the deadline.')}</p>`;
 }

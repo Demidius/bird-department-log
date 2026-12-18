@@ -5,12 +5,16 @@
 //     Przybył · Pochodzenie | Miejsce | Rodzice | Notatka;
 //   • a section heading (.sec, .sub2) opens a frame for itself and the fields after it;
 //   • a switch row (.tgl2), the route of a transfer, «Opis» and the date / photo row stand in frames of their own;
-//   • a hint or a warning joins the frame before it.
+//   • a hint or a warning joins the frame before it;
+//   • a field marked .fr-new starts a new frame (e.g. «Kto wykona» in «Zaplanuj»), so a form can break where FR_BREAK can't name the key.
 // Forms that draw their own frames (.arrive) or carry data-noframe are left alone; «Ważenie» draws its measurements frame itself.
 // records: freq, reason; regular procedure: pm («Kiedy»); animal card: grp, arrived, encl, parents; species: group, incub_days; place: area
 const FR_BREAK = new Set(['freq', 'reason', 'pm', 'grp', 'arrived', 'encl', 'parents', 'group', 'incub_days', 'area']);
 const frKey = e => {
   const l = e.querySelector('[data-lock]'); if (l) return l.dataset.lock;
+  // «Zaplanuj»: «Jak często» (Raz / W okresie / Regularnie) opens the schedule frame, like «Kiedy»; its «Jak» (data-fv=pm) stays inside it
+  if (e.querySelector('[data-tkof]')) return 'pm';
+  if (e.querySelector('[data-fv=pm]') && e.parentElement && e.parentElement.querySelector('[data-tkof]')) return 'pm-how';
   const k = e.querySelector('[data-fv],[data-in],[data-ein]'); return k ? String(k.dataset.fv || k.dataset.in || k.dataset.ein).replace(/^(fv|e|v)\./, '') : '';
 };
 function frKind(e) {
@@ -34,7 +38,7 @@ function frameForm(fb) {
     if (k === 'head') { wrap(e, 'sec', 'sec'); continue; }
     if (k === 'tail' && cur) { cur.append(e); continue; }
     if (k === 'alone' || k === 'tail') { wrap(e, e.matches('.tgl2') ? 'tg' : '', 'alone'); continue; }
-    if (cur && (curKind === 'sec' || (curKind === 'data' && !FR_BREAK.has(frKey(e))))) { cur.append(e); continue; }
+    if (cur && (curKind === 'sec' || (curKind === 'data' && !FR_BREAK.has(frKey(e)) && !e.matches('.fr-new')))) { cur.append(e); continue; }
     wrap(e, '', 'data');
   }
   if (act && act !== document.activeElement && document.contains(act)) {
