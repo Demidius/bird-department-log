@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     click(p, '[data-scr=ntf]'); assert p.locator('[data-ntf-dev][aria-checked=false]').count() == 1 and p.locator('[data-ntf-test]').count() == 0
     # task menu
     click(p, '[data-scr=now]'); assert p.locator('[data-tmenu]').count() > 0
-    click(p, '[data-tmenu]'); assert p.locator('.ntc:not(.on) [data-ntc^="task:"]').count() == 1; click(p, '[data-ntc^="task:"]'); assert p.locator('[data-ntf-task][aria-pressed=false]').count() == 1
+    click(p, '[data-tmenu]'); assert p.locator('.ntc:not(.on) [data-ntc^="task:"] .ntc-none').count() == 1; click(p, '[data-ntc^="task:"]'); assert p.locator('[data-ntf-task][aria-pressed=false]').count() == 1
     click(p, '[data-ntf-task]', t=400)
     assert subs(p) in ([['task', {'lead': 15}]], [['task', {'at': '09:00'}]]), subs(p)
     assert p.evaluate("__mock.db.push_devices.length") == 1 and p.evaluate("__mock.db.push_devices[0].enabled")

@@ -100,7 +100,7 @@ function ntfTaskBlock(id) {
   const ppl = ntfPeople(r.department || 'ptaszarnia'), sel = new Set(gv.map(g => g.user_id));
   const meChip = `<button type="button" class="bl-chip phrase" data-ntf-task="${esc(id)}" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
   const any = on || sel.size > 0, open = NTF.open.has(id);
-  return ntfFold('task:' + id, open, any, any ? `${esc(ntfNames(on, sel))}${base ? ' · ' + esc(ntfTaskSub(base, r)) : ''}` : ntfOffLine(),
+  return ntfFold('task:' + id, open, any, ntfNames(on, sel),
     `${ntfWho('data-ntf-tw', ppl, sel, L('Komu', 'Кому', 'Who'), meChip, ` data-id="${esc(id)}"`)}
   ${base ? (tm.length ? `<div class="ntwho"><span>${L('Kiedy', 'Когда', 'When')}</span><div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+base.opts.lead || 0) === v}">${t}</button>`).join('')}</div></div>`
     : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`) : ''}`,
@@ -340,15 +340,17 @@ recCard = function () {
 };
 const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
 const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
-// the reminder block: one compact row — a bell, «Przypomnienie» and a summary (who · when), a chevron; it opens under itself
-// to choose the people and the time. In a form (f.ntfOpen) and in a task's record card or «⋯» menu (NTF.open, by record id).
-function ntfNames(me1, who) { const n = [...(me1 ? [L('Ja', 'Я', 'Me')] : []), ...[...who].map(u => nameOf(u))]; return n.length > 3 ? n.slice(0, 2).join(', ') + ` +${n.length - 2}` : n.join(', '); }
-function ntfFold(key, open, any, line, body, cls, after) {
-  return `<div class="ntfbox ntc${cls ? ' ' + cls : ''}${any ? ' on' : ''}${open ? ' open' : ''}"><button type="button" class="ntc-head" data-ntc="${esc(key)}" aria-expanded="${open}"><span class="ntc-ic">${ic('bell', 18, 2.2)}</span><span class="ntc-t"><b>${L('Przypomnienie', 'Напоминание', 'Reminder')}</b><small>${line}</small></span>${ic('chev', 16)}</button>${after || ''}${open ? `<div class="ntc-body">${body}</div>` : ''}</div>`;
+// the reminder block (owner's design, 18.12.2026): one row — a bell and either the names of the people who get the reminder
+// («Ja» first, then colleagues; what does not fit ends in «…») or a red «Brak przypomnień»; a chevron like other folding rows.
+// Tapped, it opens under itself: everyone who can be added, then the time (o czasie / 15 / 30 min wcześniej, or the hour).
+// In a form (f.ntfOpen) and in a task's record card or «⋯» menu (NTF.open, by record id).
+function ntfNames(me1, who) { return [...(me1 ? [L('Ja', 'Я', 'Me')] : []), ...[...who].map(u => nameOf(u))].join(', '); }
+function ntfFold(key, open, any, names, body, cls, after) {
+  const line = any ? `<span class="ntc-names">${esc(names)}</span>` : `<span class="ntc-none">${L('Brak przypomnień', 'Нет напоминаний', 'No reminders')}</span>`;
+  return `<div class="ntfbox ntc${cls ? ' ' + cls : ''}${any ? ' on' : ''}${open ? ' open' : ''}"><button type="button" class="ntc-head" data-ntc="${esc(key)}" aria-expanded="${open}" aria-label="${L('Przypomnienia', 'Напоминания', 'Reminders')}"><span class="ntc-ic">${ic('bell', 18, 2.2)}</span>${line}${ic('chev', 16)}</button>${after || ''}${open ? `<div class="ntc-body">${body}</div>` : ''}</div>`;
 }
-const ntfOffLine = () => L('Wyłączone — dotknij, aby ustawić', 'Выключено — нажми, чтобы настроить', 'Off — tap to set');
 function ntfCompact(f, body, any, sum) {
-  return ntfFold('form', !!f.ntfOpen, any, any ? `${esc(ntfNames(!!(f.ntf || {}).on, new Set((f.ntf || {}).who || [])))} · ${esc(sum)}` : ntfOffLine(), body, 'ntform');
+  return ntfFold('form', !!f.ntfOpen, any, ntfNames(!!(f.ntf || {}).on, new Set((f.ntf || {}).who || [])), body, 'ntform');
 }
 function ntfFormBlock() {
   const f = F(); if (!NTF.on || !ntfFormKind(f)) return '';

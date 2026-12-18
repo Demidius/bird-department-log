@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     p.fill('[data-in="fv.d"]', datetime.date.today().isoformat())
     click(p, '[data-ntc]'); assert p.locator('[data-pn-form][aria-pressed=false]').count() == 1
     click(p, '[data-pn-form]'); p.fill('[data-pn-at]', '07:45'); p.locator('[data-pn-at]').dispatch_event('change'); p.wait_for_timeout(200)
-    assert '07:45' in p.inner_text('.ntform .ntc-t small') and p.locator('.ntc.on').count() == 1
+    assert p.input_value('[data-pn-at]') == '07:45' and p.inner_text('.ntform .ntc-names') == 'Ja' and p.locator('.ntc.on').count() == 1
     shot(p, 'pn_ntf_form')
     click(p, '[data-save]', t=700)
     pid = p.evaluate("__mock.db.records.filter(r => (r.f || {}).k === 'plan').pop().id")
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'rcard', rec: id})", pid); p.wait_for_timeout(250)
     if not p.locator('.ntcard [data-ntf-task]').count(): click(p, '.ntcard [data-ntc]')
     assert p.locator('.ntcard .ntc.on').count() == 1 and p.locator('.ntcard [data-ntf-task][aria-pressed=true]').count() == 1
-    assert 'w dni zadania o' in p.inner_text('.ntcard'), p.inner_text('.ntcard')
+    assert p.inner_text('.ntcard .ntc-names') == 'Ja' and p.locator('.ntcard [data-ntf-at]').count() == 1, p.inner_text('.ntcard')
     shot(p, 'pn_ntf_card')
     click(p, '.ntcard [data-ntf-task]', t=400); assert not [s for s in subs(p) if s[1] == pid]
     click(p, '.ntcard [data-ntf-task]', t=400); assert ['task', pid, {'at': '09:00'}] in subs(p), subs(p)
