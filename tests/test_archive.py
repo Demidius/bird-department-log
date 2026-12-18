@@ -11,7 +11,9 @@ with sync_playwright() as pw:
         p.on('dialog', lambda dialog: (_ for _ in ()).throw(AssertionError('native dialog: ' + dialog.message)))
         yes = lambda: (p.locator('.cfbox [data-cf=yes]').click())
         p.locator('[data-add=an]').click()
+        p.locator('.kwcats [data-kwcat=keep]').click()  # «Co zapisać?»: in «Utrzymanie»
         assert p.locator('.tbtn[data-archive-animal]').count() == 1
+        if not p.locator('.tbtn[data-archive-animal]').count(): p.locator('.kwcats [data-kwcat=keep]').click()
         p.locator('.tbtn[data-archive-animal]').click()
         yes()
         p.wait_for_function("st.scr === 'archive'")
@@ -35,6 +37,7 @@ with sync_playwright() as pw:
         assert p.evaluate("anActive().some(a => a.id === D.an[0].id) && D.rec.length === " + str(records_before))
         assert p.locator('[data-restore-archived]').count() == 0
         p.locator('[data-add=an]').click()
+        if not p.locator('.tbtn[data-archive-animal]').count(): p.locator('.kwcats [data-kwcat=keep]').click()
         p.locator('.tbtn[data-archive-animal]').click()
         yes()
         p.wait_for_function("st.scr === 'archive'")

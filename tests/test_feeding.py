@@ -12,7 +12,9 @@ def fixed_time(page, day, hour, minute=0, refresh='render()'):
 def open_form(page, animal, kind):
     page.evaluate("id => go({scr: 'card', ani: id})", animal)
     page.locator('[data-add=an]').click()
-    page.locator(f'[data-kind={kind}]').click()
+    g = page.evaluate("k => ((document.querySelector('template.kwall') || {content: document}).content.querySelector(`[data-kind=${k}]`) || {dataset: {}}).dataset.kwg || ''", kind)
+    if g: page.locator(f'.kwcats [data-kwcat={g}]').click()  # «Co zapisać?»: the kind sits in its category
+    page.locator(f'[data-kind={kind}] >> visible=true').first.click()
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(**CHROME, args=['--no-sandbox'])

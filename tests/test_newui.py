@@ -46,6 +46,12 @@ def overflow(p): return p.evaluate("[...document.querySelectorAll('#app *')].fil
 def recs(p): return p.evaluate("__mock.db.records.map(r => [r.type, (r.f || {}).k || '', r.bird, r.note])")
 def click(p, sel, i=0, t=180):
     # a chip hidden behind a closed drop-down (select.js) is reached by opening that drop-down first
+    # a record kind in «Co zapisać?» (kindmenu.js) sits inside its category: open the category first
+    if not p.locator(sel).nth(i).is_visible():
+        g = p.evaluate("s => { const t = document.querySelector('template.kwall'), b = t && t.content.querySelector(s); return b ? b.dataset.kwg : ''; }", sel)
+        if g and p.locator(f'.kwcats [data-kwcat="{g}"]').count():
+            p.locator(f'.kwcats [data-kwcat="{g}"]').click(); p.wait_for_timeout(150)
+            p.locator(sel + ' >> visible=true').nth(i).click(); p.wait_for_timeout(t); return
     if not p.locator(sel).nth(i).is_visible():
         dd = p.evaluate("([s, i]) => { const b = document.querySelectorAll(s)[i], box = b && b.closest('.bl-chips'), w = box && box.previousElementSibling; return w && w.classList.contains('dd') ? w.dataset.dd : ''; }", [sel, i])
         if dd: p.locator(f'.dd[data-dd="{dd}"] .dd-btn').click(); p.wait_for_timeout(120)

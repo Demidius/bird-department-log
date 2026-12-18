@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     p.evaluate("lang = 'ru'; render()"); assert 'Мышь' in p.evaluate("id => recTitle(D.rec.find(r => r.id === id))", r['id']); p.evaluate("lang = 'pl'; render()")
     # standalone feeding from «What», typed food, 100 % → no reason
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
-    click(p, '[data-add=an]'); assert p.locator('[data-kind=fed]').count() == 1; click(p, '[data-kind=fed]')
+    click(p, '[data-add=an]'); assert p.evaluate("document.querySelector('template.kwall').content.querySelectorAll('[data-kind=fed]').length") == 1; click(p, '[data-kind=fed]')
     p.evaluate("document.querySelector('.fdfood [data-s=\"__other\"]').click()"); p.wait_for_timeout(150)
     p.fill('[data-in="fv.food"]', 'Larwy pszczele'); p.locator('[data-in="fv.food"]').blur(); p.wait_for_timeout(150)
     assert [x.strip() for x in p.locator('[data-fv=fsize]').all_inner_texts()] == ['Małe', 'Średnie', 'Duże']
