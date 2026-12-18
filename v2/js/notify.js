@@ -94,6 +94,15 @@ function ntfTaskSub(s, r) {
   return how + (nx ? ' · ' + L('następne ', 'следующее ', 'next ') + ntfWhen(nx) : '');
 }
 const ntfWarn = () => `<div class="ntwarn">${ic('bell', 16)}<span>${L('Na tym urządzeniu powiadomienia są wyłączone', 'На этом устройстве уведомления выключены', 'Notifications are off on this device')}</span><button class="bl-btn" data-ntf-enable="1">${L('Włącz', 'Включить', 'Turn on')}</button></div>`;
+function ntfTaskBody(id) {
+  const r = ntfRec(id); if (!r) return '';
+  const s = ntfSub('task', id), on = !!s, tm = ntfTimes(r), gv = NTF.given.filter(g => g.kind === 'task' && g.target === id), base = s || gv[0];
+  const ppl = ntfPeople(r.department || 'ptaszarnia'), sel = new Set(gv.map(g => g.user_id));
+  const meChip = `<button type="button" class="bl-chip phrase" data-ntf-task="${esc(id)}" aria-pressed="${on}">${on ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`;
+  return `${ntfWho('data-ntf-tw', ppl, sel, L('Komu', 'Кому', 'Who'), meChip, ` data-id="${esc(id)}"`)}
+  ${base ? (tm.length ? `<div class="ntwho"><span>${L('Kiedy', 'Когда', 'When')}</span><div class="bl-chips ntlead">${NT_LEADS().map(([v, t]) => `<button class="bl-chip phrase" data-ntf-lead="${v}" data-id="${esc(id)}" aria-pressed="${(+base.opts.lead || 0) === v}">${t}</button>`).join('')}</div></div>`
+    : `<label class="ntat"><span>${L('Godzina', 'Время', 'Time')}</span><input type="time" class="inp" data-ntf-at="${esc(id)}" value="${esc(base.opts.at || '09:00')}"></label>`) : ''}`;
+}
 function ntfTaskBlock(id) {
   const r = ntfRec(id); if (!NTF.on || !r) return '';
   const s = ntfSub('task', id), on = !!s, tm = ntfTimes(r), gv = NTF.given.filter(g => g.kind === 'task' && g.target === id), base = s || gv[0];
@@ -132,10 +141,7 @@ function ntfBell(h, k, id) {
   const btn = `<button class="bl-x ntbell${on ? ' on' : ''}" data-ntf-bell="${k}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${L('Powiadomienia', 'Уведомления', 'Notifications')}">${ic('bell', 18)}</button>`;
   return h.slice(0, p) + btn + (h.startsWith(ph, p) ? h.slice(p + ph.length) : h.slice(p));
 }
-const _animalCardN = animalCard; animalCard = function () { return ntfBell(_animalCardN(), 'an', anById(st.ani) && st.ani); };
-const _placeCardN = placeCard; placeCard = function () { return ntfBell(_placeCardN(), 'pl', plById(st.plc) && st.plc); };
-const _speciesCardN = speciesCard; speciesCard = function () { return ntfBell(_speciesCardN(), 'sp', spBy(st.sp) && st.sp); };
-const _recCardN = recCard; recCard = function () { return ntfBell(_recCardN(), 'rec', ntfRec(st.rec) && st.rec); };
+// (18.12.2026) no bell in the cards' top bar any more: every card has the reminder row at its bottom (ntfCardBlock below)
 const NT_EV = k => {
   const rec = ['rec', L('Nowe wpisy', 'Новые записи', 'New records'), k === 'sp' ? L('wpisy o zwierzętach tego gatunku', 'записи о животных этого вида', 'records about animals of this species') : L('ktoś doda wpis do dziennika karty', 'кто-то добавит запись в журнал карточки', 'someone adds a record to the card journal')];
   const task = ['task', L('Przypomnienia o zadaniach', 'Напоминания по задачам', 'Task reminders'), k === 'pl' ? L('leczenie, obserwacja, karmienie mieszkańców — o czasie', 'лечение, наблюдение, кормление жителей — по времени', 'treatment, observation, feeding of the residents — on time') : L('leczenie, obserwacja, karmienie — o czasie', 'лечение, наблюдение, кормление — по времени', 'treatment, observation, feeding — on time')];
@@ -144,22 +150,36 @@ const NT_EV = k => {
   const com = ['com', L('Nowe komentarze', 'Новые комментарии', 'New comments'), L('komentarze i odpowiedzi do wpisu', 'комментарии и ответы к записи', 'comments and replies to the record')];
   return ({an: [rec, task, edit], pl: [rec, task, edit], sp: [rec, edit], rec: [com, edit]})[k] || [];
 };
-function ntfSheet() {
-  const n = st.nsheet; if (!n || !NTF.on) return '';
-  const k = n.k, id = n.id, s = k === 'once' ? null : ntfSub(k, id), ev = (s && s.opts.ev) || [], title = id ? ntfName(k, id) : '';
-  const onces = id ? ntfOnce(id) : [], task = k === 'rec' && id && ntfLive(id) ? ntfTaskBlock(id) : '';
+// everything about notifications of one card: what to be told about (new records / changes / comments) and one-time reminders
+function ntfSubsBody(k, id) {
+  const s = ntfSub(k, id), ev = (s && s.opts.ev) || [], onces = id ? ntfOnce(id) : [];
   if (!NTD.date) NTD.date = ymd(today0() + DAY);
-  return `<div class="scrim ntscrim" data-ntf-close="1"></div><div class="bl-sheet ntsheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic('bell', 20)}${k === 'once' ? L('Nowe przypomnienie', 'Новое напоминание', 'New reminder') : L('Powiadomienia', 'Уведомления', 'Notifications')}</h3><button class="bl-x" data-ntf-close="1" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div>
-  ${title ? `<p class="msub">${esc(title)}</p>` : ''}${ntfHere() ? '' : ntfWarn()}${task}
-  ${k === 'once' ? '' : `<div class="ntevs">${NT_EV(k).map(([e, t, sm]) => { const on = ev.includes(e); return `<button class="tgl2${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-ntf-ev="${e}"><span class="box">${on ? ic('check', 14, 3) : ''}</span><span><b>${t}</b><small>${sm}</small></span></button>`; }).join('')}</div>
+  return `${k === 'once' ? '' : `<div class="ntevs">${NT_EV(k).map(([e, t, sm]) => { const on = ev.includes(e); return `<button class="tgl2${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-ntf-ev="${e}"><span class="box">${on ? ic('check', 14, 3) : ''}</span><span><b>${t}</b><small>${sm}</small></span></button>`; }).join('')}</div>
   <div class="sec"><span>${L('Przypomnij jednorazowo', 'Напомнить один раз', 'Remind once')}</span><span>${onces.length || ''}</span></div>`}
   ${onces.length ? `<div class="mgrp">${onces.map(ntfOnceRow).join('')}</div>` : ''}
   <div class="ntonce"><input class="inp" id="ntftext" maxlength="200" value="${esc(NTD.text)}" placeholder="${L('Co przypomnieć? Np. zważyć pisklęta', 'Что напомнить? Например: взвесить птенцов', 'What to remind? E.g. weigh the chicks')}">
    <div class="frow"><input type="date" class="inp" data-ntfd="date" value="${esc(NTD.date)}" min="${ymd(Date.now())}"><input type="time" class="inp" data-ntfd="time" value="${esc(NTD.time)}"></div>
    ${(() => { const ppl = ntfPeople(id ? ntfDep(k, id) : null), w = NTD.who || new Set([me]); return ntfWho('data-ntf-ow', ppl, w, L('Komu przypomnieć', 'Кому напомнить', 'Remind whom'), `<button type="button" class="bl-chip phrase" data-ntf-ow="${esc(me)}" aria-pressed="${w.has(me)}">${w.has(me) ? ic('bell', 14, 2.4) : ''}${L('Ja', 'Мне', 'Me')}</button>`); })()}
-   <button class="bl-btn solid wide" data-ntf-once="1">${ic('plus', 18, 2.6)}${L('Dodaj przypomnienie', 'Добавить напоминание', 'Add reminder')}</button></div></div>`;
+   <button class="bl-btn solid wide" data-ntf-once="1">${ic('plus', 18, 2.6)}${L('Dodaj przypomnienie', 'Добавить напоминание', 'Add reminder')}</button></div>`;
 }
-
+// a new one-time reminder from «Powiadomienia» (the only sheet left)
+function ntfSheet() {
+  const n = st.nsheet; if (!n || !NTF.on) return '';
+  return `<div class="scrim ntscrim" data-ntf-close="1"></div><div class="bl-sheet ntsheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic('bell', 20)}${L('Nowe przypomnienie', 'Новое напоминание', 'New reminder')}</h3><button class="bl-x" data-ntf-close="1" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div>
+  ${ntfHere() ? '' : ntfWarn()}${ntfSubsBody('once', '')}</div>`;
+}
+// the reminder row at the bottom of every card (record, animal, place, species): the people who get anything about it
+// («Ja» first) or a red «Brak przypomnień»; opened — the task's reminder (who · when), what to be told about, one-time reminders
+const ntfCtx = b => { const w = b && b.closest('[data-ntk]'); return w ? {k: w.dataset.ntk, id: w.dataset.id} : st.nsheet; };
+function ntfCardBlock(k, id) {
+  if (!NTF.on || !id) return '';
+  const live = k === 'rec' && (ntfLive(id) || (typeof pnOn === 'function' && pnOn(D.rec.find(x => x.id === id)))), ts = live ? ntfSub('task', id) : null, es = ntfSub(k, id), onces = ntfOnce(id);
+  const gv = NTF.given.filter(g => (g.kind === 'task' && g.target === id) || (g.kind === 'once' && g.opts && g.opts.link && g.opts.link.id === id));
+  const me1 = !!(ts || (es && (es.opts.ev || []).length) || onces.length), who = new Set(gv.map(g => g.user_id));
+  const any = me1 || who.size > 0, open = NTF.open.has(id);
+  const task = live ? ntfTaskBody(id) : '';
+  return `<div class="ntcard ntcardall" data-ntk="${k}" data-id="${esc(id)}">${ntfFold('card:' + id, open, any, ntfNames(me1, who), `${task ? `<div class="sub2">${L('Zadanie', 'Задача', 'Task')}</div>${task}` : ''}${ntfSubsBody(k, id)}`, 'big', !ntfHere() && me1 ? `<div class="ntc-warn">${ntfWarn()}</div>` : '')}</div>`;
+}
 // «More» → «Notifications»
 const NT_SCR = {an: 'card', pl: 'pcard', sp: 'scard', rec: 'rcard', task: 'rcard'}, NT_KEY = {an: 'ani', pl: 'plc', sp: 'sp', rec: 'rec', task: 'rec'};
 function ntfOpen(k, id) { if (k === "feedback") return window.openFeedback(id); if (k === 'ntf') { st.nsheet = null; return go({scr: 'ntf'}); } if (!NT_SCR[k] || !id) return; st.nsheet = null; const o = {scr: NT_SCR[k]}; o[NT_KEY[k]] = id; if (k === 'sp') { o.spTab = 'wild'; st.acc = new Set(); } go(o); }
@@ -304,9 +324,9 @@ document.addEventListener('click', async e => {
       else if (r && await ntfGive(d.ntfTw, 'task', r.id, Object.assign({}, (s || o) ? (s || o).opts : ntfTimes(r).length ? {lead: 15} : {at: '09:00'}))) toast(nameOf(d.ntfTw) + L(' dostanie przypomnienia', ' будет получать напоминания', ' will get reminders')); }
     else if (d.ntfOw) { NTD.who = NTD.who || new Set([me]); NTD.who.has(d.ntfOw) ? NTD.who.delete(d.ntfOw) : NTD.who.add(d.ntfOw); }
     else if (d.ntfGdel) { await ntfUngive(d.ntfGdel); toast(L('Usunięto', 'Удалено', 'Deleted')); }
-    else if (d.ntfEv) { const n = st.nsheet, s = ntfSub(n.k, n.id), ev = new Set((s && s.opts.ev) || []); ev.has(d.ntfEv) ? ev.delete(d.ntfEv) : ev.add(d.ntfEv);
+    else if (d.ntfEv) { const n = ntfCtx(b), s = ntfSub(n.k, n.id), ev = new Set((s && s.opts.ev) || []); ev.has(d.ntfEv) ? ev.delete(d.ntfEv) : ev.add(d.ntfEv);
       if (!ev.size) { if (s) await ntfDrop(s.id); } else await ntfPut(n.k, n.id, {ev: NT_EV(n.k).map(x => x[0]).filter(x => ev.has(x))}); }
-    else if (d.ntfOnce) { const n = st.nsheet, txt = String(($('#ntftext') || {}).value || NTD.text).trim(), at = new Date(`${NTD.date}T${NTD.time || '09:00'}`).getTime();
+    else if (d.ntfOnce) { const n = ntfCtx(b), txt = String(($('#ntftext') || {}).value || NTD.text).trim(), at = new Date(`${NTD.date}T${NTD.time || '09:00'}`).getTime();
       if (!txt) toast(L('Napisz, o czym przypomnieć', 'Напиши, о чём напомнить', 'Write what to remind about'));
       else if (!NTD.date || !(at > Date.now())) toast(L('Ten czas już minął', 'Это время уже прошло', 'That time has passed'));
       else if (NTD.who && !NTD.who.size) toast(L('Wybierz, komu przypomnieć', 'Выбери, кому напомнить', 'Choose who to remind'));
@@ -333,11 +353,21 @@ document.addEventListener('change', async e => {
 // the same «Remind me» inside a task's record card and in the forms that create a task (treatment, observation, feeding)
 const _recCardT = recCard;
 recCard = function () {
-  const h = _recCardT(), id = st.rec; if (!NTF.on || !ntfRec(id) || !ntfLive(id)) return h;
-  const i = h.indexOf('<div class="scroll">'), j = i < 0 ? -1 : h.indexOf('<div class="sec">', i), b = `<div class="ntcard">${ntfTaskBlock(id)}</div>`;
+  const h = _recCardT(), id = st.rec; if (!NTF.on || !ntfRec(id)) return h;
+  const i = h.indexOf('<div class="scroll">'), j = i < 0 ? -1 : h.indexOf('<div class="sec">', i), b = ntfCardBlock('rec', id);
   if (j >= 0) return h.slice(0, j) + b + h.slice(j);
   const k = h.indexOf('</div><div class="cbar">'); return k >= 0 ? h.slice(0, k) + b + h.slice(k) : h;
 };
+// at the end of a card's scrolling content
+function ntfAtEnd(h, block) {
+  const i = h.indexOf('<div class="scroll">'); if (i < 0 || !block) return h;
+  const re = /<\/?div\b/g; re.lastIndex = i; let d = 0, m;
+  while ((m = re.exec(h))) { d += m[0] === '<div' ? 1 : -1; if (!d) return h.slice(0, m.index) + block + h.slice(m.index); }
+  return h;
+}
+const _animalCardN = animalCard; animalCard = function () { const h = _animalCardN(); return anById(st.ani) ? ntfAtEnd(h, ntfCardBlock('an', st.ani)) : h; };
+const _placeCardN = placeCard; placeCard = function () { const h = _placeCardN(); return plById(st.plc) ? ntfAtEnd(h, ntfCardBlock('pl', st.plc)) : h; };
+const _speciesCardN = speciesCard; speciesCard = function () { const h = _speciesCardN(); return spBy(st.sp) ? ntfAtEnd(h, ntfCardBlock('sp', st.sp)) : h; };
 const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
 const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
 // the reminder block (owner's design, 18.12.2026): one row — a bell and either the names of the people who get the reminder
@@ -376,7 +406,7 @@ addRecord = async function (kind) {
 };
 document.addEventListener('click', e => {
   const h = e.target.closest && e.target.closest('[data-ntc]');
-  if (h) { const k = h.dataset.ntc, f0 = F(); if (k.startsWith('task:')) { const id = k.slice(5); NTF.open.has(id) ? NTF.open.delete(id) : NTF.open.add(id); }
+  if (h) { const k = h.dataset.ntc, f0 = F(); if (k.startsWith('task:') || k.startsWith('card:')) { const id = k.slice(5); NTF.open.has(id) ? NTF.open.delete(id) : NTF.open.add(id); }
     else if (f0) f0.ntfOpen = !f0.ntfOpen; else return;
     e.preventDefault(); e.stopImmediatePropagation(); render(); return; }
   const b = e.target.closest && e.target.closest('[data-ntf-form],[data-ntf-flead],[data-ntf-fw]'), f = F(); if (!b || !f) return;

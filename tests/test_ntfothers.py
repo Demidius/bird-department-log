@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     # new-task form: Anna only
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp && a.department !== 'cites').id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
-    click(p, '[data-ntc]')
+    click(p, '.ntform [data-ntc]')
     assert p.locator('[data-ntf-fw]').all_inner_texts() == ['Anna']
     click(p, '[data-ntf-fw]'); assert p.locator('[data-ntf-fw][aria-pressed=true]').count() == 1 and (p.locator('.ntform [data-ntf-flead]').count() == 3 or p.locator('.ntform [data-ntf-fat]').count() == 1)
     shot(p, 'ntfothers_form')
@@ -39,13 +39,13 @@ with sync_playwright() as pw:
     assert p.evaluate("id => __mock.db.notify_subs.filter(s => s.target === id).map(s => D.prof.get(s.user_id).display_name)", nid) == ['Anna']
     # one-time reminder for Anna only
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && a.department !== 'cites').id})"); p.wait_for_timeout(200)
-    click(p, '.ntbell'); assert p.locator('.ntsheet [data-ntf-ow]').all_inner_texts() == ['Ja', 'Anna']
-    click(p, f'.ntsheet [data-ntf-ow="{ids["anna"]}"]'); click(p, f'.ntsheet [data-ntf-ow]')  # + Anna, − me
+    click(p, '.ntcardall [data-ntc]'); assert p.locator('.ntcardall [data-ntf-ow]').all_inner_texts() == ['Ja', 'Anna']
+    click(p, f'.ntcardall [data-ntf-ow="{ids["anna"]}"]'); click(p, f'.ntcardall [data-ntf-ow]')  # + Anna, − me
     p.fill('#ntftext', 'Zważyć pisklęta'); click(p, '[data-ntf-once]', t=400)
     once = [x for x in given(p) if x[1] == 'once']; assert len(once) == 1 and once[0][2]['text'] == 'Zważyć pisklęta', given(p)
     assert p.evaluate("__mock.db.notify_subs.filter(s => s.kind === 'once' && s.user_id === __mock.users[0].id).length") == 0
     shot(p, 'ntfothers_once')
-    click(p, '.ntsheet .bl-x[data-ntf-close]')
+    assert p.inner_text('.ntcardall .ntc-names') == 'Anna'
     # «Powiadomienia»: «Dla innych» with 3 rows, delete one
     click(p, '[data-scr=more]'); click(p, '[data-scr=ntf]')
     assert p.locator('[data-ntf-gdel]').count() == 3, p.locator('[data-ntf-gdel]').count()

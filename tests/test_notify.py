@@ -26,17 +26,15 @@ with sync_playwright() as pw:
     click(p, '.bl-x[data-close=tmenu]')
     # animal card bell
     click(p, '[data-scr=more]'); click(p, '[data-scr=animals]'); click(p, '.scroll [data-ani]')
-    assert p.locator('.ntbell[aria-pressed=false]').count() == 1
-    click(p, '.ntbell'); assert p.locator('.ntsheet [data-ntf-ev]').count() == 3
+    assert p.locator('.ntbell').count() == 0 and p.locator('.ntcardall .ntc-none').count() == 1  # no bell in the top bar: the row at the bottom
+    click(p, '.ntcardall [data-ntc]'); assert p.locator('.ntcardall [data-ntf-ev]').count() == 3
     click(p, '[data-ntf-ev=rec]', t=300); assert ['an', {'ev': ['rec']}] in subs(p)
     click(p, '[data-ntf-ev=edit]', t=300); assert ['an', {'ev': ['rec', 'edit']}] in subs(p)
     click(p, '[data-ntf-once]'); assert p.locator('#toast').inner_text().strip(), 'empty text must be refused'
     p.fill('#ntftext', 'Zważyć'); click(p, '[data-ntf-once]', t=300)
-    assert sum(1 for s in subs(p) if s[0] == 'once') == 1 and p.locator('.ntsheet .ntsub').count() == 1
+    assert sum(1 for s in subs(p) if s[0] == 'once') == 1 and p.locator('.ntcardall .ntsub').count() == 1
     shot(p, 'notify_sheet')
-    p.go_back(); p.wait_for_timeout(300)
-    assert p.locator('.ntsheet').count() == 0 and p.evaluate("st.scr") == 'card'
-    assert p.locator('.ntbell.on').count() == 1
+    assert p.evaluate("st.scr") == 'card' and p.locator('.ntcardall .ntc.on').count() == 1 and p.inner_text('.ntcardall .ntc-names') == 'Ja'
     # the list
     click(p, '[data-scr=more]'); assert p.locator('[data-scr=ntf] em').inner_text() == '3'
     click(p, '[data-scr=ntf]')
@@ -68,8 +66,8 @@ with sync_playwright() as pw:
     shot(p, 'notify_rcard')
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=tstart]')
-    assert p.locator('.ntc:not(.on) [data-ntc][aria-expanded=false]').count() == 1 and not p.locator('[data-ntf-form]').count()
-    click(p, '[data-ntc]'); assert p.locator('[data-ntf-form][aria-pressed=false]').count() == 1
+    assert p.locator('.ntform:not(.on) [data-ntc][aria-expanded=false]').count() == 1 and not p.locator('[data-ntf-form]').count()
+    click(p, '.ntform [data-ntc]'); assert p.locator('[data-ntf-form][aria-pressed=false]').count() == 1
     click(p, '[data-ntf-form]'); assert p.locator('[data-ntf-form][aria-pressed=true]').count() == 1
     p.fill('#medin', 'Notify test'); click(p, '[data-save]', t=600)
     p.wait_for_function("__mock.db.records.some(r => r.type === 'tstart' && r.f.drug === 'Notify test')")

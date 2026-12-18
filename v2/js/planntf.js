@@ -8,7 +8,7 @@ const pnFix = h => h.replace(/(codziennie o |каждый день в |daily at 
 // record card of a plan
 const _recCardPn = recCard;
 recCard = function () {
-  const h = _recCardPn(), r = D.rec.find(x => x.id === st.rec); if (!NTF.on || !pnOn(r) || h.includes('data-ntf-task=')) return h;
+  const h = _recCardPn(), r = D.rec.find(x => x.id === st.rec); if (!NTF.on || !pnOn(r) || h.includes('data-ntf-task=') || h.includes('data-ntk="rec"')) return h; // the card's reminder row (notify.js) already holds it
   const b = `<div class="ntcard">${pnFix(ntfTaskBlock(r.id))}</div>`, i = h.indexOf('<div class="scroll">');
   const j = [h.indexOf('<div class="bl-row" style="gap:6px;margin-top:10px"><button class="bl-btn" style="flex:1" data-editrec', i), h.indexOf('<div class="sec">', i)].filter(v => v > i).sort((a, c) => a - c)[0];
   return j ? h.slice(0, j) + b + h.slice(j) : h;

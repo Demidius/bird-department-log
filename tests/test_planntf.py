@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=plan]'); click(p, '[data-fv=pk][data-i="0"]'); click(p, '[data-fv=pm][data-i="0"]')
     p.fill('[data-in="fv.d"]', datetime.date.today().isoformat())
-    click(p, '[data-ntc]'); assert p.locator('[data-pn-form][aria-pressed=false]').count() == 1
+    click(p, '.ntform [data-ntc]'); assert p.locator('[data-pn-form][aria-pressed=false]').count() == 1
     click(p, '[data-pn-form]'); p.fill('[data-pn-at]', '07:45'); p.locator('[data-pn-at]').dispatch_event('change'); p.wait_for_timeout(200)
     assert p.input_value('[data-pn-at]') == '07:45' and p.inner_text('.ntform .ntc-names') == 'Ja' and p.locator('.ntc.on').count() == 1
     shot(p, 'pn_ntf_form')
