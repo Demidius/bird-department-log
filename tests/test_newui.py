@@ -46,6 +46,12 @@ def overflow(p): return p.evaluate("[...document.querySelectorAll('#app *')].fil
 def recs(p): return p.evaluate("__mock.db.records.map(r => [r.type, (r.f || {}).k || '', r.bird, r.note])")
 def click(p, sel, i=0, t=180):
     # a chip hidden behind a closed drop-down (select.js) is reached by opening that drop-down first
+    # «Zadanie» (tasks.js): «Kiedy» is asked as «Jak często» first — Raz (pm 0) / W okresie (1) / Regularnie (2–4)
+    import re as _re
+    m = _re.fullmatch(r'\[data-fv=pm\]\[data-i="(\d)"\]', sel)
+    if m and not p.locator(sel).count():
+        n = int(m.group(1)); p.locator(f'[data-tkof={"once" if n == 0 else "period" if n == 1 else "reg"}]').click(); p.wait_for_timeout(150)
+        if n <= 1: p.wait_for_timeout(t); return
     # a record kind in «Co zapisać?» (kindmenu.js) sits inside its category: open the category first
     if not p.locator(sel).nth(i).is_visible():
         g = p.evaluate("s => { const t = document.querySelector('template.kwall'), b = t && t.content.querySelector(s); return b ? b.dataset.kwg : ''; }", sel)

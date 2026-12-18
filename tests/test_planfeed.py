@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     click(p, '[data-save]', t=700)
     plan = p.evaluate("__mock.db.records.filter(r => (r.f || {}).k === 'plan').pop()")
     assert plan['f']['pk'] == 3 and plan['f']['n'] == 3 and plan['f']['unit'] == 0, plan['f']
-    assert p.evaluate("id => recTitle(D.rec.find(r => r.id === id))", plan['id']).startswith('Zadanie okresowe: Karmienie · co 3 tyg.')
+    assert p.evaluate("id => recTitle(D.rec.find(r => r.id === id))", plan['id']).startswith('Zadanie: Karmienie · co 3 tyg.')
     p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(300)
     t = p.evaluate("taskCards().find(x => x.plan && x.plan.f.pk === 3)")
     assert t and t['who'] == 'Karmienie' and t['i'] == 'bowl', t and [t['who'], t['i']]

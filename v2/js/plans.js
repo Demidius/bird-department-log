@@ -12,8 +12,8 @@
 //    line in «Finished tasks» with «Undo the answer» (and Undo in the toast). Move / skip / end also have Undo in the toast.
 //    «Yes» → the form of that event opens (hatching / fledging / birth) for the animal, with the comment as its description.
 BirdLog.icons.repeat = BirdLog.icons.repeat || '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>';
-KINDS.plan = ['health', 'repeat', () => L('Zadanie okresowe', 'Регулярная процедура', 'Regular procedure')];
-KINDS.plan_x = ['keep', 'repeat', () => L('Zadanie okresowe — zmiana', 'Регулярная процедура — изменение', 'Regular procedure — change')];
+KINDS.plan = ['health', 'repeat', () => L('Zadanie', 'Задача', 'Task')]; // one entry for one-time and recurring tasks (18.12.2026, tasks.js)
+KINDS.plan_x = ['keep', 'repeat', () => L('Zadanie — zmiana', 'Задача — изменение', 'Task — change')];
 KINDS.exq = ['breed', 'clock', () => L('Jeszcze nie nastąpiło', 'Ещё не произошло', 'Not yet happened')];
 OPT.plk = () => LA(['Kąpiel', 'Ważenie', 'Inny zabieg'], ['Купание', 'Взвешивание', 'Другая процедура'], ['Bath', 'Weighing', 'Other procedure']);
 OPT.plmode = () => LA(['Jeden dzień', 'Okres', 'Dni tygodnia', 'Dzień miesiąca', 'Co tydzień / miesiąc — cały okres'], ['Один день', 'Период', 'Дни недели', 'Число месяца', 'Раз в неделю / месяц — весь период'], ['One day', 'A period', 'Days of the week', 'Day of the month', 'Every week / month — the whole period']);
@@ -180,18 +180,28 @@ stepWhat = function () {
   return j < 0 ? h : h.slice(0, j) + btn + h.slice(j);
 };
 function planForm() {
-  const f = F(), v = f.fv, pm = v.pm, date = (k, lab) => fld(lab, `<input type="date" class="inp" data-in="fv.${k}" value="${esc(v[k] || '')}">`);
+  const f = F(), v = f.fv, date = (k, lab) => fld(lab, `<input type="date" class="inp" data-in="fv.${k}" value="${esc(v[k] || '')}">`);
   if (v.s == null && !f.edit) v.s = ymd(Date.now());
   if (v.freqmode == null) v.freqmode = 0;
-  const sched = pm === 0 ? date('d', L('Dzień', 'День', 'Day'))
-    : pm === 1 ? `<div class="frow">${date('from', L('Od', 'С', 'From'))}${date('to', L('Do (termin)', 'До (крайний срок)', 'Until (deadline)'))}</div>`
-    : pm === 2 ? fieldHTML(['chips', 'wd', L('Które dni', 'Какие дни', 'Which days'), 'wday', 1])
-    : pm === 3 ? fld(L('Który dzień miesiąca', 'Какое число', 'Day of the month'), `<div class="numrow">${inpt('fv.md', v.md, '15', 'inputmode="numeric"')}<em>${L('31 = ostatni', '31 = последнее', '31 = last')}</em></div>`)
-    : pm === 4 ? fieldHTML(['chips', 'freqmode', L('Jak liczyć', 'Как считать', 'Frequency type'), 'plfreqmode']) + fld(v.freqmode === 1 ? L('Ile razy', 'Сколько раз', 'How many times') : L('Co ile', 'Раз в сколько', 'How often'), `<div class="numrow">${inpt(v.freqmode === 1 ? 'fv.times_per' : 'fv.n', v.freqmode === 1 ? v.times_per : v.n, v.freqmode === 1 ? '2' : '1', 'inputmode="numeric"')}</div>`) + fieldHTML(['chips', 'unit', '', 'plunit']) : '';
-  const range = pm >= 2 ? `<div class="frow">${date('s', L('Od', 'С', 'From'))}${date('until', L('Do kiedy (opcjonalnie)', 'До какого числа (необязательно)', 'Until (optional)'))}</div>` : '';
+  if (v.sample && v.smat == null) { v.smat = v.sample.mat || []; v.slab = v.sample.lab || ''; }
+  const pm = v.pm, often = pm === 0 ? 'once' : pm === 1 ? 'period' : pm >= 2 && pm <= 4 ? 'reg' : '';
+  // «Co?»: the kinds; «Próbka do badania» is an «other» task with its material and lab (f.sample); treatment and observation open their own forms
+  const kinds = `<div class="bl-chips">${OPT.plk().map((t, i) => `<button class="bl-chip phrase" data-fv="pk" data-i="${i}" data-m="" aria-pressed="${v.pk === i && !(i === 2 && v.sample)}">${esc(t)}</button>`).join('')}<button class="bl-chip phrase" data-tksample="1" aria-pressed="${!!v.sample}">${ic('flask', 15)}${L('Próbka do badania', 'Проба на анализ', 'Lab sample')}</button></div>`;
+  const also = f.edit ? '' : `<div class="tkalso"><span>${L('Albo:', 'Или:', 'Or:')}</span><button type="button" class="bl-chip phrase" data-kind="tstart">${ic(kIcon('tstart'), 15)}${kName('tstart')}</button><button type="button" class="bl-chip phrase" data-kind="watch">${ic(kIcon('watch'), 15)}${kName('watch')}</button></div>`;
+  const sample = v.sample ? fieldHTML(['chips', 'smat', L('Materiał', 'Материал', 'Material'), 'smat', 1, 'x']) + fieldHTML(['text', 'slab', L('Laboratorium / komu oddać', 'Лаборатория / кому отдать', 'Lab / hand to'), L('np. Vetlab Wrocław', 'напр. Vetlab Wrocław', 'e.g. Vetlab Wrocław')]) : '';
+  const quick = [[0, L('Dziś', 'Сегодня', 'Today')], [1, L('Jutro', 'Завтра', 'Tomorrow')], [7, L('Za tydzień', 'Через неделю', 'In a week')]].map(([n, t]) => `<button type="button" class="bl-chip phrase" data-tkday="${n}" aria-pressed="${v.d === ymd(today0() + n * DAY + 12 * 3600e3)}">${t}</button>`).join('');
+  const sched = often === 'once' ? fld(L('Dzień', 'День', 'Day'), `<div class="bl-chips tkquick">${quick}</div><input type="date" class="inp" data-in="fv.d" value="${esc(v.d || '')}">`)
+    : often === 'period' ? `<div class="frow">${date('from', L('Od', 'С', 'From'))}${date('to', L('Do (termin)', 'До (крайний срок)', 'Until (deadline)'))}</div>`
+    : often === 'reg' ? fld(L('Jak', 'Как', 'How'), `<div class="bl-chips">${[2, 3, 4].map(i => `<button class="bl-chip phrase" data-fv="pm" data-i="${i}" data-m="" aria-pressed="${pm === i}">${esc(OPT.plmode()[i])}</button>`).join('')}</div>`)
+      + (pm === 2 ? fieldHTML(['chips', 'wd', L('Które dni', 'Какие дни', 'Which days'), 'wday', 1])
+      : pm === 3 ? fld(L('Który dzień miesiąca', 'Какое число', 'Day of the month'), `<div class="numrow">${inpt('fv.md', v.md, '15', 'inputmode="numeric"')}<em>${L('31 = ostatni', '31 = последнее', '31 = last')}</em></div>`)
+      : fieldHTML(['chips', 'freqmode', L('Jak liczyć', 'Как считать', 'Frequency type'), 'plfreqmode']) + fld(v.freqmode === 1 ? L('Ile razy', 'Сколько раз', 'How many times') : L('Co ile', 'Раз в сколько', 'How often'), `<div class="numrow">${inpt(v.freqmode === 1 ? 'fv.times_per' : 'fv.n', v.freqmode === 1 ? v.times_per : v.n, v.freqmode === 1 ? '2' : '1', 'inputmode="numeric"')}</div>`) + fieldHTML(['chips', 'unit', '', 'plunit']))
+      + `<div class="frow">${date('s', L('Od', 'С', 'From'))}${date('until', L('Do kiedy (opcjonalnie)', 'До какого числа (необязательно)', 'Until (optional)'))}</div>`
+    : '';
+  const oftenRow = fld(L('Jak często', 'Как часто', 'How often'), `<div class="bl-chips tkoften">${[['once', L('Raz', 'Один раз', 'Once')], ['period', L('W okresie', 'В течение срока', 'Within a period')], ['reg', L('Regularnie', 'Регулярно', 'Regularly')]].map(([k, t]) => `<button class="bl-chip phrase" data-tkof="${k}" aria-pressed="${often === k}">${t}</button>`).join('')}</div>`);
   const units = v.pk === 1 ? fld(L('Jednostka', 'Единица', 'Unit'), `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(v.wu || 'kg') === u}">${u}</button>`).join('')}</div>`) : '';
-  return `<div class="formbody">${targetChip(!!f.edit)}${fieldHTML(['chips', 'pk', L('Co', 'Что', 'What'), 'plk'])}${v.pk === 2 ? fld(L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${units}
-  ${v.pk === 4 ? stoolSchedule(v, date) : fieldHTML(['chips', 'pm', L('Kiedy', 'Когда', 'When'), 'plmode']) + sched + range}
+  return `<div class="formbody">${targetChip(!!f.edit)}${fld(L('Co', 'Что', 'What'), kinds)}${also}${v.pk === 2 && !v.sample ? fld(L('Nazwa', 'Название', 'Name'), inpt('fv.pname', v.pname, L('np. przycięcie pazurów', 'напр. подрезка когтей', 'e.g. claw trim'))) : ''}${sample}${units}
+  ${v.pk === 4 ? stoolSchedule(v, date) : oftenRow + sched}
   <label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label></div>${saveBtn()}`;
 }
 const _genericFormPl = genericForm;
@@ -201,6 +211,11 @@ saveForm = async function () {
   const f = F(); if (!f || f.kind !== 'plan') return _saveFormPlan();
   const v = f.fv, err = m => { f.err = m; render(); }, list = f.edit ? (v.ani || []).map(anByName).filter(Boolean) : tgt();
   if (v.pk == null) return err(L('Wybierz, co robić', 'Выбери, что делать', 'Choose what to do'));
+  if (v.sample) {
+    const mat = (v.smat || []).filter(x => typeof x === 'string' ? x.trim() : true);
+    if (!mat.length) return err(L('Wybierz materiał', 'Выбери материал', 'Choose the material'));
+    v.pk = 2; v.pname = L('Próbka do badania', 'Проба на анализ', 'Lab sample') + ': ' + pick('smat', mat) + (String(v.slab || '').trim() ? ' → ' + String(v.slab).trim() : '');
+  }
   if (v.pk === 2 && !String(v.pname || '').trim()) return err(L('Podaj nazwę', 'Укажи название', 'Enter the name'));
   if (v.pk === 4) {
     if (!/^[1-9]\d{0,3}$/.test(v.gap) || ![0,1,2].includes(v.gapUnit) || !Number.isFinite(pDay(v.s)))
@@ -219,6 +234,7 @@ saveForm = async function () {
   const keep = {5: ['gap','gapUnit','s'], 0: ['d'], 1: ['from', 'to'], 2: ['wd', 's', 'until'], 3: ['md', 's', 'until'], 4: ['n', 'unit', 's', 'until', 'freqmode', 'times_per']}[v.pm];
   const o = {pk: v.pk, pm: v.pm, ani: list.map(a => a.name)};
   if (v.pk === 2) o.pname = String(v.pname).trim(); if (v.pk === 1) o.wu = v.wu || 'kg';
+  if (v.sample && v.pk === 2) o.sample = {mat: (v.smat || []).filter(x => typeof x === 'string' ? x.trim() : true), lab: String(v.slab || '').trim()};
   for (const k of keep) if (v[k] != null && v[k] !== '') o[k] = ['md', 'n', 'times_per'].includes(k) ? Math.max(1, Math.round(num(v[k]) || 1)) : v[k];
   if (v.pm === 4 && v.freqmode === 1) o.n = 1; else { delete o.times_per; delete o.freqmode; }
   const p = f.target === 'place' ? plById(f.plc) : null; if (p) o.place = p.name; else if (f.edit && v.place) o.place = v.place;
