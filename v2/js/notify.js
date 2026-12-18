@@ -358,9 +358,11 @@ recCard = function () {
   if (j >= 0) return h.slice(0, j) + b + h.slice(j);
   const k = h.indexOf('</div><div class="cbar">'); return k >= 0 ? h.slice(0, k) + b + h.slice(k) : h;
 };
-// at the end of a card's scrolling content
+// before the card's «Dziennik» / «Ostatnie wpisy» section (18.12.2026); without one — at the end of the card's scrolling content
 function ntfAtEnd(h, block) {
-  const i = h.indexOf('<div class="scroll">'); if (i < 0 || !block) return h;
+  if (!block) return h;
+  for (const n of [L('Dziennik', 'Журнал', 'Journal'), L('Ostatnie wpisy', 'Последние записи', 'Latest records')]) { const j = h.lastIndexOf(`<div class="sec"><span>${n}</span>`); if (j >= 0) return h.slice(0, j) + block + h.slice(j); }
+  const i = h.indexOf('<div class="scroll">'); if (i < 0) return h;
   const re = /<\/?div\b/g; re.lastIndex = i; let d = 0, m;
   while ((m = re.exec(h))) { d += m[0] === '<div' ? 1 : -1; if (!d) return h.slice(0, m.index) + block + h.slice(m.index); }
   return h;
