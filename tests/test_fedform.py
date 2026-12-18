@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
     assert p.locator('.fdlast').count() == 0
     # the plan with the default food
-    click(p, '[data-add=an]'); click(p, '[data-kind=plan]'); click(p, '[data-fv=pk][data-i="3"]')
+    click(p, '[data-add=an]'); click(p, '[data-plg=keep]'); click(p, '[data-fv=pk][data-i="3"]')
     assert p.locator('.fdplan .fdfood').count() == 1
     assert p.locator('[data-fv=fsize]').count() == 0 and p.locator('[data-fv=fstate]').count() == 0  # no food → no size, no state
     assert [x.get_attribute('data-fqu') for x in p.locator('[data-fqu]').all()] == ['g', 'kg', 'szt'] and p.locator('[data-fqu=g]').get_attribute('aria-pressed') == 'true'

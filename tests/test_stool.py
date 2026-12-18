@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     p.wait_for_timeout(250)
     shot(p,"stool_320")
     p.set_viewport_size({"width":390,"height":844})
-    click(p,'[data-add=an]'); click(p,'[data-kind=plan]')
+    click(p,'[data-add=an]'); click(p,'[data-plg=health]')
     click(p,'[data-fv=pk][data-i="4"]')
     shot(p,'stool_plan')
     p.fill('[data-in="fv.s"]',p.evaluate('ymd(dPlus(today0(),-35))'))

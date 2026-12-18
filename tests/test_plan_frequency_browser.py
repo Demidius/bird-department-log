@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     p = page(browser)
     aid = p.evaluate("D.an.find(a => a.status !== 'out' && !a.grp).id")
     p.evaluate("id => go({scr: 'card', ani: id})", aid)
-    click(p, '[data-add=an]'); click(p, '[data-kind=plan]')
+    click(p, '[data-add=an]'); click(p, '[data-plg=health]')
     click(p, '[data-fv=pk][data-i="0"]')
     if p.locator('.dd-btn').count(): p.locator('.dd-btn').last.click()
     click(p, '[data-fv=pm][data-i="4"]')

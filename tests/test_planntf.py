@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     p.evaluate("window.__PROTO = {}")
     a1 = p.evaluate("D.an.find(a => a.status !== 'out' && !a.grp).id")
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
-    click(p, '[data-add=an]'); click(p, '[data-kind=plan]'); click(p, '[data-fv=pk][data-i="0"]'); click(p, '[data-fv=pm][data-i="0"]')
+    click(p, '[data-add=an]'); click(p, '[data-plg=health]'); click(p, '[data-fv=pk][data-i="0"]'); click(p, '[data-fv=pm][data-i="0"]')
     p.fill('[data-in="fv.d"]', datetime.date.today().isoformat())
     click(p, '.ntform [data-ntc]'); assert p.locator('[data-pn-form][aria-pressed=false]').count() == 1
     click(p, '[data-pn-form]'); p.fill('[data-pn-at]', '07:45'); p.locator('[data-pn-at]').dispatch_event('change'); p.wait_for_timeout(200)

@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     a0 = p.evaluate("D.an.find(a => a.status !== 'out' && !a.grp).id"); p.evaluate("id => go({scr: 'card', ani: id})", a0); p.wait_for_timeout(300)
     p.locator('[data-add=an]').click(); p.wait_for_timeout(200)
     assert p.locator('.kwcats .kwcat').count() == 4 and p.locator('[data-kwq]').count() == 1
-    assert p.locator('.bl-sheet [data-kind]:not(.kwtask)').count() == 0 and p.locator('.kwtask[data-kind=plan]').count() == 1, 'level 1: the «Zadanie» tile and the categories'
+    assert p.locator('.bl-sheet [data-kind], .bl-sheet [data-plg]').count() == 0, 'level 1: only the categories'
     assert p.locator('.kwfav').count() == 0 and p.locator('.kwtip').count() == 1
     # a category opens its buttons; back returns
     p.locator('[data-kwcat=health]').click(); p.wait_for_timeout(150)

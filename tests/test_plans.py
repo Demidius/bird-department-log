@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     res = p.evaluate("id => [plById(id), ...plDesc(id)].flatMap(anOfPlace).map(a => a.id)", pid)
     # 1) weighing of the enclosure, every month — the whole month
     p.evaluate("id => go({scr: 'pcard', plc: id})", pid); p.wait_for_timeout(200)
-    click(p, '[data-add=pl]'); click(p, '[data-kind=plan]')
+    click(p, '[data-add=pl]'); click(p, '[data-plg=health]')
     click(p, '[data-fv=pk][data-i="1"]')
     if p.locator('.dd-btn').count():  # «When» is a drop-down (a long option): a short list has no search box
         p.locator('.dd-btn').last.click(); p.wait_for_timeout(150); assert p.locator('.dd.open .dd-q').count() == 0; shot(p, 'pn0_when_list')
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     # 2) one-day bath for one animal today → «Needs action»; done → gone
     a1 = p.evaluate("D.an.find(a => a.status !== 'out' && !a.grp && !isMammal(spBy(a.species_id))).id")
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200)
-    click(p, '[data-add=an]'); click(p, '[data-kind=plan]'); click(p, '[data-fv=pk][data-i="0"]'); click(p, '[data-fv=pm][data-i="0"]')
+    click(p, '[data-add=an]'); click(p, '[data-plg=health]'); click(p, '[data-fv=pk][data-i="0"]'); click(p, '[data-fv=pm][data-i="0"]')
     p.fill('[data-in="fv.d"]', datetime.date.today().isoformat()); click(p, '[data-save]', t=600)
     p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(300)
     t = tasks(p); assert len(t) == 1 and t[0][1] is True, t
