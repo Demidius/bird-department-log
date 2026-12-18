@@ -71,3 +71,5 @@ notify_pause (user_id → profiles cascade pk default auth.uid(), until timestam
 
 feedback_comments.edited_at (20261217_feedback_comment_edit.sql): автор с правом записи меняет только body (триггер feedback_comment_edited ставит edited_at при смене текста) и удаляет свой комментарий; администратор удаляет любой. Фото, обращение и автор не меняются.
 feedback_watches: user_id по умолчанию auth.uid(), task_id с каскадным удалением, NULL только для администратора (весь раздел). Только свои подписки. app.queue_feedback_alert собирает для feedback_alerts по одному событию на получателя без автора действия и аккаунтов в отпуске. Доступ к очереди имеет только сервер. notify проверяет роль для общей подписки, активность и паузу, ссылка ?n=feedback:<uuid>.
+
+card_tags (id, department, name 1–40 unique в отделе без регистра, color 0–7, sort, created_by, created_at) — теги карточек отдела (20261218_card_tags.sql): читают все с доступом к отделу, staff / admin создают, меняют name / color / sort и удаляют; удаление снимает тег со всех карточек (триггер card_tag_gone, security definer). collection.tags uuid[] — теги карточки. Realtime: card_tags.

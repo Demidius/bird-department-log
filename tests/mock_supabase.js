@@ -4,7 +4,7 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
+  const db = {card_tags: [], feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
@@ -28,7 +28,7 @@
     if (table === 'department_preferences' || table === 'push_devices') return row.user_id === uidNow() && !!roleOf(uidNow());
     const user = db.profiles.find(p => p.id === uidNow()), grants = user?.departments ?? ['ptaszarnia'];
     const muted = db.department_preferences.find(p => p.user_id === uidNow())?.muted || [];
-    if (['collection','enclosures','records','drugs','change_log'].includes(table)) {
+    if (['collection','enclosures','records','drugs','change_log','card_tags'].includes(table)) {
       const scope = row.department || 'ptaszarnia';
       return canRead() && grants.includes(scope) && (grants.length === 1 || !muted.includes(scope));
     }
@@ -45,11 +45,12 @@
     if (table === 'push_devices') return row.user_id === uidNow();
     if (table === 'app_settings' || table === 'report_subs') return isAdmin();
     if (table === 'photos') return canWrite(); // only pos (column grant in the database)
-    if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs') return canWrite();
+    if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'card_tags') return canWrite();
     return false;
   }
   function mayDelete(table, row) {
     if (table==='feedback_watches') return row.user_id===uidNow();
+    if (table === 'card_tags') return canWrite();
     if (table === 'feedback_tasks') return isAdmin() || canWrite() && row.created_by === uidNow();
     if (table === 'feedback_comments') return (canWrite() && row.created_by === uidNow()) || isAdmin();
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
@@ -118,6 +119,7 @@
         if (this.t === 'report_subs') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; row.created_by = uidNow(); T.push(row); return this.out([row]); }
         if (this.t === 'app_settings') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; if (T.some(r => r.key === row.key)) return {data: null, error: err('23505', 'duplicate key value')}; T.push(row); return this.out([row]); }
         if (this.t === 'profiles' || !canWrite() || row.created_by !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')};
+        if (this.t === 'card_tags' && T.some(r => (r.department || 'ptaszarnia') === (row.department || 'ptaszarnia') && r.name.trim().toLowerCase() === String(row.name || '').trim().toLowerCase())) return {data: null, error: err('23505', 'duplicate key value')};
         if ((this.t === 'collection' || this.t === 'enclosures') && T.some(r => r.name.trim().toLowerCase() === row.name.trim().toLowerCase())) return {data: null, error: err('23505', 'duplicate key value')};
         if (this.t === 'photos' && row.path.split('/')[0] !== uidNow()) return {data: null, error: err('42501', 'rls')};
         if (this.t === 'records' && (!REC_TYPES.includes(row.type) || !String(row.bird || '').trim())) return {data: null, error: err('23514', 'check constraint')};
@@ -147,6 +149,7 @@
         for (const r of rows) {
           T.splice(T.indexOf(r), 1);
           if (this.t === 'feedback_tasks') db.feedback_comments = db.feedback_comments.filter(c => c.task_id !== r.id);
+          if (this.t === 'card_tags') db.collection.forEach(a => { if (Array.isArray(a.tags)) a.tags = a.tags.filter(x => x !== r.id); }); // trigger card_tag_gone
           const ot = {records: 'record', collection: 'bird', species: 'species', enclosures: 'encl', drugs: 'drug'}[this.t];
           if (ot) db.photos = db.photos.filter(p => !(p.owner_type === ot && p.owner_id === r.id));
         }
