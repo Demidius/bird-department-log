@@ -71,7 +71,7 @@ taskHTML = function (x) {
   if (!w || !canWrite()) return h;
   const singleWatch = activeWatches().filter(y => y.r.department === w.department && key(y.r.bird) === key(w.bird)).length === 1;
   const last = D.rec.filter(r => r.k === 'score' && r.department === w.department && key(r.bird) === key(w.bird)
-    && r.at >= w.at && r.at >= today0() && r.at <= Date.now() && (r.f.of === w.id || (!r.f.of && singleWatch)))
+    && r.at >= w.at && r.at >= today0() && r.at <= Date.now() && (r.f.of === w.id || (!r.f.of && !r.f.scales && !w.f.scales && singleWatch)))
     .sort((a, b) => b.at - a.at)[0];
   if (!last) return h;
   const undo = canEditRec(last) ? `<button class="bl-btn undodose" data-undorec="${esc(last.id)}" aria-label="${L('Cofnij ostatnią ocenę', 'Отменить последнюю оценку', 'Undo last score')}">${ic('back', 16)}<span>${L('Cofnij', 'Отменить', 'Undo')}</span></button>` : '';

@@ -222,7 +222,7 @@ document.addEventListener('click', async e => {
     else fv[k] = fv[k] === +d.i && k !== 'cnt' ? null : +d.i;
     return render();
   }
-  if (d.pv && f) { setP(f, `pa.${d.pv}.v`, +d.n); return render(); }
+  // Per-animal observation responses are handled by scClick.
   if (d.pa && f) { setP(f, `pa.${d.pa}.open`, !getP(f, `pa.${d.pa}.open`)); return render(); }
   if (d.showat && f) { f.showAt = 1; f.at = f.at || localDT(Date.now()); return render(); }
   if (d.medtoggle && f) { f.medOpen = !f.medOpen; return render(); }
@@ -246,7 +246,8 @@ document.addEventListener('click', async e => {
   // quick actions from "Now" and cards
   if (d.dose) { const r = D.rec.find(x => x.id === d.dose); return quick('tdose', r, clean({drug: r.f.drug, dose: r.f.dose, route: r.f.route, rx: r.id})); }
   if (d.undorec) { try { await dropRecord(d.undorec); toast(L('Cofnięto', 'Отменено', 'Undone')); } catch (x) { toast(errText(x)); } return render(); }
-  if (d.score) { const r = D.rec.find(x => x.id === d.score); return quick('score', r, {v: +d.n, of: r.id}); }
+  if (d.score) return scOpen(d.score);
+  if (f && (d.scAnswer != null || d.scRemove != null || d.scMore)) return scClick(d,f);
   if (d.deptdone) { const r = D.rec.find(x => x.id === d.deptdone); return quick('dept', r, clean({kind: r.f.kind, rep: 1}), r.note); }
   if (d.tmenu) { st.tmenu = d.tmenu; st.tend = 0; st.tendv = {}; return render(); }
   if (d.tend) { st.tend = 1; return render(); }

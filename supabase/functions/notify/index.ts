@@ -90,7 +90,8 @@ function observation(w: World, r: Rec): Task | null {
   if (subj.some((x) => x.k === "wend" && x.at > r.at && (!x.f.of || x.f.of === r.id))) return null;
   const n = [3, 7, 14, 0][r.f.until ?? 3] || 0, end = n ? midnight(r.at) + n * DAY : null;
   if (end && end <= w.t0) return null;
-  const scores = subj.filter((x) => x.k === "score" && x.at >= r.at).sort((a, b) => a.at - b.at), todays = scores.filter((x) => x.at >= w.t0).length;
+  const scores = subj.filter((x) => x.k === "score" && x.at >= r.at &&
+    (x.f.of ? x.f.of === r.id : !x.f.scales && !r.f.scales)).sort((a, b) => a.at - b.at), todays = scores.filter((x) => x.at >= w.t0).length;
   const fq = r.f.freq ?? 3, per = fq === 0 ? 3 : 1, every = fq === 4 ? 2 : fq === 5 ? 7 : 1;
   const last = scores.length ? scores[scores.length - 1].at : r.at - every * DAY;
   const dueToday = every > 1 ? w.t0 - midnight(last) >= every * DAY : todays < per;

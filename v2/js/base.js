@@ -89,6 +89,7 @@ const errText = e => {
 };
 // one record; kind may be new (stored as obs + f.k)
 async function addRecord(kind, bird, sp, f, note, at, id = uuid(), department) {
+  if (kind === 'watch' || kind === 'score') scReport(f);
   const native = NATIVE.includes(kind);
   const target = f?.place ? plByName(f.place) : anByName(bird);
   const row = {id, department: writeDepartment(department || target?.department, st.add), type: native ? kind : 'obs', species_id: sp || null, bird: bird || '—', event_at: new Date(at || Date.now()).toISOString(),
@@ -97,6 +98,7 @@ async function addRecord(kind, bird, sp, f, note, at, id = uuid(), department) {
   D.rec.push(x); return x;
 }
 async function updateRecord(r, f, note, at) {
+  if (r.k === 'watch' || r.k === 'score') scReport(f);
   const row = {f: r.type === 'obs' && r.k !== 'obs' ? Object.assign({k: r.k}, f) : f, note: note ?? r.note, event_at: new Date(at || r.at).toISOString()};
   const x = fromRec(must(await sb.from('records').update(row).eq('id', r.id).select().single()));
   D.rec[D.rec.findIndex(y => y.id === r.id)] = x; return x;

@@ -53,10 +53,11 @@ with sync_playwright() as pw:
     assert all(p.evaluate("id => recsOf(anById(id)).some(r => r.k === 'env' && r.f.via)", a) for a in res)
     # 4) scores in the list: only animals with a score get a record
     click(p, '[data-add=pl]'); click(p, '[data-kind=score]')
-    assert p.locator('.pll .plk .bl-score').count() == len(res)
-    click(p, f'[data-pv="{res[0]}"][data-n="4"]'); click(p, f'[data-pv="{res[1]}"][data-n="2"]'); click(p, '[data-save]', t=700)
-    sc = p.evaluate("n => __mock.db.records.filter(r => (r.f || {}).k === 'score' && r.f.via === n).map(r => r.f.v).sort()", pname)
-    assert sc == [2, 4], sc
+    p.select_option('[data-scale]', 'leg')
+    assert p.locator('.pll .plk .sc-options').count() == len(res)
+    click(p, f'[data-animal="{res[0]}"][data-index="0"]'); click(p, f'[data-animal="{res[1]}"][data-index="2"]'); click(p, '[data-save]', t=700)
+    sc = p.evaluate("n => __mock.db.records.filter(r => (r.f || {}).k === 'score' && r.f.via === n).map(r => r.f.ratings[0]).sort()", pname)
+    assert sc == [0, 2], sc
     # 5) temperature: no list
     click(p, '[data-add=pl]'); click(p, '[data-kind=temp]'); assert p.locator('.pll').count() == 0
     b.close()

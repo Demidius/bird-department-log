@@ -252,7 +252,7 @@ async function arrSave() {
         origin: String(v.org || '').trim() || (v.from != null ? pick('from', v.from) : ''), encl: v.to, encl_at: new Date(at).toISOString(), status: 'active'}), true);
       ans.push(a.id);
       if (mode !== 'none') made.push(await addRecord('arrive', a.name, sp.id, clean({from: v.from, org: v.org, to: v.to, nt: mode === 'd' ? 1 : undefined}), f.note.trim(), at));
-      if (v.quar) made.push(await addRecord('watch', a.name, sp.id, {why: 3, freq: 3, until: 3}, '', mode === 'none' ? Date.now() : at));
+      if (v.quar) made.push(await addRecord('watch', a.name, sp.id, {why: 3, freq: 3, until: 3, scales: scCurrent(f)}, '', mode === 'none' ? Date.now() : at));
     }
     const arr = made.filter(x => x.k === 'arrive');
     for (const file of f.files || []) { if (arr.length) for (const r of arr) await uploadPhoto(file, 'record', r.id).catch(() => {}); else for (const id of ans) await uploadPhoto(file, 'bird', id).catch(() => {}); }
@@ -537,7 +537,7 @@ taskCards = function () {
   for (const x of T) {
     if (x.rx) x.doneToday = x.act === 'dosed';
     else if (x.rec && x.actions) x.doneToday = !x.need && x.actions.includes('class="doneln"');
-    else if (x.watch) x.doneToday = x.act !== 'score' && D.rec.some(d => d.k === 'score' && key(d.bird) === key(x.watch.bird) && d.at >= t0 && d.at >= x.watch.at);
+    else if (x.watch) x.doneToday = x.act !== 'score' && D.rec.some(d => scMatches(d, x.watch) && d.at >= t0);
     if (x.doneToday) { x.need = false; x.when = ''; }
   }
   return T;

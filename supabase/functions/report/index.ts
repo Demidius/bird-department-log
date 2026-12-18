@@ -55,10 +55,14 @@ const TYPES: [string, [string, string, string]][] = [
 ];
 const depName = (lang: Lang, d: string) => d === "cites" ? "CITES" : L(lang, "Ptaszarnia", "Птичник", "Bird House");
 const ATE = ["0%", "25%", "50%", "75%", "100%"];
-function detail(r: Row): string {
+function detail(r: Row, lang: Lang): string {
   const f = r.f || {}, k = r.k, x: string[] = [];
   if (f.drug) x.push([f.drug, f.dose].filter(Boolean).join(" "));
   if (f.w != null && f.w !== "") x.push(`${f.w} ${f.wu || "kg"}`);
+  if ((k === "watch" || k === "score") && Array.isArray(f.scaleText)) {
+    const label = f.scaleText[lang === "ru" ? 1 : lang === "en" ? 2 : 0];
+    if (typeof label === "string") x.push(label);
+  }
   if (k === "score" && f.v) x.push(`${f.v}/5`);
   if (k === "fed") { if (f.food) x.push(String(f.food) + (f.fqty ? (f.fqu === "szt" ? ` ×${f.fqty}` : ` ${f.fqty} ${f.fqu === "kg" ? "kg" : "g"}`) : "")); if (ATE[f.ate]) x.push(ATE[f.ate]); }
   if (k === "expo" && (f.from || f.to)) x.push(`${f.from || "?"} → ${f.to || "?"}`);
@@ -192,7 +196,7 @@ function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end
         const clock = r.f?.nt ? "" : hm(r.at);
         const when = (multiDay ? dmy(r.at) + " " : "") + clock;
         const title = r.k === "obs" ? tr("Obserwacja", "Наблюдение", "Observation") : kindName(lang, r.k);
-        const det = detail(r), by = common ? "" : author(r);
+        const det = detail(r, lang), by = common ? "" : author(r);
         const note = String(r.note || "");
         // Drop only the exact repeated drug prefix in the display, not in the journal.
         const rest = r.k === "tdose" && det && note.startsWith(det + " ") ? note.slice(det.length + 1) : note;

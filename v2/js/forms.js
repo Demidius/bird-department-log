@@ -28,11 +28,10 @@ const FS = () => {
   const m = tgtMammal();
   return {
     injury: [['chips', 'what', L('Co się stało', 'Что случилось', 'What happened'), m ? 'inj_what_m' : 'inj_what', 1], ['chips', 'where', L('Gdzie', 'Где', 'Where'), m ? 'where_m' : 'where', 1], ['chips', 'sev', L('Jak poważnie', 'Насколько серьёзно', 'How serious'), 'sev'],
-      ['toggle', 'watch', L('Postaw pod obserwację', 'Поставить на наблюдение', 'Put under observation'), L('codziennie, ocena 1–5', 'каждый день, оценка 1–5', 'daily, score 1–5')]],
+      ['toggle', 'watch', L('Postaw pod obserwację', 'Поставить на наблюдение', 'Put under observation'), L('codziennie przez 7 dni', 'ежедневно 7 дней', 'daily for 7 days')], ['scales', 'scales']],
     proc: [['chips', 'kind', L('Zabieg', 'Процедура', 'Procedure'), m ? 'proc_m' : 'proc', 1, 'x'], ['weight', 'w', L('Masa', 'Вес', 'Weight')], ['staff', 'by', L('Kto wykonał', 'Кто проводил', 'Done by')], ['chips', 'res', L('Wynik', 'Результат', 'Result'), 'res']],
     obs: [['chips', 'beh', L('Co zauważono', 'Что заметили', 'What was seen'), 'beh', 1], ['chips', 'tone', L('Ocena', 'Оценка', 'Assessment'), 'tone']],
-    watch: [['chips', 'why', L('Powód', 'Причина', 'Reason'), 'why_w'], ['chips', 'freq', L('Jak często', 'Как часто', 'How often'), 'freq_w'], ['chips', 'until', L('Jak długo', 'Как долго', 'How long'), 'until'],
-      ['auto', '', L('Skala oceny', 'Шкала оценки', 'Score scale'), L('1 — źle … 5 — norma', '1 — плохо … 5 — норма', '1 — bad … 5 — normal')]],
+    watch: [['chips', 'why', L('Powód', 'Причина', 'Reason'), 'why_w'], ['scales', 'scales'], ['chips', 'freq', L('Jak często', 'Как часто', 'How often'), 'freq_w'], ['chips', 'until', L('Jak długo', 'Как долго', 'How long'), 'until']],
     score: [['score', 'v', L('Ocena dziś', 'Оценка сегодня', 'Score today')], ['chips', 'slot', L('Pora', 'Время суток', 'Time of day'), 'slot']],
     mate: [['partner', 'with', L('Z kim', 'С кем', 'With whom')], ['chips', 'seen', L('Co widziano', 'Что видели', 'What was seen'), 'seen']],
     lay: [['num', 'n', L('Ile jaj', 'Сколько яиц', 'How many eggs'), '1'], ['chips', 'nest', L('Gdzie', 'Где', 'Where'), 'nest'], ['chips', 'cond', L('Stan jaj', 'Состояние', 'Condition'), 'egg', 1], ['chips', 'next', L('Co dalej', 'Что дальше', 'What next'), 'eggnext']],
@@ -61,6 +60,8 @@ function fieldHTML(x) {
   const own = other ? (Array.isArray(v) ? v.find(i => typeof i === 'string') : typeof v === 'string' ? v : '') || '' : '';
   const ownIn = other ? `<input class="inp chipx" data-fvx="${k}" data-m="${multi ? 1 : ''}" value="${esc(own)}" maxlength="80" placeholder="${L('Inny — wpisz…', 'Другое — впиши…', 'Other — type…')}" aria-label="${L('Inny wariant', 'Свой вариант', 'Own variant')}">` : '';
   // Keep index 3 readable on old arrivals. New custom sources use the institution field.
+  if (type === 'scales') return f.kind === 'watch' || (f.fv.watch && !f.edit) ? scPicker(f) : '';
+  if (type === 'score' && !scLegacy(f)) return scScoreFields(f);
   if (type === 'chips') return fld(lab, `<div class="bl-chips">${OPT[o]().map((t, i) => o === 'from' && i === 3 ? '' : `<button class="bl-chip phrase" data-fv="${k}" data-i="${i}" data-m="${multi ? 1 : ''}" aria-pressed="${multi ? !!(v && v.includes(i)) : v === i}">${esc(t)}</button>`).join('')}${ownIn}</div>`);
   if (type === 'toggle') return `<button class="tgl2 ${v ? 'on' : ''}" data-fv="${k}" data-i="t"><span class="box">${v ? ic('check', 14, 3) : ''}</span><span><b>${lab}</b><small>${o}</small></span></button>`;
   if (type === 'text') return fld(lab, inpt('fv.' + k, v, o));
@@ -69,7 +70,6 @@ function fieldHTML(x) {
   const units = `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(f.fv.wu || 'kg') === u}">${u}</button>`).join('')}</div>`;
   if (type === 'weight' && f.target === 'multi') return fld(`${lab} <i class="opt">— ${L('dla każdego', 'для каждого', 'for each')}</i> ${units}`, `<div class="injl">${tgt().map(a => `<div class="inj"><div class="injh"><span class="bl-av sm2">${esc(anInit(a))}</span><b>${esc(suffix(a) || anTitle(a))}</b><span class="win">${inpt(`pa.${a.id}.w`, getP(f, `pa.${a.id}.w`), '0,00', 'inputmode="decimal"')}<em>${f.fv.wu || 'kg'}</em></span></div></div>`).join('')}</div>`);
   if (type === 'weight') return fld(lab, `<div class="numrow">${inpt('fv.w', v, '0,00', 'inputmode="decimal"')}${units}</div>`);
-  if (type === 'score' && f.target === 'multi') return fld(`${lab} <i class="opt">— ${L('dla każdego', 'для каждого', 'for each')}</i>`, `<div class="injl">${tgt().map(a => { const pv = getP(f, `pa.${a.id}.v`); return `<div class="inj"><div class="injh"><span class="bl-av sm2">${esc(anInit(a))}</span><b>${esc(suffix(a) || anTitle(a))}</b></div><div class="bl-score">${[1, 2, 3, 4, 5].map(n => `<button data-pv="${a.id}" data-n="${n}" aria-pressed="${pv === n}">${n}</button>`).join('')}</div></div>`; }).join('')}</div>`);
   if (type === 'score') return fld(lab, `<div class="bl-score">${[1, 2, 3, 4, 5].map(n => `<button data-fv="${k}" data-n="${n}" aria-pressed="${v === n}">${n}</button>`).join('')}</div>`);
   if (type === 'staff') return fld(lab, `<div class="bl-chips">${staffList().map(p => `<button class="bl-chip phrase" data-fv="${k}" data-pid="${p.id}" aria-pressed="${!!(v && v.includes(p.id))}">${p.id === me ? L('Ja · ', 'Я · ', 'Me · ') : ''}${esc(p.display_name || p.login)}</button>`).join('')}</div>`);
   if (type === 'partner') { const a = tgt()[0]; if (!a) return ''; const cand = anActive().filter(x => x.species_id === a.species_id && x.id !== a.id && !st.multi.has(x.id));
@@ -166,7 +166,7 @@ function freeForm() {
 }
 function genericForm() {
   const f = F();
-  return `<div class="formbody">${f.target === 'dept' ? '' : targetChip(!!f.edit)}${(FS()[f.kind] || []).filter(x => !(f.edit && ['kid', 'watch'].includes(x[1]))).map(fieldHTML).join('')}
+  return `<div class="formbody">${f.target === 'dept' ? '' : targetChip(!!f.edit || !!(f.kind === 'score' && f.fv.of))}${(FS()[f.kind] || []).filter(x => !(f.edit && ['kid', 'watch'].includes(x[1]))).map(fieldHTML).join('')}
   <label class="bl-field"><span>${descLbl()}</span>${area('note', f.note)}</label>${perAnimal()}${whenPhoto()}</div>${saveBtn()}`;
 }
 function arriveForm() {
@@ -191,7 +191,7 @@ function arriveForm() {
   ${fieldHTML(['text', 'org', L('Instytucja / osoba', 'Организация / человек', 'Institution / person'), L('np. ZOO Wrocław', 'напр. ZOO Wrocław', 'e.g. ZOO Wrocław')])}</section>
   <section class="arrcard">${fld(L('Dokąd', 'Куда', 'Where to'), many && !dep ? `<p class="tip">${L('Najpierw wybierz dział', 'Сначала выбери отдел', 'Choose the department first')}</p>`
     : `<div class="dd arrto ${f.mv.open ? 'open' : ''}"><button type="button" class="dd-btn" data-mvopen="1" aria-expanded="${!!f.mv.open}"><span class="${to ? '' : 'dd-ph'}">${to ? esc(plName(to)) + (pkPath(to) ? `<small>${esc(pkPath(to))}</small>` : '') : L('Wybierz…', 'Выбрать…', 'Choose…')}</span>${ic('chev', 18, 2.4)}</button></div>${f.mv.open ? pkTree(f.mv, []) : ''}`)}</section>
-  <section class="arrcard tg">${fieldHTML(['toggle', 'quar', L('Pod obserwacją', 'На наблюдение', 'Under observation'), L('codziennie, ocena 1–5, do odwołania', 'каждый день, оценка 1–5, до отмены', 'daily, score 1–5, until cancelled')])}</section>
+  <section class="arrcard tg">${fieldHTML(['toggle', 'quar', L('Pod obserwacją', 'На наблюдение', 'Under observation'), L('codziennie do odwołania', 'ежедневно до отмены', 'daily until cancelled')])}${f.fv.quar ? scPicker(f) : ''}</section>
   <section class="arrcard"><label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note)}</label></section>
   <section class="arrcard">${whenPhoto()}</section></div>${saveBtn(L('Zapisz i utwórz kartę', 'Сохранить и создать карточку', 'Save and create the card'))}`;
 }
@@ -247,7 +247,7 @@ async function saveForm() {
   if (k === 'expo' && !f.mv.to) return err(L('Wybierz, dokąd', 'Выбери, куда', 'Choose where to'));
   if (k === 'dept' && !f.note.trim() && f.fv.kind == null) return err(L('Dodaj opis', 'Добавь описание', 'Add a description'));
   if (k === 'obs' && !f.note.trim() && !(f.fv.beh || []).length && f.fv.tone == null) return err(L('Dodaj opis', 'Добавь описание', 'Add a description'));
-  if (k === 'score' && f.target !== 'multi' && !f.fv.v) return err(L('Wybierz ocenę', 'Выбери оценку', 'Pick a score'));
+  if (scLegacy(f) && !f.fv.v) return err(L('Wybierz ocenę', 'Выбери оценку', 'Pick a score'));
   if (k === 'leave' && f.fv.why == null) return err(L('Wybierz powód', 'Выбери причину', 'Pick a reason'));
   if (!['dept'].includes(k) && f.target !== 'place' && !tgt().length) return err(L('Wybierz zwierzę', 'Выбери животное', 'Pick an animal'));
   f.busy = 1; f.err = ''; render();
@@ -267,7 +267,7 @@ async function saveForm() {
     else for (const a of tgt()) {
       const fv = buildF(), pa = (f.pa || {})[a.id] || {};
       if (multiId) fv.multiId = multiId;
-      if (f.target === 'multi') { if (pa.w != null && pa.w !== '') { fv.w = num(pa.w); fv.wu = f.fv.wu || 'kg'; } if (pa.v) fv.v = pa.v; if (pa.dose) fv.dose = pa.dose; }
+      if (f.target === 'multi') { if (pa.w != null && pa.w !== '') { fv.w = num(pa.w); fv.wu = f.fv.wu || 'kg'; } if (k === 'score') fv.ratings = pa.ratings; if (pa.dose) fv.dose = pa.dose; }
       if (k === 'tdose' && fv.rx) { const rx = D.rec.find(x => x.id === fv.rx); if (rx && key(rx.bird) !== key(a.name)) { const own = activeTreatments().find(x => key(x.r.bird) === key(a.name) && key(x.r.f.drug) === key(fv.drug)); if (own) fv.rx = own.r.id; else delete fv.rx; } }
       if (k === 'expo') {
         const mv = f.mv; Object.assign(fv, {from: anEncl(a) || '', to: mv.to, byId: mv.by, by: mv.by.map(nameOf)});
@@ -278,9 +278,11 @@ async function saveForm() {
           if (t < 2) { const col = t === 0 ? 'ring' : 'chip'; patches.push({id: a.id, prev: {[col]: a[col] || ''}}); await putAnimal(a.id, {[col]: val}); }
         }
       }
-      const r = await addRecord(k, a.name, a.species_id, clean(fv), fullNote(a, f), at); made.push(r);
+      if (k === 'injury') delete fv.scales;
+      if (k === 'score') delete fv.v;
+      const r = await addRecord(k, a.name, a.species_id, clean(fv), fullNote(a, f), at, undefined, k === 'score' && fv.of ? f.department : undefined); made.push(r);
       if (k === 'expo' && f.mv.proc.includes('check') && f.mv.inj[a.id] === 1) made.push(await addRecord('injury', a.name, a.species_id, {}, String(f.mv.injt[a.id] || '').trim() || L('Uraz przy przeniesieniu', 'Травма при переносе', 'Injury during the transfer'), at));
-      if (k === 'injury' && f.fv.watch) made.push(await addRecord('watch', a.name, a.species_id, {why: 0, freq: 3, until: 1}, '', at));
+      if (k === 'injury' && f.fv.watch) made.push(await addRecord('watch', a.name, a.species_id, {why: 0, freq: 3, until: 1, scales: scCurrent(f)}, '', at));
       if (k === 'leave') { patches.push({id: a.id, prev: {status: a.status || 'active'}}); await putAnimal(a.id, {status: 'out'}); }
     }
     for (const file of f.files || []) for (const r of made) await uploadPhoto(file, 'record', r.id).catch(() => {});
@@ -311,7 +313,7 @@ async function saveArrive() {
       const a = await putAnimal(id, clean({name, species_id: sp.id, sex: r.sex, ring: r.ring, grp: r.grp, arrived: ymd(at), origin: String(v.org || '').trim() || (v.from != null ? pick('from', v.from) : ''), encl: v.to, encl_at: new Date(at).toISOString(), status: 'active'}), true);
       ans.push(a.id);
       made.push(await addRecord('arrive', a.name, sp.id, clean({from: v.from, org: v.org, to: v.to}), f.note.trim(), at));
-      if (v.quar) made.push(await addRecord('watch', a.name, sp.id, {why: 3, freq: 3, until: 3}, '', at));
+      if (v.quar) made.push(await addRecord('watch', a.name, sp.id, {why: 3, freq: 3, until: 3, scales: scCurrent(f)}, '', at));
     }
     for (const file of f.files || []) for (const r of made.filter(x => x.k === 'arrive')) await uploadPhoto(file, 'record', r.id).catch(() => {});
     st.add = null; toast(L('Dodano kartę', 'Карточка создана', 'Card created'), {recs: made.map(r => r.id), ans});

@@ -58,7 +58,7 @@ const _mSheetLook = mSheet;
 mSheet = function () {
   if (st.msheet !== 'look') return _mSheetLook();
   if (!isAdmin()) { st.msheet = ''; return ''; }
-  const d = st.look || (st.look = {v: lookVal(), busy: 0, err: ''}), v = d.v, c = k => lookCss(v[k]);
+  const d = st.look || (st.look = {v: lookVal(), templates: scCatalog().filter(s => typeof s === 'object'), busy: 0, err: ''}), v = d.v, c = k => lookCss(v[k]);
   const sw = k => `<div class="lksw">${LOOK_C.map(([id, l, css]) => `<button class="lkc" data-lk="${k}" data-lv="${id}" aria-pressed="${v[k] === id}" aria-label="${l}" title="${l}" style="background:${css}"></button>`).join('')}<label class="lkc own ${/^#/.test(v[k]) ? 'on' : ''}" title="${L('Własny kolor', 'Свой цвет', 'Own colour')}" style="${/^#/.test(v[k]) ? `background:${v[k]}` : ''}">${/^#/.test(v[k]) ? '' : '+'}<input type="color" data-lkc="${k}" value="${/^#/.test(v[k]) ? v[k] : '#c2410c'}"></label></div>`;
   const prev = `<div class="lkprev"><div class="lkrec"><b>${L('Spodziewane wyklucie', 'Ожидается выклев', 'Expected hatching')}</b><span><em style="color:${c('sp')}">Bażanciak zielonoszyi</em> · ${L('samica', 'самка', 'female')}</span><span><em style="color:${c('pl')}">Woliera 4</em> · <em style="color:${c('dr')}">Meloksykam</em></span></div>
     <div class="lkcell"><b>11</b><span class="cal-counts"><span class="cal-count" style="color:${c('recNum')}"><span style="color:${c('recIcon')}">${ic('clipboard', 12, 2.3)}</span>2</span><span class="cal-count" style="color:${c('expIcon')}">${ic('clock', 12, 2.3)}1</span></span></div></div>`;
@@ -69,6 +69,7 @@ mSheet = function () {
   <div class="msec">${L('Listy wyboru', 'Списки выбора', 'Choice lists')}</div>
   <p class="tip">${L(`Przyciski wyboru zamieniają się w rozwijaną listę z wyszukiwaniem, gdy jest ich więcej niż ${v.ddMax} albo któryś jest dłuższy niż ${v.ddLen} znaków.`, `Кнопки выбора превращаются в выпадающий список с поиском, если их больше ${v.ddMax} или какая-то длиннее ${v.ddLen} символов.`, `Choice buttons turn into a drop-down list with search when there are more than ${v.ddMax} of them or one is longer than ${v.ddLen} characters.`)}</p>
   ${[['ddMax', L('Najwięcej przycisków', 'Максимум кнопок', 'Most buttons'), L('więcej — rozwijana lista', 'больше — выпадающий список', 'more — drop-down list')], ['ddLen', L('Najdłuższy przycisk, znaków', 'Самая длинная кнопка, символов', 'Longest button, characters'), L('dłuższy — rozwijana lista', 'длиннее — выпадающий список', 'longer — drop-down list')]].map(([k, l, sub]) => `<div class="lkrow lknum"><div class="lkh"><b>${l}</b><small>${sub}</small></div><div class="lkstep"><button class="bl-btn icon" data-lkn="${k}" data-step="-1" ${v[k] <= LOOK_N[k][1] ? 'disabled' : ''} aria-label="−">−</button><b>${v[k]}</b><button class="bl-btn icon" data-lkn="${k}" data-step="1" ${v[k] >= LOOK_N[k][2] ? 'disabled' : ''} aria-label="+">+</button></div></div>`).join('')}
+  ${scEditor(d)}
   ${d.err ? `<p class="err">${esc(d.err)}</p>` : ''}
   <div class="bl-row" style="gap:8px;margin-top:6px"><button class="bl-btn" style="flex:1" data-lookreset="1">${L('Domyślne', 'По умолчанию', 'Defaults')}</button><button class="bl-btn solid" style="flex:2;background:var(--fab);color:var(--on-fab)" data-looksave="1" ${d.busy ? 'disabled' : ''}>${d.busy ? L('Zapisuję…', 'Сохраняю…', 'Saving…') : L('Zapisz dla wszystkich', 'Сохранить для всех', 'Save for everyone')}</button></div></div></div>`;
 };
@@ -77,11 +78,13 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-msheet="look"]')) { st.look = null; return; } // main.js opens the window
   if (st.msheet !== 'look' || !st.look) return;
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); }, d = st.look;
+  const sc = t.closest('[data-sc-admin]');
+  if (sc) { stop(); if (!d.busy && isAdmin()) scAdmin(d,sc); return render(); }
   const b = t.closest('[data-lk]'); if (b) { stop(); d.v[b.dataset.lk] = b.dataset.lv; return render(); }
   const n = t.closest('[data-lkn]'); if (n) { stop(); const k = n.dataset.lkn, [, lo, hi] = LOOK_N[k]; d.v[k] = Math.min(hi, Math.max(lo, d.v[k] + +n.dataset.step)); return render(); }
   if (t.closest('[data-lookreset]')) { stop(); d.v = LOOK_DEF(); return render(); }
-  if (t.closest('[data-looksave]')) { stop(); if (d.busy) return; d.busy = 1; d.err = ''; render();
-    try { await lookSave(Object.assign({}, d.v)); st.msheet = ''; st.look = null; toast(L('Zapisano dla wszystkich', 'Сохранено для всех', 'Saved for everyone')); }
+  if (t.closest('[data-looksave]')) { stop(); if (d.busy || !isAdmin()) return; if (d.scDraft && !scAdmin(d)) return render(); d.busy = 1; d.err = ''; render();
+    try { await lookSave({...d.v, scales:d.templates}); st.msheet = ''; st.look = null; toast(L('Zapisano dla wszystkich', 'Сохранено для всех', 'Saved for everyone')); }
     catch (x) { d.busy = 0; d.err = errText(x); }
     return render(); }
 }, true);
