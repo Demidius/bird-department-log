@@ -47,19 +47,19 @@ recTitle = r => r.k === 'temp' && typeof r.f.t === 'number' ? `${kName('temp')}:
 const TPER = [[7, () => L('7 dni', '7 дней', '7 days')], [30, () => L('30 dni', '30 дней', '30 days')], [90, () => L('3 mies.', '3 мес.', '3 mo.')], [0, () => L('Wszystko', 'Всё', 'All')]];
 const TW = 340, TH = 150, TP = {l: 34, r: 10, t: 10, b: 22};
 function tempPts(p) {
-  const per = st.tper ?? 30, from = per ? today0() - (per - 1) * DAY : 0;
+  const per = 30, from = today0() - (per - 1) * DAY; // the card: the last month; other ranges in the chart sheet (charts.js)
   return tempRecs(p).filter(r => r.at >= from);
 }
 function tempGeom(pts) {
-  const per = st.tper ?? 30, x0 = per ? today0() - (per - 1) * DAY : pts[0].at, x1 = Math.max(Date.now(), pts[pts.length - 1].at), xs = Math.max(x1 - x0, DAY);
+  const per = 30, x0 = per ? today0() - (per - 1) * DAY : pts[0].at, x1 = Math.max(Date.now(), pts[pts.length - 1].at), xs = Math.max(x1 - x0, DAY);
   let lo = Math.min(...pts.map(r => r.f.t)), hi = Math.max(...pts.map(r => r.f.t));
   lo = Math.floor(lo - 1); hi = Math.ceil(hi + 1);
   const X = t => TP.l + (t - x0) / xs * (TW - TP.l - TP.r), Y = v => TP.t + (hi - v) / (hi - lo) * (TH - TP.t - TP.b);
   return {x0, x1, lo, hi, X, Y};
 }
 function tempChart(p) {
-  const all = tempRecs(p), pts = tempPts(p), per = st.tper ?? 30;
-  const segs = `<div class="bl-seg four tseg">${TPER.map(([d, l]) => `<button data-tper="${d}" aria-pressed="${per === d}">${l()}</button>`).join('')}</div>`;
+  const all = tempRecs(p), pts = tempPts(p);
+  const segs = `<div class="tsegl"><span>${L('Ostatnie 30 dni', 'Последние 30 дней', 'Last 30 days')}</span><button type="button" class="chexp" data-chopen="t:${p.id}" aria-label="${L('Rozwiń wykres', 'Развернуть график', 'Expand chart')}">${ic('expand', 15, 2.4)}<span>${L('Rozwiń', 'Развернуть', 'Expand')}</span></button></div>`;
   const add = canWrite() ? `<button class="secadd" data-tadd="${p.id}">${ic('plus', 15, 2.6)}${L('Podaj', 'Указать', 'Record')}</button>` : '';
   const head = `<div class="sec"><span>${L('Temperatura', 'Температура', 'Temperature')}</span>${add}</div>`;
   if (!all.length) return `${head}<p class="empty">${L('Brak pomiarów. Naciśnij „Podaj”, aby zapisać temperaturę.', 'Замеров пока нет. Нажми «Указать», чтобы записать температуру.', 'No readings yet. Tap “Record” to add the temperature.')}</p>`;
@@ -76,8 +76,8 @@ function tempChart(p) {
     <path class="tl" d="${path}"/>${pts.map(r => `<circle class="tm" cx="${g.X(r.at).toFixed(1)}" cy="${g.Y(r.f.t).toFixed(1)}" r="4"/>`).join('')}
     <rect class="thit" x="${TP.l}" y="0" width="${TW - TP.l - TP.r}" height="${TH - TP.b}"/></svg><div class="ttip" hidden></div>`;
   }
-  const rows = all.slice(-5).reverse().map(r => `<button class="trow2" data-rec="${r.id}"><b>${tFmt(r.f.t)}</b><span>${relDay(r.at)} ${fTime(r.at)}${r.note ? ' · ' + esc(r.note.slice(0, 60)) : ''}</span></button>`).join('');
-  return `${head}<div class="tbox g-keep"><div class="ttiles">${tiles.map(([a, b, c]) => `<div><span>${a}</span><b>${b}</b>${c ? `<small>${c}</small>` : ''}</div>`).join('')}</div>${segs}<div class="tchart">${svg}</div><div class="tlist">${rows}</div></div>`;
+  const rows = pts.slice(-5).reverse().map(r => `<button class="trow2" data-rec="${r.id}"><b>${tFmt(r.f.t)}</b><span>${relDay(r.at)} ${fTime(r.at)}${r.note ? ' · ' + esc(r.note.slice(0, 60)) : ''}</span></button>`).join('');
+  return `${head}<div class="tbox g-keep"><div class="ttiles">${tiles.map(([a, b, c]) => `<div><span>${a}</span><b>${b}</b>${c ? `<small>${c}</small>` : ''}</div>`).join('')}</div>${segs}<div class="tchart">${svg}</div><div class="tlist">${rows}</div><button type="button" class="chall" data-chopen="t:${p.id}">${L('Wszystkie pomiary', 'Все замеры', 'All readings')}: ${all.length}${ic('chev', 14, 2.6)}</button></div>`;
 }
 const _placeCardT = placeCard;
 placeCard = function () {

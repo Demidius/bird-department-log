@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         i = [k for k, s in enumerate(order) if s.startswith('Wykres masy')][0]
         assert order[i + 1].startswith('Zdjęcia'), order
         p.locator('[data-wcfold]').click(); p.wait_for_timeout(250)
-        assert p.locator('.wcbox .wcsvg').count() == 1 and p.locator('.wcsvg .wcd').count() == 4 and p.locator('.wcrow').count() == 4
+        assert p.locator('.wcbox .wcsvg').count() == 1 and p.locator('.wcsvg .wcd').count() == 3 and p.locator('.wcrow').count() == 3  # the last 30 days (charts.js); the weighing 30 days ago is in the sheet
         assert p.locator('.wcrow').first.inner_text().replace('\n', ' ').split()[-3:] == ['404', 'g', '+60'] or '+60' in p.locator('.wcrow').first.inner_text(), p.locator('.wcrow').first.inner_text()
         assert '320 g' in p.locator('.wcrows').inner_text()  # kg converted
         p.locator('.wcbox').scroll_into_view_if_needed(); shot(p, f'weightchart-{w}')
