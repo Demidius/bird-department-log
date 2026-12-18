@@ -833,9 +833,6 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 /* card tags (tags.js) */
 .tagc{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;background:color-mix(in srgb,var(--tc) 16%,var(--card));color:var(--tc);font:700 12px/1 var(--font-text);white-space:nowrap}
 [data-theme=dark] .tagc{background:color-mix(in srgb,var(--tc) 28%,var(--card));color:color-mix(in srgb,var(--tc) 55%,#fff)}
-.tagbox{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 2px 0}
-.tagadd{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 10px;border:1.5px dashed var(--line,currentColor);border-radius:999px;background:none;color:var(--muted);font:700 12.5px/1 var(--font-text);cursor:pointer}
-.tagpick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0;padding:10px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-card)}
 .bl-chip.tagopt{display:inline-flex;align-items:center;gap:4px;border-color:color-mix(in srgb,var(--tc) 45%,transparent);color:var(--tc)}
 .bl-chip.tagopt[aria-pressed=true]{background:var(--tc);border-color:var(--tc);color:#fff}
 .tagrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tagrow .tagc{min-height:20px;padding:0 7px;font-size:11px}
@@ -849,3 +846,17 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .tgname{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:4px 0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}.tgname b{font:700 15px/1.2 var(--font-text)}.tgname small{color:var(--muted);font:500 12px/1 var(--font-text)}
 .tgrow2 .bl-x.sm .bl-ico{transform:rotate(-90deg)}.tgrow2 .bl-x.sm.dn .bl-ico{transform:rotate(90deg)}.tgrow2 [data-tgdel] .bl-ico{transform:none}
 .tgrow2 .bl-x.sm:disabled{opacity:.3}
+/* tags: one row in the card, a sheet with checkboxes (tags.js) */
+.tagline{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:10px 0 0;padding:8px 12px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow-card);color:var(--muted);text-align:left;cursor:pointer}
+.tagline-l{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}.tagline-l em{font:600 14px/1.2 var(--font-text);font-style:normal;color:var(--muted)}
+.tagsheet{gap:10px}.tagsheet .kwsearch{margin:0}
+.tgpicks{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+.tgpick{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 12px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer}
+.tgpick[hidden]{display:none}
+.tgpick .box{flex:none;display:grid;place-items:center;width:24px;height:24px;border:2px solid var(--line,var(--muted));border-radius:7px;color:#fff}
+.tgpick.on .box{background:var(--tc);border-color:var(--tc)}
+.tgpick .tgdot2{flex:none;width:12px;height:12px;border-radius:50%;background:var(--tc)}
+.tgpick b{flex:1;font:700 15px/1.2 var(--font-text)}
+.tgpick.tgnew{background:none;border:1.5px dashed var(--line,currentColor);color:var(--accent)}
+.tgfoot{display:flex;align-items:center;justify-content:space-between;gap:10px}.tgfoot .bl-btn{min-width:140px;min-height:48px}
+.bl-chip.tagopt{background:color-mix(in srgb,var(--tc) 16%,var(--card))}

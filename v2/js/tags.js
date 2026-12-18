@@ -1,7 +1,7 @@
 // tags.js — card tags (owner's request, 18.12.2026). Each department has its own list (table card_tags: name, colour, sort);
 // an animal card holds several (collection.tags, ids). «Więcej → Tagi»: create, rename (tap the name), colour (tap the dot),
-// reorder (↑ ↓) and delete (it comes off every card — trigger card_tag_gone). The animal card shows its tags under the facts and
-// «+ Tag» toggles them; the animals list shows them on each row and filters by them (st.tagF). Without the table nothing shows.
+// reorder (↑ ↓) and delete (it comes off every card — trigger card_tag_gone). The animal card has one «Tagi» row; tapped, a sheet
+// lists every tag of the department with checkboxes, searches and creates a new one («Utwórz „…“»); the animals list shows them on each row and filters by them (st.tagF). Without the table nothing shows.
 let tagsOn = false;
 LOAD.card_tags = async () => { try { const r = await sb.from('card_tags').select('*').order('sort', {ascending: true}).range(0, 1999); tagsOn = !r.error; D.tags = r.data || []; } catch (x) { tagsOn = false; D.tags = []; } };
 D.tags = D.tags || [];
@@ -38,16 +38,41 @@ function tagsScreen() {
 const _nowScreenTg = nowScreen;
 nowScreen = function () { return st.scr === 'tags' ? tagsScreen() : _nowScreenTg(); };
 
-/* ---------- animal card: its tags, «+ Tag» ---------- */
+/* ---------- animal card: one «Tagi» row; tapped — a sheet with every tag of the department (owner's redesign, 18.12.2026) ---------- */
 const _animalCardTg = animalCard;
 animalCard = function () {
   const h = _animalCardTg(), a = anById(st.ani); if (!a || !tagsOn) return h;
-  const mine = anTags(a), all = tagsOfDep(a.department || 'ptaszarnia'), open = st.tagEdit === a.id, w = canWrite();
-  if (!mine.length && !w) return h;
-  const box = `<div class="tagbox">${mine.map(t => tagChip(t)).join('')}${w ? `<button class="tagadd" data-tagedit="${a.id}" aria-expanded="${open}">${ic(open ? 'check' : 'plus', 14, 2.6)}${open ? L('Gotowe', 'Готово', 'Done') : L('Tag', 'Тег', 'Tag')}</button>` : ''}</div>
-  ${open ? `<div class="tagpick">${all.map(t => { const on = (a.tags || []).includes(t.id); return `<button class="bl-chip phrase tagopt" style="--tc:${TAG_C[t.color] || TAG_C[0]}" data-tagtog="${t.id}" aria-pressed="${on}">${on ? ic('check', 13, 3) : ''}${esc(t.name)}</button>`; }).join('') || `<span class="tip">${L('Brak tagów w dziale', 'В отделе нет тегов', 'No tags in the department')}</span>`}<button class="lnkb" data-scr="tags">${L('Zarządzaj tagami', 'Управлять тегами', 'Manage tags')}</button></div>` : ''}`;
+  const mine = anTags(a), w = canWrite(); if (!mine.length && !w) return h;
+  const inner = `${ic('tag', 18)}<span class="tagline-l">${mine.length ? mine.map(t => tagChip(t)).join('') : `<em>${L('Dodaj tagi', 'Добавить теги', 'Add tags')}</em>`}</span>${w ? ic('chev', 16, 2.4) : ''}`;
+  const box = w ? `<button type="button" class="tagline" data-tagsheet="${a.id}" aria-label="${L('Tagi', 'Теги', 'Tags')}">${inner}</button>` : `<div class="tagline">${inner}</div>`;
   const i = h.indexOf('</dl>'); return i < 0 ? h : h.slice(0, i + 5) + box + h.slice(i + 5);
 };
+function tagSheet() {
+  const a = anById(st.tagSheet); if (!a) return '';
+  const dep = a.department || 'ptaszarnia', all = tagsOfDep(dep), q = st.tagQ || '';
+  const rows = all.map(t => { const on = (a.tags || []).includes(t.id);
+    return `<button type="button" class="tgpick${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-tagtog="${t.id}" data-tgn="${esc(key(t.name))}" style="--tc:${TAG_C[t.color] || TAG_C[0]}"><span class="box">${on ? ic('check', 14, 3) : ''}</span><i class="tgdot2"></i><b>${esc(t.name)}</b></button>`; }).join('');
+  return `<div class="scrim" data-tagclose="1"></div><div class="bl-sheet tagsheet" role="dialog" aria-label="${L('Tagi', 'Теги', 'Tags')}"><div class="grip"></div>
+  <div class="head"><h3>${ic('tag', 20)}${L('Tagi', 'Теги', 'Tags')}</h3><button class="bl-x" data-tagclose="1" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div>
+  <label class="kwsearch">${ic('search', 18)}<input class="inp" id="tagq" type="search" maxlength="40" value="${esc(q)}" placeholder="${L('Szukaj lub utwórz tag…', 'Найти или создать тег…', 'Find or create a tag…')}" autocomplete="off"></label>
+  <div class="tgpicks">${rows}<button type="button" class="tgpick tgnew" data-tgcreate="1" hidden>${ic('plus', 16, 2.6)}<b></b></button>${all.length ? '' : `<p class="tip">${L('W dziale nie ma jeszcze tagów — wpisz nazwę powyżej.', 'В отделе ещё нет тегов — впиши название выше.', 'No tags in the department yet — type a name above.')}</p>`}</div>
+  <div class="tgfoot"><button class="lnkb" data-scr="tags">${L('Zarządzaj tagami', 'Управлять тегами', 'Manage tags')}</button><button class="bl-btn solid" data-tagclose="1">${L('Gotowe', 'Готово', 'Done')}</button></div></div>`;
+}
+// the search filters the rows in place; a name that is not on the list offers «Utwórz „…“»
+function tagFilter(inp) {
+  const box = inp.closest('.tagsheet'); if (!box) return; st.tagQ = inp.value;
+  const q = key(inp.value.replace(/\s+/g, ' ').trim()); let exact = false;
+  box.querySelectorAll('[data-tgn]').forEach(r => { const ok = !q || r.dataset.tgn.includes(q); r.hidden = !ok; if (r.dataset.tgn === q) exact = true; });
+  const nb = box.querySelector('[data-tgcreate]'); if (nb) { nb.hidden = !q || exact || !canWrite(); nb.querySelector('b').textContent = L('Utwórz', 'Создать', 'Create') + ' „' + inp.value.replace(/\s+/g, ' ').trim() + '“'; }
+}
+document.addEventListener('input', e => { if (e.target.id === 'tagq') tagFilter(e.target); });
+addEventListener('DOMContentLoaded', () => {
+  const _r = render; render = function () {
+    _r(); const app = document.querySelector('#app > .app') || document.querySelector('.cardscr');
+    if (st.tagSheet && st.scr === 'card' && app) { const host = document.querySelector('.cardscr') || app; host.insertAdjacentHTML('beforeend', tagSheet()); const i = document.getElementById('tagq'); if (i && i.value) tagFilter(i); }
+  };
+  const _g = go; go = function (o) { if (o && o.scr) { st.tagSheet = null; st.tagQ = ''; } return _g(o); };
+});
 
 /* ---------- animals list: tags on the rows, filter ---------- */
 const _animalRowsTg = animalRows;
@@ -76,15 +101,23 @@ listScreen = function (kind) {
 /* ---------- actions ---------- */
 async function tagSave(q, done) { try { must(await q); await LOAD.card_tags(); if (done) done(); } catch (x) { toast(errText(x)); } render(); }
 window.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-tgdep],[data-tgadd],[data-tgcol],[data-tgren],[data-tgrenok],[data-tgmv],[data-tgdel],[data-tagedit],[data-tagtog],[data-tagf]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-tgdep],[data-tgadd],[data-tgcol],[data-tgren],[data-tgrenok],[data-tgmv],[data-tgdel],[data-tagsheet],[data-tagclose],[data-tgcreate],[data-tagtog],[data-tagf]'); if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const d = b.dataset;
   if (d.tgdep) { st.tagDep = d.tgdep; st.tagRen = null; return render(); }
   if (d.tagf) { const f = st.tagF instanceof Set ? st.tagF : (st.tagF = new Set()); f.has(d.tagf) ? f.delete(d.tagf) : f.add(d.tagf); return render(); }
-  if (d.tagedit) { st.tagEdit = st.tagEdit === d.tagedit ? null : d.tagedit; return render(); }
+  if (d.tagsheet) { st.tagSheet = d.tagsheet; st.tagQ = ''; render(); return; }
+  if (d.tagclose) { st.tagSheet = null; st.tagQ = ''; return render(); }
   if (!canWrite()) return;
+  if (d.tgcreate) { // a new tag of the card's department, put on the card at once
+    const a = anById(st.tagSheet); if (!a) return; const dep = a.department || 'ptaszarnia', list = tagsOfDep(dep), name = String(st.tagQ || '').replace(/\s+/g, ' ').trim(); if (!name) return;
+    try { const t = must(await sb.from('card_tags').insert({department: dep, name, color: list.length % TAG_C.length, sort: (list.length ? Math.max(...list.map(x => x.sort)) : 0) + 1, created_by: me}).select('*').single());
+      await LOAD.card_tags(); const next = [...new Set([...(a.tags || []), t.id])]; a.tags = next; st.tagQ = '';
+      must(await sb.from('collection').update({tags: next}).eq('id', a.id).select('id').single()); } catch (x) { toast(errText(x)); }
+    return render();
+  }
   if (d.tagtog) {
-    const a = anById(st.ani); if (!a) return; const cur = new Set(a.tags || []); cur.has(d.tagtog) ? cur.delete(d.tagtog) : cur.add(d.tagtog);
+    const a = anById(st.tagSheet || st.ani); if (!a) return; const cur = new Set(a.tags || []); cur.has(d.tagtog) ? cur.delete(d.tagtog) : cur.add(d.tagtog);
     const next = [...cur]; a.tags = next; render();
     try { must(await sb.from('collection').update({tags: next}).eq('id', a.id).select('id').single()); } catch (x) { toast(errText(x)); await LOAD.collection(); render(); }
     return;
@@ -109,4 +142,4 @@ window.addEventListener('click', async e => {
     if (!(await askConfirm(L('Usunąć tag?', 'Удалить тег?', 'Delete the tag?'), n ? L(`«${t.name}» zniknie z ${n} kart.`, `«${t.name}» пропадёт с ${n} карточек.`, `«${t.name}» will be removed from ${n} cards.`) : `«${t.name}»`, L('Usuń', 'Удалить', 'Delete'), true))) return;
     return tagSave(sb.from('card_tags').delete().eq('id', t.id).select('id').single(), async () => { await LOAD.collection(); toast(L('Usunięto', 'Удалено', 'Deleted')); }); }
 }, true);
-document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'tgnew') document.querySelector('[data-tgadd]')?.click(); if (e.target.id === 'tgren') document.querySelector('[data-tgrenok]')?.click(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'tagq') { const n = document.querySelector('[data-tgcreate]:not([hidden])'), one = [...document.querySelectorAll('.tagsheet [data-tagtog]:not([hidden])')]; e.preventDefault(); if (n) n.click(); else if (one.length === 1) one[0].click(); return; } if (e.target.id === 'tgnew') document.querySelector('[data-tgadd]')?.click(); if (e.target.id === 'tgren') document.querySelector('[data-tgrenok]')?.click(); });
