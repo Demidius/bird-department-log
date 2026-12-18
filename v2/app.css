@@ -778,3 +778,4 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .ntcardall .ntc-body .ntevs{display:flex;flex-direction:column;gap:8px}
 .ntcardall .ntc-body>.sec,.ntcardall .ntc-body>.sub2{margin:6px 2px 0}
 .ntcardall .ntc-body .ntonce{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--frm-in)}
+.bl-chips>.clrw:has(.chipx){flex:1 1 170px;min-width:0;display:flex}.bl-chips .chipx{flex:1 1 170px;min-width:0;width:100%;min-height:40px;border-radius:999px;padding:0 16px;font-size:14px}

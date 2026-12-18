@@ -143,7 +143,8 @@ const OPT = {
   days: () => LA(['3 dni', '5 dni', '7 dni', '14 dni'], ['3 дня', '5 дней', '7 дней', '14 дней'], ['3 days', '5 days', '7 days', '14 days']),
   routes: () => MED_ROUTES.map(([code]) => medRouteLabel(code))
 };
-const pick = (list, v) => Array.isArray(v) ? v.map(i => OPT[list]()[i]).filter(Boolean).join(', ') : v != null && OPT[list]()[v] != null ? OPT[list]()[v] : '';
+// a value may also hold the user's own variant as text (chips with «Inny — wpisz…», forms.js)
+const pick = (list, v) => Array.isArray(v) ? v.map(i => typeof i === 'string' ? i : OPT[list]()[i]).filter(Boolean).join(', ') : typeof v === 'string' ? v : v != null && OPT[list]()[v] != null ? OPT[list]()[v] : '';
 const FREQ_N = [1, 2, 3, 0.5, 0], DAYS_N = [3, 5, 7, 14];
 
 /* ---------- record title and details ---------- */

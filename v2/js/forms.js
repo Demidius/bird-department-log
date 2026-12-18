@@ -29,7 +29,7 @@ const FS = () => {
   return {
     injury: [['chips', 'what', L('Co się stało', 'Что случилось', 'What happened'), m ? 'inj_what_m' : 'inj_what', 1], ['chips', 'where', L('Gdzie', 'Где', 'Where'), m ? 'where_m' : 'where', 1], ['chips', 'sev', L('Jak poważnie', 'Насколько серьёзно', 'How serious'), 'sev'],
       ['toggle', 'watch', L('Postaw pod obserwację', 'Поставить на наблюдение', 'Put under observation'), L('codziennie, ocena 1–5', 'каждый день, оценка 1–5', 'daily, score 1–5')]],
-    proc: [['chips', 'kind', L('Zabieg', 'Процедура', 'Procedure'), m ? 'proc_m' : 'proc', 1], ['weight', 'w', L('Masa', 'Вес', 'Weight')], ['staff', 'by', L('Kto wykonał', 'Кто проводил', 'Done by')], ['chips', 'res', L('Wynik', 'Результат', 'Result'), 'res']],
+    proc: [['chips', 'kind', L('Zabieg', 'Процедура', 'Procedure'), m ? 'proc_m' : 'proc', 1, 'x'], ['weight', 'w', L('Masa', 'Вес', 'Weight')], ['staff', 'by', L('Kto wykonał', 'Кто проводил', 'Done by')], ['chips', 'res', L('Wynik', 'Результат', 'Result'), 'res']],
     obs: [['chips', 'beh', L('Co zauważono', 'Что заметили', 'What was seen'), 'beh', 1], ['chips', 'tone', L('Ocena', 'Оценка', 'Assessment'), 'tone']],
     watch: [['chips', 'why', L('Powód', 'Причина', 'Reason'), 'why_w'], ['chips', 'freq', L('Jak często', 'Как часто', 'How often'), 'freq_w'], ['chips', 'until', L('Jak długo', 'Как долго', 'How long'), 'until'],
       ['auto', '', L('Skala oceny', 'Шкала оценки', 'Score scale'), L('1 — źle … 5 — norma', '1 — плохо … 5 — норма', '1 — bad … 5 — normal')]],
@@ -55,9 +55,12 @@ const FS = () => {
   };
 };
 function fieldHTML(x) {
-  const f = F(), [type, k, lab, o, multi] = x, v = f.fv[k];
+  const f = F(), [type, k, lab, o, multi, other] = x, v = f.fv[k];
+  // «Inny — wpisz…»: the user's own variant, kept as text in the same value (next to the chosen chips)
+  const own = other ? (Array.isArray(v) ? v.find(i => typeof i === 'string') : typeof v === 'string' ? v : '') || '' : '';
+  const ownIn = other ? `<input class="inp chipx" data-fvx="${k}" data-m="${multi ? 1 : ''}" value="${esc(own)}" maxlength="80" placeholder="${L('Inny — wpisz…', 'Другое — впиши…', 'Other — type…')}" aria-label="${L('Inny wariant', 'Свой вариант', 'Own variant')}">` : '';
   // Keep index 3 readable on old arrivals. New custom sources use the institution field.
-  if (type === 'chips') return fld(lab, `<div class="bl-chips">${OPT[o]().map((t, i) => o === 'from' && i === 3 ? '' : `<button class="bl-chip phrase" data-fv="${k}" data-i="${i}" data-m="${multi ? 1 : ''}" aria-pressed="${multi ? !!(v && v.includes(i)) : v === i}">${esc(t)}</button>`).join('')}</div>`);
+  if (type === 'chips') return fld(lab, `<div class="bl-chips">${OPT[o]().map((t, i) => o === 'from' && i === 3 ? '' : `<button class="bl-chip phrase" data-fv="${k}" data-i="${i}" data-m="${multi ? 1 : ''}" aria-pressed="${multi ? !!(v && v.includes(i)) : v === i}">${esc(t)}</button>`).join('')}${ownIn}</div>`);
   if (type === 'toggle') return `<button class="tgl2 ${v ? 'on' : ''}" data-fv="${k}" data-i="t"><span class="box">${v ? ic('check', 14, 3) : ''}</span><span><b>${lab}</b><small>${o}</small></span></button>`;
   if (type === 'text') return fld(lab, inpt('fv.' + k, v, o));
   if (type === 'auto') return fld(lab, `<div class="auto">${o}</div>`);
@@ -633,3 +636,12 @@ document.addEventListener('click', async e => {
     toast(errText(error));
   }
 }, true);
+
+// «Inny — wpisz…» in a chips field: the text joins the value (several choices) or replaces it (one choice); no redraw while typing
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.fvx) return;
+  const f = F(); if (!f) return;
+  const k = t.dataset.fvx, txt = t.value.replace(/\s+/g, ' ').trimStart();
+  if (t.dataset.m) { const a = (Array.isArray(f.fv[k]) ? f.fv[k] : []).filter(i => typeof i !== 'string'); f.fv[k] = txt.trim() ? [...a, txt.trim()] : a; }
+  else f.fv[k] = txt.trim() || (typeof f.fv[k] === 'string' ? undefined : f.fv[k]);
+});
