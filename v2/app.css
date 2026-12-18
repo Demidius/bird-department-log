@@ -802,3 +802,8 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .kwnone{margin:10px 2px;color:var(--muted)}
 .kwres .kwrw>.tbtn{width:100%}
 .ntcardall{margin-top:14px}
+/* category tiles: filled with the group colour, everything centred */
+.kwcat{align-items:center;justify-content:center;gap:6px;min-height:118px;background:var(--g-soft);box-shadow:none;text-align:center}
+.kwcat .bl-badge{background:var(--card);color:var(--g)}
+.kwcat b{font-size:17px}
+.kwcat small{margin-top:0;color:var(--g);opacity:.75;font-size:13px}
