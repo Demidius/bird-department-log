@@ -33,8 +33,8 @@ stepWhat = function () {
   const cat = f.kwcat && groups.find(g => g.classList.contains('g-' + f.kwcat)) ? f.kwcat : '';
   const fav = favs.map(k => all.find(x => x.b.dataset.kwid === k)).filter(Boolean);
   const row = x => { const c = x.b.cloneNode(true); c.classList.add('kwrow'); c.classList.remove('tbtn'); return `<div class="g-${x.g} kwrw">${c.outerHTML}</div>`; };
-  const tile = g => { const id = (g.className.match(/\bg-(\w+)/) || [])[1], n = g.querySelectorAll('.tgrid > button').length;
-    return `<button type="button" class="kwcat g-${id}" data-kwcat="${id}"><span class="bl-badge">${(g.querySelector('.bl-grouphead svg') || {}).outerHTML || ic(KW_IC[id] || 'list', 22)}</span><b>${esc(g.dataset.kwname)}</b><small>${n}</small></button>`; };
+  const tile = g => { const id = (g.className.match(/\bg-(\w+)/) || [])[1];
+    return `<button type="button" class="kwcat g-${id}" data-kwcat="${id}"><span class="bl-badge">${(g.querySelector('.bl-grouphead svg') || {}).outerHTML || ic(KW_IC[id] || 'list', 22)}</span><b>${esc(g.dataset.kwname)}</b></button>`; };
   const open = cat ? groups.find(g => g.classList.contains('g-' + cat)) : null;
   return `${lead}
   <label class="kwsearch">${ic('search', 18)}<input class="inp" type="search" data-kwq="1" value="${esc(f.kwq || '')}" placeholder="${L('Szukaj, np. waga, lek, jajo…', 'Поиск, например вес, лекарство, яйцо…', 'Search, e.g. weight, drug, egg…')}" autocomplete="off" aria-label="${L('Szukaj', 'Поиск', 'Search')}"></label>
