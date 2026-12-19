@@ -3,7 +3,7 @@
 // state_rec (migration 20261219_animal_ids). The edit form (forms.js animalEdit) and the card (views.js) follow the report's order.
 //   • «Przybycie»: every animal of the arrival gets «Nr ZIMS» + «Nr KW» and «Stan zwierzęcia» (a group — one set);
 //   • «Stan» follows the animal's latest «Ocena»: saving (or editing) an assessment with scales writes its description
-//     («Stan ogólny: Je i porusza się jak zwykle · Apetyt…: Ponad 75%», in Polish, answers «nie udało się ocenić» left out)
+//     («Stan ogólny: Norma · Apetyt: > 75%» — the short answers, in Polish; «nie oceniono» left out)
 //     into collection.state with state_at = the assessment time and state_rec = its record; an older assessment never
 //     overwrites a newer state (typed by hand or assessed); the card shows it in its own fold «Stan zwierzęcia» (below);
 //   • the animals list shows «ZIMS … · KW …» under the name and the search finds animals by these numbers.
@@ -42,8 +42,8 @@ function scStatePl(fv) {
   return list.map((s, i) => {
     if (!scValid(s)) return '';
     const r = fv.ratings?.[i]; if (!Number.isInteger(r) || r < 0) return '';
-    const name = typeof s === 'string' ? SC_BASE[s][0][0] : s.name, lab = typeof s === 'string' ? (SC_BASE[s][r + 1] || [])[0] : (s.options[r] || {}).label;
-    return lab ? name + ': ' + lab : '';
+    const lab = scShortPl(s, r);
+    return lab ? scShortPl(s) + ': ' + lab : '';
   }).filter(Boolean).join(' · ').slice(0, 500);
 }
 async function stateFromScore(x) {
@@ -88,7 +88,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .inj>.inp[data-in^="fv.st"]{margin-top:6px}
 </style>`);
 // «Stan zwierzęcia» → the condition chart (owner's request 19.12.2026): tapping «Stan» in the card opens charts.js's sheet with kind 's':
-// every «Ocena» of the animal with scales; one line per scale on a common axis (top — as usual, bottom — the worst answer of that scale;
+// every «Ocena» of the animal with scales; one line per scale on a common axis (top — normal, bottom — the worst answer of that scale;
 // a point has its answer's colour); «nie udało się ocenić» leaves a gap; non-ordinal scales (parenting, stool) only in the table.
 // Range chips / own dates as for weight; settings — which scales are drawn («h:<scale>» per user); the table lists the assessments
 // (a row opens it; a state typed by hand is the first row); «Oceń stan» opens a new «Ocena» for the animal.
@@ -115,7 +115,7 @@ CH_SRC.s = {
   add: a => canWrite() && a.status !== 'out' ? `<button class="bl-btn" data-stnew="${esc(a.id)}">${ic('plus', 17)}${L('Oceń stan', 'Оценить состояние', 'Assess condition')}</button>` : '',
   tip: p => [scSummary(p.r.f)].concat(p.r.note ? [p.r.note.slice(0, 80)] : []),
   tiles: (a, pts) => `<div class="chtiles sttiles"><div class="stnow"><span>${L('Teraz', 'Сейчас', 'Now')}</span><b>${esc(a.state || '—')}</b>${a.state_at ? `<small>${a.state_rec ? L('z oceny', 'из оценки', 'from an assessment') : L('wpisano ręcznie', 'введено вручную', 'typed by hand')} · ${esc(fDay(new Date(a.state_at).getTime()))}</small>` : ''}</div><div><span>${L('Oceny w okresie', 'Оценки за период', 'Assessments in period')}</span><b>${pts.length}</b>${pts.length ? `<small>${L('ostatnia', 'последняя', 'latest')} ${esc(fDay(pts[pts.length - 1].at))}</small>` : ''}</div></div>`,
-  sets: (a, o, all, tog) => { const ser = [...stSeries(all.map(p => p.r)).values()]; return ser.length ? `<div class="sub2" style="margin:0">${L('Linie na wykresie', 'Линии на графике', 'Lines on the chart')}</div>` + ser.map((x, i) => tog('h:' + scId(x.s), `<span class="stkey" style="--c:${ST_LINE[i % ST_LINE.length]}"></span>${esc(scName(x.s))}`, !o['h:' + scId(x.s)]).replace(`data-v="${o['h:' + scId(x.s)] ? '1' : '0'}"`, `data-v="${o['h:' + scId(x.s)] ? '0' : '1'}"`)).join('') : `<p class="tip">${L('Brak ocen ze skalami.', 'Нет оценок по шкалам.', 'No assessments with scales.')}</p>`; },
+  sets: (a, o, all, tog) => { const ser = [...stSeries(all.map(p => p.r)).values()]; return ser.length ? `<div class="sub2" style="margin:0">${L('Linie na wykresie', 'Линии на графике', 'Lines on the chart')}</div>` + ser.map((x, i) => tog('h:' + scId(x.s), `<span class="stkey" style="--c:${ST_LINE[i % ST_LINE.length]}"></span>${esc(scShort(x.s))}`, !o['h:' + scId(x.s)]).replace(`data-v="${o['h:' + scId(x.s)] ? '1' : '0'}"`, `data-v="${o['h:' + scId(x.s)] ? '0' : '1'}"`)).join('') : `<p class="tip">${L('Brak ocen ze skalami.', 'Нет оценок по шкалам.', 'No assessments with scales.')}</p>`; },
   head: () => `<div class="chhead sthead"><span>${L('Data', 'Дата', 'Date')}</span><span>${L('Ocena', 'Оценка', 'Assessment')}</span></div>`,
   rows: (a, pts) => {
     const man = a.state && !a.state_rec ? `<div class="chrow strow man"><span><b>${esc(a.state_at ? fDay(new Date(a.state_at).getTime()) : '—')}</b><small>${L('wpisano ręcznie', 'введено вручную', 'typed by hand')}</small></span><span class="stsum">${esc(a.state)}</span></div>` : '';
@@ -136,8 +136,8 @@ function stSvg(a, pts, x0, x1, o) {
     const xl = (CW < 500 ? [0, 0.5, 1] : [0, 1 / 3, 2 / 3, 1]).map((k, i) => `<text x="${X(x0 + (x1 - x0) * k).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : k === 1 ? 'end' : 'middle'}">${esc(fDate(x0 + (x1 - x0) * k))}</text>`).join('');
     const lines = ser.map((x, si) => { const off = (si - (ser.length - 1) / 2) * 3; // lines sharing a level stay apart
       const d = x.pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.at).toFixed(1)} ${(Y(p.y) + off).toFixed(1)}`).join(' ');
-      return `${x.pts.length > 1 ? `<path class="stl" d="${d}" stroke="${x.c}"/>` : ''}${x.pts.map(p => `<circle class="std" cx="${X(p.at).toFixed(1)}" cy="${(Y(p.y) + off).toFixed(1)}" r="5" fill="${p.color}" stroke="${x.c}"><title>${esc(scName(x.s) + ': ' + p.label)}</title></circle>`).join('')}`; }).join('');
-    return `<svg class="chsvg stsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L('Wykres stanu', 'График состояния', 'Condition chart'))}" data-chsvg="1">${bands}${xl}${lines}<line class="chx" x1="0" x2="0" y1="${t}" y2="${H - b}" visibility="hidden"/><rect class="chhit" x="${l}" y="0" width="${W - l - r}" height="${H - b}"/></svg><div class="chtip sttip" hidden></div><p class="stcap"><i style="background:${SC_COLORS[0]}"></i>${L('góra — jak zwykle', 'верх — как обычно', 'top — as usual')}<i style="background:${SC_COLORS[3]}"></i>${L('dół — najgorsza odpowiedź skali', 'низ — худший ответ шкалы', 'bottom — the scale’s worst answer')}</p>`;
+      return `${x.pts.length > 1 ? `<path class="stl" d="${d}" stroke="${x.c}"/>` : ''}${x.pts.map(p => `<circle class="std" cx="${X(p.at).toFixed(1)}" cy="${(Y(p.y) + off).toFixed(1)}" r="5" fill="${p.color}" stroke="${x.c}"><title>${esc(scShort(x.s) + ': ' + p.label)}</title></circle>`).join('')}`; }).join('');
+    return `<svg class="chsvg stsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L('Wykres stanu', 'График состояния', 'Condition chart'))}" data-chsvg="1">${bands}${xl}${lines}<line class="chx" x1="0" x2="0" y1="${t}" y2="${H - b}" visibility="hidden"/><rect class="chhit" x="${l}" y="0" width="${W - l - r}" height="${H - b}"/></svg><div class="chtip sttip" hidden></div><p class="stcap"><i style="background:${SC_COLORS[0]}"></i>${L('góra — norma', 'верх — норма', 'top — normal')}<i style="background:${SC_COLORS[3]}"></i>${L('dół — najgorsza odpowiedź skali', 'низ — худший ответ шкалы', 'bottom — the scale’s worst answer')}</p>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-stnew]'); if (!b) return;

@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         p.evaluate("""id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general', 'appetite'], ratings: [0, -1]}, '', Date.now()); }""", a)
         p.wait_for_timeout(300)
         row = p.evaluate("id => __mock.db.collection.find(a => a.id === id)", a)
-        assert row['state'] == 'Stan ogólny: Je i porusza się jak zwykle', row['state']
+        assert row['state'] == 'Stan ogólny: Norma', row['state']
         rid = row['state_rec']; assert rid
         p.evaluate("""id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general'], ratings: [3]}, '', Date.now() - 5 * 864e5); }""", a)
         p.wait_for_timeout(300)
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         # editing that assessment updates the state
         p.evaluate("""rid => { const r = D.rec.find(x => x.id === rid); return updateRecord(r, Object.assign({}, r.f, {ratings: [1, 0]})); }""", rid); p.wait_for_timeout(300)
         st_ = p.evaluate("id => __mock.db.collection.find(a => a.id === id).state", a)
-        assert st_ == 'Stan ogólny: Zmiana zachowania, je i porusza się · Apetyt · zjedzona porcja: Ponad 75%', st_
+        assert st_ == 'Stan ogólny: Zmienione zachowanie · Apetyt: > 75%', st_
         # a week-old worse assessment → the trend «lepiej»
         p.evaluate("id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general', 'appetite'], ratings: [3, 3]}, '', Date.now() - 8 * 864e5); }", a)
         p.evaluate("render()"); p.wait_for_timeout(200)

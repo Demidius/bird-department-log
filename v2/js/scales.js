@@ -4,7 +4,7 @@
 const SC_BASE = {
   general: [
     ['Stan ogólny','Общее состояние','General condition'],
-    ['Je i porusza się jak zwykle','Ест и двигается как обычно','Eating and moving as usual'],
+    ['Je i porusza się prawidłowo','Ест и двигается нормально','Eats and moves normally'],
     ['Zmiana zachowania, je i porusza się','Поведение изменилось, ест и двигается','Behaviour changed, eating and moving'],
     ['Trudności z jedzeniem lub ruchem','Трудности с едой или движением','Difficulty eating or moving'],
     ['Nie może jeść lub się poruszać','Не может есть или двигаться','Unable to eat or move']
@@ -30,7 +30,7 @@ const SC_BASE = {
   ],
   flight: [
     ['Lot','Полёт','Flight'],
-    ['Start, lot i lądowanie jak zwykle','Взлёт, полёт и посадка как обычно','Normal takeoff, flight and landing'],
+    ['Start, lot i lądowanie prawidłowe','Взлёт, полёт и посадка нормальные','Normal takeoff, flight and landing'],
     ['Leci, ale ma problem z lądowaniem','Летит, есть трудности с посадкой','Flies but struggles to land'],
     ['Odrywa się, nie utrzymuje lotu','Отрывается от земли, не удерживается в воздухе','Takes off but cannot sustain flight'],
     ['Próbuje, nie odrywa się od podłoża','Пытается взлететь, не отрывается от земли','Attempts takeoff but stays grounded']
@@ -44,7 +44,7 @@ const SC_BASE = {
   ],
   breathing: [
     ['Oddychanie w spoczynku','Дыхание в покое','Breathing at rest'],
-    ['Jak zwykle','Как обычно','As usual'],
+    ['Cichy, pysk lub dziób zamknięty','Тихое, рот или клюв закрыт','Quiet, mouth or beak closed'],
     ['Słyszalny oddech, pysk lub dziób zamknięty','Слышно дыхание, рот или клюв закрыт','Audible breathing, mouth or beak closed'],
     ['Okresowo otwiera pysk lub dziób przy oddychaniu','Периодически дышит с открытым ртом или клювом','Mouth or beak open for some breaths'],
     ['Pysk lub dziób otwarty przy każdym oddechu','Рот или клюв открыт при каждом вдохе','Mouth or beak open on every breath']
@@ -75,22 +75,41 @@ const SC_BASE = {
     ['Nie zachowuje kształtu','Не сохраняет форму','Unformed'],['Wodnisty','Водянистый','Watery']
   ]
 };
+// Short answers (owner's request 19.12.2026): the button shows the short answer large and the criterion above (SC_BASE) small;
+// the state, charts, tables and record lines show only the short text. [title, answer 1…4], each [pl, ru, en].
+const SC_SHORT = {
+  general: [['Stan ogólny','Общее состояние','General condition'], ['Norma','Норма','Normal'], ['Zmienione zachowanie','Изменилось поведение','Behaviour changed'], ['Trudności z jedzeniem / ruchem','Трудно есть / двигаться','Struggles to eat / move'], ['Nie je, nie rusza się','Не ест, не двигается','Not eating or moving']],
+  appetite: [['Apetyt','Аппетит','Appetite'], ['> 75%','> 75%','> 75%'], ['50–75%','50–75%','50–75%'], ['do 50%','до 50%','up to 50%'], ['0%','0%','0%']],
+  movement: [['Ruch','Движение','Mobility'], ['Norma','Норма','Normal'], ['Utyka','Хромает','Limps'], ['Traci równowagę','Теряет равновесие','Loses balance'], ['Nie przemieszcza się','Не передвигается','Cannot move']],
+  leg: [['Noga','Лапа','Leg'], ['Norma','Норма','Normal'], ['Utyka, obciąża','Хромает, опирается','Limps, bears weight'], ['Obciąża czasem','Опирается иногда','Bears weight at times'], ['Nie obciąża','Не опирается','No weight bearing']],
+  flight: [['Lot','Полёт','Flight'], ['Norma','Норма','Normal'], ['Problem z lądowaniem','Трудно садиться','Struggles to land'], ['Nie utrzymuje lotu','Не держится в воздухе','Cannot sustain flight'], ['Nie odrywa się','Не взлетает','Cannot take off']],
+  wound: [['Rana','Рана','Wound'], ['Zamknięta, sucha','Закрыта, сухая','Closed, dry'], ['Otwarta, sucha','Открыта, сухая','Open, dry'], ['Wydzielina','Выделения','Discharge'], ['Krwawi','Кровоточит','Bleeding']],
+  breathing: [['Oddech','Дыхание','Breathing'], ['Norma','Норма','Normal'], ['Słyszalny','Слышно','Audible'], ['Czasem otwarty dziób / pysk','Иногда открыт клюв / рот','Beak / mouth open at times'], ['Stale otwarty dziób / pysk','Клюв / рот всё время открыт','Beak / mouth always open']],
+  aggression: [['Agresja','Агрессия','Aggression'], ['Brak','Нет','None'], ['Grożenie','Угрозы','Threats'], ['Pogoń','Погоня','Chasing'], ['Atak','Нападение','Attack']],
+  group: [['Grupa · karmienie','Группа · кормление','Group · feeding'], ['Je z grupą','Ест с группой','Feeds with group'], ['Je osobno','Ест отдельно','Feeds apart'], ['Przepędzane, je','Отгоняют, ест','Displaced, eats'], ['Bez dostępu do pokarmu','Без доступа к корму','No access to food']],
+  parenting: [['Karmienie młodych','Кормление потомства','Feeding young'], ['3+','3+','3+'], ['2','2','2'], ['1','1','1'], ['Brak','Нет','None']],
+  stool: [['Kał','Кал','Stool'], ['Uformowany','Оформленный','Formed'], ['Miękki','Мягкий','Soft'], ['Nieuformowany','Неоформленный','Unformed'], ['Wodnisty','Водянистый','Watery']]
+};
 const SC_COLORS = ['#39ad80','#d6ae38','#ef8b38','#df6064','#8d9996'];
 const scTitle = () => L('Skala oceny','Шкала оценки','Assessment scale');
 const scPick = () => L('Wybierz skalę','Выбери шкалу','Select a scale');
-const scNA = () => L('Nie udało się ocenić','Не удалось оценить','Unable to assess');
+const scNA = () => L('Nie oceniono','Не оценено','Not assessed');
 const scId = s => typeof s === 'string' ? s : s?.id;
 const scValid = s => typeof s === 'string' ? Object.hasOwn(SC_BASE,s) :
   !!s && typeof s.id === 'string' && /^own-[a-z0-9-]+$/.test(s.id) && typeof s.name === 'string' && !!s.name.trim() &&
   Array.isArray(s.options) && s.options.length >= 2 && s.options.length <= 8 &&
   s.options.every(o => o && typeof o.label === 'string' && !!o.label.trim() && Number.isInteger(o.color) && SC_COLORS[o.color]);
 const scName = s => typeof s === 'string' ? L(...SC_BASE[s][0]) : s.name;
+// label — the short answer; crit — the full observable criterion (built-in scales)
 const scChoices = s => typeof s === 'string' ? SC_BASE[s].slice(1).map((a,i) =>
-  ({label:L(...a), color:['parenting','stool'].includes(s) ? 4 : i})) : s.options;
+  ({label:SC_SHORT[s] ? L(...SC_SHORT[s][i+1]) : L(...a), crit:L(...a), color:['parenting','stool'].includes(s) ? 4 : i})) : s.options;
+const scShort = s => typeof s === 'string' && SC_SHORT[s] ? L(...SC_SHORT[s][0]) : scName(s);
+// the same in Polish, for collection.state (ids.js)
+const scShortPl = (s,i) => typeof s === 'string' ? (i == null ? (SC_SHORT[s] || SC_BASE[s])[0][0] : ((SC_SHORT[s] || SC_BASE[s])[i+1] || [])[0]) : (i == null ? s.name : (s.options[i] || {}).label);
 const scList = v => Array.isArray(v?.scales) ? v.scales.filter(scValid) : [];
 const scNames = v => scList(v).map(scName).join(' · ');
 const scLabel = (s,i) => i === -1 ? scNA() : scChoices(s)[i]?.label || '';
-const scSummary = v => scList(v).map((s,i) => [scName(s),scLabel(s,v.ratings?.[i])].filter(Boolean).join(': ')).join(' · ') || (v.v ? v.v + '/5' : '');
+const scSummary = v => scList(v).map((s,i) => [scShort(s),scLabel(s,v.ratings?.[i])].filter(Boolean).join(': ')).join(' · ') || (v.v ? v.v + '/5' : '');
 function scSuggested(v,mammal) {
   const what = v.what || [], where = v.where || [];
   if (what.includes(0)) return 'leg';
@@ -117,7 +136,7 @@ function scPicker(f) {
     const choices = catalog.filter(c => !items.some((a,j) => i !== j && scId(c) === scId(a)));
     const preview = f.kind !== 'score' && scValid(s) ?
       `<details class="sc-preview"><summary>${L('Kryteria oceny','Критерии оценки','Assessment criteria')}</summary>${scChoices(s).map(o =>
-        `<div><i style="background:${SC_COLORS[o.color]}"></i>${esc(o.label)}</div>`).join('')}<div><i style="background:${SC_COLORS[4]}"></i>${scNA()}</div></details>` : '';
+        `<div><i style="background:${SC_COLORS[o.color]}"></i><span><b>${esc(o.label)}</b>${o.crit && o.crit !== o.label ? ` — ${esc(o.crit)}` : ''}</span></div>`).join('')}<div><i style="background:${SC_COLORS[4]}"></i>${scNA()}</div></details>` : '';
     return `<div class="sc-line"><select class="inp" data-scale="${i}" aria-label="${scTitle()} ${i+1}" ${f.busy ? 'disabled' : ''}>
       <option value="" disabled ${!s ? 'selected' : ''}>${scPick()}</option>
       ${choices.map(c => `<option value="${esc(scId(c))}" ${scId(s) === scId(c) ? 'selected' : ''}>${esc(scName(c))}</option>`).join('')}</select>
@@ -132,9 +151,9 @@ function scAnswers(f, a) {
   return scCurrent(f).map((s,i) => {
     if (!scValid(s)) return '';
     const options = scChoices(s).concat({label:scNA(),color:4});
-    const buttons = options.map(({label,color},j) => {
+    const buttons = options.map(({label,crit,color},j) => {
       const n = j === options.length-1 ? -1 : j;
-      return `<button type="button" class="sc-answer" data-sc-answer="${i}" data-index="${n}" data-animal="${esc(a?.id || '')}" aria-pressed="${v?.ratings?.[i] === n}"><i style="background:${SC_COLORS[color]}"></i><span>${esc(label)}</span><b></b></button>`;
+      return `<button type="button" class="sc-answer" data-sc-answer="${i}" data-index="${n}" data-animal="${esc(a?.id || '')}" aria-pressed="${v?.ratings?.[i] === n}"><i style="background:${SC_COLORS[color]}"></i><span class="sc-txt"><span>${esc(label)}</span>${crit && crit !== label ? `<small>${esc(crit)}</small>` : ''}</span><b></b></button>`;
     }).join('');
     return fld(esc(scName(s)), `<div class="sc-options">${buttons}</div>`, 'req sc-field' + (f.err && (f.target !== 'place' || scAnswered(v)) && !scLabel(s,v?.ratings?.[i]) ? ' miss' : ''));
   }).join('');
