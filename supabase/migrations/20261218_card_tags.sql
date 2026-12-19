@@ -29,6 +29,7 @@ create policy department_access on public.card_tags as restrictive for all to au
   using (department = any((select app.active_departments())::text[])) with check (department = any((select app.active_departments())::text[]));
 
 alter table public.collection add column if not exists tags uuid[] not null default '{}';
+grant update (tags) on public.collection to authenticated;
 
 create or replace function app.card_tag_gone() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
