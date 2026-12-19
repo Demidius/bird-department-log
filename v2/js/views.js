@@ -350,13 +350,11 @@ function archiveBar(a) {
 function animalCard() {
   const a = anById(st.ani); if (!a) return `${topbar(L('Zwierzęta', 'Животные', 'Animals'))}<div class="scroll"><p class="empty">${L('Karta usunięta', 'Карточка удалена', 'Card deleted')}</p></div>`;
   const s = spBy(a.species_id), plc = plByName(anEncl(a));
-  // owner's layout (19.12.2026): Nr ZIMS | Nr KW, Przybył | Płeć, Stan zwierzęcia (whole row, opens the condition chart — ids.js, charts.js kind 's'),
-  // Woliera | Znak / obrączka; IUCN is the species' (its card), not shown here
-  const stTxt = a.state ? a.state + (a.state_at ? ' · ' + (a.state_rec ? L('ocena ', 'оценка ', 'assessment ') : '') + fDate(new Date(a.state_at).getTime()) : '') : '—';
+  // owner's layout (19.12.2026): Nr ZIMS | Nr KW, Przybył | Płeć, Woliera | Znak / obrączka; IUCN is the species' (its card), not shown here;
+  // «Stan zwierzęcia» is its own fold above «W tej samej wolierze» (ids.js stBlock)
   const facts = [[L('Nr ZIMS', 'Nr ZIMS', 'ZIMS No.'), a.zims || '—'], [L('Nr KW', 'Nr KW', 'KW No.'), a.kw || '—'],
     [L('Przybył', 'Поступил', 'Arrived'), a.arrived ? fDate(new Date(a.arrived).getTime()) : '—'],
     [L('Płeć', 'Пол', 'Sex'), a.grp ? `♂ ${a.grp.m || 0} · ♀ ${a.grp.f || 0} · ? ${a.grp.u || 0}${a.grp.j ? ' · ' + L('młode ', 'мол. ', 'young ') + a.grp.j : ''}` : ({m: L('samiec', 'самец', 'male'), f: L('samica', 'самка', 'female')})[a.sex] || L('nieznana', 'неизвестен', 'unknown')],
-    [L('Stan zwierzęcia', 'Состояние животного', 'Animal condition'), stTxt, 'wide strec'],
     [L('Woliera', 'Вольер', 'Enclosure'), plPathName(anEncl(a)) || '—'], [L('Znak / obrączka', 'Примета / кольцо', 'Mark / ring'), [a.ring, a.chip].filter(Boolean).join(' · ') || '—']];
   if (a.born) facts.push([L('Urodzony', 'Родился', 'Born'), fDate(new Date(a.born).getTime())]);
   const going = taskCards().filter(x => x.a && x.a.id === a.id), mates = plc ? anOfPlace(plc).filter(x => x.id !== a.id) : [];
@@ -364,11 +362,12 @@ function animalCard() {
   const par = (a.parents || []).map(anById).filter(Boolean);
   return `<div class="cardscr">${topbar(L('Zwierzęta', 'Животные', 'Animals'), canWrite() ? `<button class="bl-x" data-edform="an" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
   <div class="scroll"><div class="ahero"><span class="bl-av big">${esc(anInit(a))}</span><div>${s ? `<button class="splink" data-sp="${s.id}"><h1>${esc(spName(s))}</h1><span class="lat"><i>${esc(s.latin || '')}</i> ${ic('chev', 14, 2.6)}</span></button>` : `<h1>${esc(a.name)}</h1>`}<p class="sfx">${esc(suffix(a) || a.name)} ${deptBadge(a.department)}</p></div></div>
-  <dl class="bl-facts">${facts.map(([x, y, k]) => `<div${k ? ` class="${k}"` : ''}><dt>${x}</dt><dd>${k && k.includes('strec') ? `<button class="lnkb strecb" data-chopen="s:${esc(a.id)}">${esc(y)}${ic('chev', 14, 2.6)}</button>` : esc(y)}</dd></div>`).join('')}</dl>
+  <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}${par.length ? `<p class="tip" style="margin:8px 2px 0">${L('Rodzice: ', 'Родители: ', 'Parents: ')}${par.map(p => `<button class="lnkb" data-ani="${p.id}">${esc(suffix(p) || p.name)}</button>`).join(', ')}</p>` : ''}
   ${a.status === 'out' ? archiveBar(a) : canWrite() ? `<button class="bl-btn addrec" data-add="an">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
   ${splitAllowed(a) ? `<button class="bl-btn wide split-open" data-split-open="1">${splitLabel()}</button>` : ''}
   ${going.length ? `<div class="sec"><span>${L('Trwa teraz', 'Идёт сейчас', 'Ongoing')}</span><span>${going.length}</span></div><div class="stack">${going.map(taskHTML).join('')}</div>` : ''}
+  ${typeof stBlock === 'function' ? stBlock(a) : ''}
   ${mates.length ? `<div class="sec"><span>${L('W tej samej wolierze', 'В том же вольере', 'In the same enclosure')}</span><span>${mates.length}</span></div><div class="stack">${mates.map(m => `<button class="bl-who flat2" data-ani="${m.id}"><span class="bl-av">${esc(anInit(m))}</span><span><b>${esc(anTitle(m))}</b><small>${esc(suffix(m)) || '&nbsp;'}</small></span><span class="sx">${m.grp ? '' : sexSym(m.sex)}</span></button>`).join('')}</div>` : ''}
   ${photoBlock('an', a.id, 'bird')}
   <div class="sec"><span>${L('Dziennik', 'Журнал', 'Journal')}</span><span>${recs.length}</span></div><div class="stack">${recs.length ? recsByDay(recs.slice(0, 60)) : `<p class="empty">${L('Brak wpisów', 'Записей пока нет', 'No records yet')}</p>`}</div>
