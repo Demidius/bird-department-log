@@ -20,7 +20,7 @@ const _animalsByPlaceP = animalsByPlace;
 animalsByPlace = function (checks, q) {
   const m = st.wsort || 'place'; if (!checks || m === 'place') return _animalsByPlaceP(checks, q);
   const fv = favs();
-  const list = anActive().filter(a => (m !== 'fav' || fv.has(a.id)) && (!q || key(anLine(a) + ' ' + a.name + ' ' + a.ring + ' ' + anEncl(a) + ' ' + ((spBy(a.species_id) || {}).latin || '')).includes(q)))
+  const list = anActive().filter(a => (m !== 'fav' || fv.has(a.id)) && (!q || anHay(a).includes(q)))
     .sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true}));
   if (!list.length) return `<p class="empty">${m === 'fav' ? L('Brak ulubionych — dotknij ☆ przy zwierzęciu', 'Нет избранных — нажми ☆ у животного', 'No favourites — tap ☆ next to an animal') : L('Nic nie znaleziono', 'Ничего не найдено', 'Nothing found')}</p>`;
   return `<div class="bl-pg pgck"><span>${m === 'fav' ? L('Ulubione', 'Избранные', 'Favourites') : L('Wszystkie wg nazwy', 'Все по названию', 'All by name')}</span><span class="pgr">${list.length}</span></div>${animalRows(list, checks)}`;

@@ -85,9 +85,18 @@ animalRows = function (list, checks) {
 };
 const _animalsByPlaceTg = animalsByPlace;
 animalsByPlace = function (checks, q) {
-  const f = st.tagF instanceof Set ? st.tagF : null; if (checks || !f || !f.size || st.scr !== 'animals') return _animalsByPlaceTg(checks, q);
-  const list = anActive().filter(a => [...f].every(id => (a.tags || []).includes(id)) && (!q || key(anLine(a) + ' ' + a.name + ' ' + a.ring + ' ' + anEncl(a)).includes(q))).sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true}));
-  return `<div class="bl-pg pgck"><span>${[...f].map(tagById).filter(Boolean).map(t => esc(t.name)).join(' + ')}</span><span class="pgr">${list.length}</span></div>${list.length ? animalRows(list, false) : `<p class="empty">${L('Brak kart z tym tagiem', 'Нет карточек с этим тегом', 'No cards with this tag')}</p>`}`;
+  // the animals list uses st.tagF, «Które zwierzę?» st.wtagF (19.12.2026: tags in the quick picker too)
+  const f = checks ? (st.wtagF instanceof Set ? st.wtagF : null) : st.scr === 'animals' && st.tagF instanceof Set ? st.tagF : null; if (!f || !f.size) return _animalsByPlaceTg(checks, q);
+  const list = anActive().filter(a => [...f].every(id => (a.tags || []).includes(id)) && (!q || anHay(a).includes(q))).sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true}));
+  return `<div class="bl-pg pgck"><span>${[...f].map(tagById).filter(Boolean).map(t => esc(t.name)).join(' + ')}</span><span class="pgr">${list.length}</span></div>${list.length ? animalRows(list, checks) : `<p class="empty">${L('Brak kart z tym tagiem', 'Нет карточек с этим тегом', 'No cards with this tag')}</p>`}`;
+};
+const _stepWhoTg = stepWho;
+stepWho = function () {
+  const h = _stepWhoTg(); if (!tagsOn) return h;
+  const tags = visibleDepartments().flatMap(tagsOfDep).filter(t => D.an.some(a => a.status !== 'out' && (a.tags || []).includes(t.id))); if (!tags.length) return h;
+  const f = st.wtagF instanceof Set ? st.wtagF : new Set();
+  const row = `<div class="bl-chips tagfilter">${tags.map(t => `<button class="bl-chip phrase tagopt" style="--tc:${TAG_C[t.color] || TAG_C[0]}" data-wtagf="${t.id}" aria-pressed="${f.has(t.id)}">${esc(t.name)}</button>`).join('')}</div>`;
+  return h.replace('<div class="plist">', row + '<div class="plist">');
 };
 const _listScreenTg = listScreen;
 listScreen = function (kind) {
@@ -101,10 +110,11 @@ listScreen = function (kind) {
 /* ---------- actions ---------- */
 async function tagSave(q, done) { try { must(await q); await LOAD.card_tags(); if (done) done(); } catch (x) { toast(errText(x)); } render(); }
 window.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-tgdep],[data-tgadd],[data-tgcol],[data-tgren],[data-tgrenok],[data-tgmv],[data-tgdel],[data-tagsheet],[data-tagclose],[data-tgcreate],[data-tagtog],[data-tagf]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-tgdep],[data-tgadd],[data-tgcol],[data-tgren],[data-tgrenok],[data-tgmv],[data-tgdel],[data-tagsheet],[data-tagclose],[data-tgcreate],[data-tagtog],[data-tagf],[data-wtagf]'); if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const d = b.dataset;
   if (d.tgdep) { st.tagDep = d.tgdep; st.tagRen = null; return render(); }
+  if (d.wtagf) { const f = st.wtagF instanceof Set ? st.wtagF : (st.wtagF = new Set()); f.has(d.wtagf) ? f.delete(d.wtagf) : f.add(d.wtagf); return render(); }
   if (d.tagf) { const f = st.tagF instanceof Set ? st.tagF : (st.tagF = new Set()); f.has(d.tagf) ? f.delete(d.tagf) : f.add(d.tagf); return render(); }
   if (d.tagsheet) { st.tagSheet = d.tagsheet; st.tagQ = ''; render(); return; }
   if (d.tagclose) { st.tagSheet = null; st.tagQ = ''; return render(); }
@@ -143,3 +153,5 @@ window.addEventListener('click', async e => {
     return tagSave(sb.from('card_tags').delete().eq('id', t.id).select('id').single(), async () => { await LOAD.collection(); toast(L('Usunięto', 'Удалено', 'Deleted')); }); }
 }, true);
 document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'tagq') { const n = document.querySelector('[data-tgcreate]:not([hidden])'), one = [...document.querySelectorAll('.tagsheet [data-tagtog]:not([hidden])')]; e.preventDefault(); if (n) n.click(); else if (one.length === 1) one[0].click(); return; } if (e.target.id === 'tgnew') document.querySelector('[data-tgadd]')?.click(); if (e.target.id === 'tgren') document.querySelector('[data-tgrenok]')?.click(); });
+// a new «Które zwierzę?» starts without tag filters
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-menu="animal"]')) st.wtagF = null; }, true);

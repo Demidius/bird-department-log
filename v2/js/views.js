@@ -277,8 +277,13 @@ function animalRows(list, checks) {
   const sel = st.multi;
   return list.map(a => `<div class="wrow"><button class="bl-who" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))} <i>${a.grp ? '' : sexSym(a.sex)}</i></b><small>${esc([suffix(a), a.ring].filter(Boolean).join(' · ')) || '&nbsp;'}</small></span></button>${checks ? `<button class="ck ${sel.has(a.id) ? 'on' : ''}" data-ck="${a.id}" aria-pressed="${sel.has(a.id)}" aria-label="${L('Zaznacz', 'Отметить', 'Select')}">${sel.has(a.id) ? ic('check', 16, 3) : ''}</button>` : ''}</div>`).join('');
 }
+// the quick search text of an animal: names, species (latin too), ring, chip, Nr ZIMS / Nr KW, enclosure, state and tag names (19.12.2026)
+function anHay(a) {
+  const t = typeof anTags === 'function' ? anTags(a).map(x => x.name).join(' ') : '';
+  return key([anLine(a), a.name, a.ring, a.chip, anEncl(a), (spBy(a.species_id) || {}).latin, a.zims, a.kw, a.state, t].filter(Boolean).join(' '));
+}
 function animalsByPlace(checks, q) {
-  const all = anActive().filter(a => !q || key(anLine(a) + ' ' + a.name + ' ' + a.ring + ' ' + anEncl(a) + ' ' + ((spBy(a.species_id) || {}).latin || '')).includes(q));
+  const all = anActive().filter(a => !q || anHay(a).includes(q));
   const groups = new Map(); for (const a of all) { const k = anEncl(a) || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
   const order = [...groups.keys()].sort((a, b) => (plName(plByName(a)) || 'zz').localeCompare(plName(plByName(b)) || 'zz', undefined, {numeric: true}));
   return order.map(k => { const list = groups.get(k).sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true})); const all = list.every(a => st.multi.has(a.id));
