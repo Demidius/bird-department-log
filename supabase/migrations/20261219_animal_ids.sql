@@ -33,6 +33,8 @@ insert into app.collection_ids_backup
     and not exists (select 1 from app.collection_ids_backup b where b.id = c.id);
 revoke all on app.collection_ids_backup from public, anon, authenticated;
 
+-- the move is not an edit anyone should be notified about
+alter table public.collection disable trigger notify_queue;
 with src as (
   select c.id,
     nullif(btrim(coalesce(substring(c.ring from '(?i)^\s*(?:nr\s*)?zims\M\s*(?:nr\.?)?\s*:?\s*(.+)$'), substring(c.note from '(?i)(?:^|\n)\s*nr zims\s*:\s*([^\n]*)'))), '') as z,
@@ -69,3 +71,4 @@ update public.collection c set
                 else '' end, 'g'), E'\n ')
 from cls
 where cls.id = c.id and (cls.z is not null or cls.k is not null or cls.s is not null or (c.arrived is null and cls.d is not null));
+alter table public.collection enable trigger notify_queue;
