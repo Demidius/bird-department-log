@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         a = p.evaluate("D.an.filter(a => a.status === 'active' && !a.grp)[0].id")
         p.evaluate("id => go({scr: 'card', ani: id})", a); p.wait_for_timeout(300)
         labels = [t.split('\n')[0] for t in p.locator('.bl-facts > div').all_inner_texts()]
-        assert labels[:3] == ['Nr ZIMS', 'Nr KW', 'Stan zwierzęcia'] or labels[:4] == ['Nr ZIMS', 'Nr KW', 'Przybył', 'Stan zwierzęcia'], labels
+        assert labels[:7] == ['Nr ZIMS', 'Nr KW', 'Przybył', 'Płeć', 'Stan zwierzęcia', 'Woliera', 'Znak / obrączka'] and 'IUCN' not in labels, labels
         # edit form: order and saving
         click(p, '[data-edform=an]')
         order = p.evaluate("[...document.querySelectorAll('.formbody [data-ein]')].map(e => e.dataset.ein).filter(k => ['zims','kw','arrived','spq','state','name'].includes(k))")
