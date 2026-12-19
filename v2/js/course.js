@@ -2,7 +2,7 @@
 // need a clear mark in the card and a clear record of how the condition changed, as grounds for a decision (even euthanasia).
 // 1) «Przebieg» at the top of the open «Stan zwierzęcia» fold (ids.js stBlock): the current mark in one line, or «Oznacz przebieg»;
 //    «Oznacz przebieg» / «Zmień» unfolds the tiles (st.crsOpen): Stabilny · Poprawa · Długotrwałe pogorszenie ·
-//    Brak poprawy mimo leczenia · Obserwacja — decyzja o dalszym postępowaniu. Choosing one asks «Dlaczego?» and saves a journal record
+//    Brak poprawy mimo leczenia · Obserwacja — decyzja o dalszym postępowaniu. Choosing one asks «Dlaczego?» (optional, owner 19.12.2026) and saves a journal record
 //    (obs, f.k 'course', f.c = the key, note = the reason; f.c '' — the mark taken off), so who / when / why stays in the history.
 //    The current mark shows in the folded line of the fold and, for the three alarming ones, in the animals list.
 // 2) A hint, never automatic: the mean level of the assessments got worse over the last 14 days (≥ 0.15 of the scale) while the animal is
@@ -48,7 +48,7 @@ function crsBox(a) {
   const hint = edit && !f ? crsHint(a) : null;
   const hintH = hint ? `<div class="crshint">${ic('alert', 16)}<span>${L('Stan się pogarsza mimo leczenia — oznaczyć?', 'Состояние ухудшается несмотря на лечение — отметить?', 'Condition worsening despite treatment — mark it?')}<small>${esc(hint.why)}</small></span><button type="button" class="bl-btn" data-crs="noeffect" data-crswhy="${esc(hint.why)}">${L('Oznacz', 'Отметить', 'Mark')}</button></div>` : '';
   const panel = f ? `<div class="crspanel" style="--c:${(crsBy(f.k) || {}).c || 'var(--muted)'}"><b>${esc((crsBy(f.k) || {}).n || '')}</b>
-    <label class="bl-field"><span>${L('Dlaczego? (uzasadnienie)', 'Почему? (обоснование)', 'Why? (grounds)')}</span><div class="bl-text"><textarea id="crsnote" rows="3" maxlength="1000" placeholder="${L('np. mimo 10 dni leczenia nie je samodzielnie, waga spada', 'напр. после 10 дней лечения не ест сам, вес падает', 'e.g. after 10 days of treatment still not eating, weight falling')}">${esc(f.note || '')}</textarea>${micBtn('crsnote')}</div></label>
+    <label class="bl-field"><span>${L('Dlaczego? (uzasadnienie)', 'Почему? (обоснование)', 'Why? (grounds)')} <i class="opt">${L('opcjonalnie', 'необязательно', 'optional')}</i></span><div class="bl-text"><textarea id="crsnote" rows="3" maxlength="1000" placeholder="${L('np. mimo 10 dni leczenia nie je samodzielnie, waga spada', 'напр. после 10 дней лечения не ест сам, вес падает', 'e.g. after 10 days of treatment still not eating, weight falling')}">${esc(f.note || '')}</textarea>${micBtn('crsnote')}</div></label>
     <p class="err" role="alert">${esc(f.err || '')}</p>
     <div class="crsacts">${cur && cur.f.c === f.k ? `<button type="button" class="bl-btn" data-crsclear="1">${L('Zdejmij oznaczenie', 'Снять отметку', 'Remove the mark')}</button>` : ''}<button type="button" class="bl-btn" data-crscancel="1">${L('Anuluj', 'Отменить', 'Cancel')}</button><button type="button" class="bl-btn solid" data-crssave="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button></div></div>` : '';
   // the tiles hide behind «Oznacz przebieg» / «Zmień» (owner 19.12.2026); the current mark is one line; the hint stays visible
@@ -87,7 +87,6 @@ document.addEventListener('click', async e => {
   if (d.crscancel) { st.crs = null; st.crsOpen = null; return render(); }
   const f = st.crs; if (!f || f.busy) return; keepNote();
   const note = String(f.note || '').trim(), clear = !!d.crsclear;
-  if (!clear && !note) { f.err = L('Napisz krótko, dlaczego', 'Напиши коротко, почему', 'Say briefly why'); return render(); }
   f.busy = 1; render();
   try { const r = await addRecord('course', a.name, a.species_id, {c: clear ? '' : f.k}, clear ? note : note, Date.now(), undefined, a.department); st.crs = null; st.crsOpen = null; toast(L('Zapisano', 'Записано', 'Saved'), {recs: [r.id]}); }
   catch (x) { f.busy = 0; f.err = errText(x); }

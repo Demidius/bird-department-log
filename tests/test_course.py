@@ -25,7 +25,6 @@ with sync_playwright() as pw:
         # the hint opens «Brak poprawy mimo leczenia» with the facts as the reason
         click(p, '.crshint [data-crs]')
         assert p.locator('.crspanel').count() == 1 and 'Meloksykam' in p.input_value('#crsnote')
-        p.fill('#crsnote', ''); click(p, '[data-crssave]'); assert 'dlaczego' in p.inner_text('.crspanel .err').lower()
         p.fill('#crsnote', 'Po 12 dniach leczenia nie je samodzielnie'); click(p, '[data-crssave]', t=500)
         rec = p.evaluate("id => { const a = anById(id); return D.rec.filter(r => r.k === 'course' && r.bird === a.name).map(r => [r.f.c, r.note]); }", a)
         assert rec == [['noeffect', 'Po 12 dniach leczenia nie je samodzielnie']], rec
@@ -54,9 +53,12 @@ with sync_playwright() as pw:
         assert p.locator(f'[data-ani="{a}"] .crsb').count() == 1, 'badge'
         # take it off
         p.evaluate("id => go({scr: 'card', ani: id})", a); p.wait_for_timeout(300)
-        click(p, '.crscur [data-crsopen]'); click(p, '[data-crs=decide]'); click(p, '[data-crsclear]', t=500)
+        # without a reason
+        click(p, '.crscur [data-crsopen]'); click(p, '[data-crs=stable]'); click(p, '[data-crssave]', t=500)
+        assert 'Stabilny' in p.inner_text('.crscur')
+        click(p, '.crscur [data-crsopen]'); click(p, '[data-crs=stable]'); click(p, '[data-crsclear]', t=500)
         assert p.locator('.crscur').count() == 0 and p.locator('.crsadd').count() == 1
-        assert p.evaluate("id => { const a = anById(id); return D.rec.filter(r => r.k === 'course' && r.bird === a.name).length; }", a) == 3
+        assert p.evaluate("id => { const a = anById(id); return D.rec.filter(r => r.k === 'course' && r.bird === a.name).length; }", a) == 4
         click(p, '[data-stfold]')
         # viewer: no tiles when nothing is marked
         p.close()
