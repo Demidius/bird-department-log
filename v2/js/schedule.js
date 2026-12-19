@@ -53,7 +53,7 @@ taskCards = function () {
     const per = x.rx ? (r.f.freq != null ? FREQ_N[r.f.freq] : 1) : ((r.f.freq ?? 3) === 0 ? 3 : 1); if (tm.length < Math.max(1, per)) continue;
     const daily = x.rx ? per >= 1 : ![4, 5].includes(r.f.freq ?? 3); if (!daily && !x.need) continue; // not due today: no time today
     const n = x.rx ? D.rec.filter(d => d.k === 'tdose' && key(d.bird) === key(r.bird) && d.at > r.at && d.at >= today0() && (!r.f.drug || !d.f.drug || key(d.f.drug) === key(r.f.drug))).length
-      : D.rec.filter(d => d.k === 'score' && key(d.bird) === key(r.bird) && d.at >= r.at && d.at >= today0()).length;
+      : D.rec.filter(d => scMatches(d,r) && d.at >= today0()).length;
     const end = x.rx && ends.get(r.id);
     x.meta = tm.map((t, i) => i < n ? t + ' ✓' : t).join(' · ') + (end ? ' · ' + L('do ', 'до ', 'until ') + fDate(end - DAY) : '');
     if (n >= tm.length) { x.need = false; x.when = ''; x.act = x.rx ? 'dosed' : ''; continue; }
@@ -68,7 +68,7 @@ taskHTML = function (x) {
   h = h.replace('<div class="bl-task ', `<div data-trec="${esc(rid)}"${x.rec ? ' data-feed-card="1"' : ''} class="bl-task `);
   if (x.slot && !x.slot.ready) {
     const w = `<span class="slotw">${ic('clock', 16)}${x.rx ? L('Podać o ', 'Подать в ', 'Give at ') : L('Ocenić o ', 'Оценить в ', 'Score at ')}<b>${x.slot.t}</b></span>`;
-    h = x.rx ? h.replace(/<button class="bl-btn solid grow" data-dose="[^"]*">[\s\S]*?<\/button>/, w) : h.replace(/<div class="bl-score">[\s\S]*?<\/div>/, w);
+    h = x.rx ? h.replace(/<button class="bl-btn solid grow" data-dose="[^"]*">[\s\S]*?<\/button>/, w) : h.replace(/<button class="bl-btn solid grow" data-score="[^"]*">[\s\S]*?<\/button>/, w);
   } else if (x.slot && x.rx) h = h.replace(`${L('Podaj', 'Подать', 'Give')}</button>`, `${L('Podaj', 'Подать', 'Give')} · ${x.slot.t}</button>`);
   return h;
 };

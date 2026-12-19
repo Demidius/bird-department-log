@@ -7,7 +7,8 @@
 // Runs after every redraw (MutationObserver), like frames.js; the inserted bits are <section>s, so frames.js leaves them alone.
 const EN_REQ = {
   tstart: [['[data-in="fv.drug"]', f => String(f.fv.drug || '').trim()]], tdose: [['[data-in="fv.drug"]', f => String(f.fv.drug || '').trim()]],
-  score: [['[data-fv="v"]', f => f.target === 'multi' || f.fv.v]], leave: [['[data-fv="why"]', f => f.fv.why != null]],
+  watch: [['[data-scale]', f => !!f.fv.scales?.length && f.fv.scales.every(scValid)]],
+  score: [['[data-scale]', f => !!f.fv.scales?.length && f.fv.scales.every(scValid)], ['[data-fv="v"]', f => f.fv.v]], leave: [['[data-fv="why"]', f => f.fv.why != null]],
   plan: [['[data-fv="pk"], [data-tkact], [data-tksample]', f => f.fv.pk != null], ['[data-tkof]', f => f.fv.pk === 4 || f.fv.pm != null]],
 };
 const EN_KEY = () => 'zoo-draft-' + (typeof me !== 'undefined' ? me : '');

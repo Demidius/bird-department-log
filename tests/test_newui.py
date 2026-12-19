@@ -96,7 +96,12 @@ with sync_playwright() as pw:
     print("tend:", [x for x in recs(p) if x[0] == 'tend'])
 
     # 3. watch -> score
-    if p.locator("[data-score]").count(): click(p, '[data-score][data-n="4"]', t=500); print("score rec:", [x for x in recs(p) if x[1] == 'score'])
+    if p.locator("[data-score]").count():
+        click(p, '[data-score]')
+        p.select_option('[data-scale]', 'general')
+        click(p, '[data-sc-answer][data-index="0"]')
+        click(p, '[data-save]', t=500)
+        print("score rec:", [x for x in recs(p) if x[1] == 'score'])
 
     # 4. transfer with wing clip and weighing per individual
     click(p, "[data-scr=more]"); click(p, "[data-scr=animals]"); a1 = p.evaluate("__mock.db.collection.find(a => a.name.startsWith('Paw') || true).id")

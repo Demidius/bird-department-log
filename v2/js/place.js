@@ -18,8 +18,8 @@ function plList() {
   const lab = L('Kogo dotyczy', 'Кого касается', 'Who it concerns');
   if (!all.length) return fld(lab, `<p class="plnone">${L('Tu nie ma zwierząt — wpis zostanie w karcie miejsca', 'Здесь нет животных — запись останется в карточке места', 'No animals here — the record stays on the place card')}</p>`);
   const units = w ? `<div class="seg2">${['g', 'kg'].map(u => `<button data-fv="wu" data-u="${u}" aria-pressed="${(f.fv.wu || 'kg') === u}">${u}</button>`).join('')}</div>` : '';
-  const row = a => { const o = !off.has(a.id), pv = getP(f, `pa.${a.id}.v`), here = plByName(anEncl(a)), sub = here && p && here.id !== p.id ? plPath(here) : '';
-    return `<div class="inj plk${o ? '' : ' off'}"><div class="injh"><button type="button" class="plck" data-plk="${a.id}" role="checkbox" aria-checked="${o}"><span class="box">${o ? ic('check', 14, 3) : ''}</span><span class="bl-av sm2">${esc(anInit(a))}</span><span class="pln"><b>${esc(anLine(a))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>${o && w ? `<span class="win">${inpt(`pa.${a.id}.w`, getP(f, `pa.${a.id}.w`), '0,00', `inputmode="decimal" aria-label="${L('Masa', 'Вес', 'Weight')}"`)}<em>${f.fv.wu || 'kg'}</em></span>` : ''}</div>${o && sc ? `<div class="bl-score">${[1, 2, 3, 4, 5].map(n => `<button data-pv="${a.id}" data-n="${n}" aria-pressed="${pv === n}">${n}</button>`).join('')}</div>` : ''}</div>`; };
+  const row = a => { const o = !off.has(a.id), here = plByName(anEncl(a)), sub = here && p && here.id !== p.id ? plPath(here) : '';
+    return `<div class="inj plk${o ? '' : ' off'}"><div class="injh"><button type="button" class="plck" data-plk="${a.id}" role="checkbox" aria-checked="${o}"><span class="box">${o ? ic('check', 14, 3) : ''}</span><span class="bl-av sm2">${esc(anInit(a))}</span><span class="pln"><b>${esc(anLine(a))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>${o && w ? `<span class="win">${inpt(`pa.${a.id}.w`, getP(f, `pa.${a.id}.w`), '0,00', `inputmode="decimal" aria-label="${L('Masa', 'Вес', 'Weight')}"`)}<em>${f.fv.wu || 'kg'}</em></span>` : ''}</div>${o && sc ? scAnswers(f,a) : ''}</div>`; };
   const hint = !on.length ? L('nikt — wpis zostanie tylko w karcie miejsca', 'никого — запись останется только в карточке места', 'nobody — the record stays on the place card only')
     : PLACE_LIST.includes(f.kind) ? L('wpis pokaże się w ich kartach', 'запись появится в их карточках', 'the record shows on their cards')
     : w ? L('wpis i masa trafią do karty każdego', 'запись и вес попадут в карточку каждого', 'the record and weight go to each card')
@@ -27,7 +27,7 @@ function plList() {
   return fld(`${lab} <i class="opt">— ${on.length}/${all.length} · ${hint}</i>${units}`, `<div class="injl pll">${all.map(row).join('')}${all.length > 1 ? `<button type="button" class="allok" data-plkall="${on.length === all.length ? 0 : 1}">${on.length === all.length ? L('Odznacz wszystkie', 'Снять все', 'Untick all') : L('Zaznacz wszystkie', 'Отметить все', 'Tick all')}</button>` : ''}</div>`, 'plfld');
 }
 const _targetChipP = targetChip;
-targetChip = function (noChange) { const h = _targetChipP(noChange), f = F(); return f && f.target === 'place' && f.step === 'form' && !f.edit && !PLACE_ONE.includes(f.kind) ? h + plList() : h; };
+targetChip = function (noChange) { const h = _targetChipP(noChange), f = F(); return f && f.target === 'place' && f.step === 'form' && !f.edit && !PLACE_ONE.includes(f.kind) ? h + (f.kind === 'score' ? scPicker(f) : '') + plList() : h; };
 // weight and score of a place are in the list
 const _fieldHTMLP = fieldHTML;
 fieldHTML = function (x) { const f = F(); return ['weight', 'score'].includes(x[0]) && f && f.target === 'place' && !f.edit ? '' : _fieldHTMLP(x); };
@@ -65,7 +65,7 @@ saveForm = async function () {
   delete f.fv.ani; delete f.fv.noani; delete f.fv.via; delete f.fv.batch;
   if (['score', 'tdose'].includes(f.kind) && !list.length) return err(L('Zaznacz zwierzęta', 'Отметь животных', 'Tick the animals'));
   if (!plMany(f)) { if (list.length) f.fv.ani = list.map(a => a.name); else f.fv.noani = 1; return _saveFormPl(); } // one record of the place
-  const who = f.kind === 'score' ? list.filter(a => getP(f, `pa.${a.id}.v`)) : list;
+  const who = f.kind === 'score' ? list.filter(a => scAnswered(f.pa?.[a.id])) : list;
   if (!who.length) return err(L('Wybierz ocenę', 'Выбери оценку', 'Pick a score'));
   const prev = st.multi;
   st.multi = new Set(who.map(a => a.id)); f.target = 'multi'; f.fv.via = p.name; if (who.length > 1) f.fv.batch = uuid();
@@ -76,7 +76,7 @@ saveForm = async function () {
 /* ---------- journals: records saved together show as one row ---------- */
 function batchHTML(rs) {
   const r = rs[0], via = r.f.via ? plPathName(r.f.via) : '', n = rs.length + ' ' + L('zwierząt', 'животных', 'animals');
-  const val = x => x.f.w != null ? ` ${x.f.w} ${x.f.wu || 'kg'}` : x.f.v ? ` ${x.f.v}/5` : '';
+  const val = x => x.f.w != null ? ` ${x.f.w} ${x.f.wu || 'kg'}` : x.k === 'score' ? ' ' + scSummary(x.f) : '';
   const list = rs.map(x => { const a = anByName(x.bird); return (a ? suffix(a) || a.name : x.bird) + val(x); }).join(' · ');
   const t = r.k === 'proc' && r.f.w != null ? kName('proc') + (r.f.kind ? ': ' + pick(r.f.m ? 'proc_m' : 'proc', r.f.kind) : '') : r.k === 'score' ? kName('score') : recTitle(r);
   return recHTML(r).replace(/<b>[\s\S]*?<\/b><span>[\s\S]*?<\/span>/, `<b>${esc(t)}</b><span>${esc(via ? via + ' · ' + n : n)}</span><small class="bgrp">${esc(list)}</small>`);

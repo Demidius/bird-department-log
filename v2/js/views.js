@@ -20,8 +20,8 @@ function taskCards() {
   for (const x of activeWatches()) {
     const a = anByName(x.r.bird), last = x.scores[x.scores.length - 1];
     T.push({id: 'w' + x.r.id, g: 'obs', i: 'eye', a, bird: x.r.bird, sp: x.r.sp, watch: x.r,
-      what: (x.r.note || pick('why_w', x.r.f.why) || kName('watch')) + ' · ' + pick('freq_w', x.r.f.freq ?? 3),
-      meta: last ? L('ostatnio ', 'последняя ', 'last ') + `${last.f.v}/5 · ${relDay(last.at)}` : L('jeszcze bez oceny', 'ещё без оценки', 'no score yet'),
+      what: [x.r.note || pick('why_w', x.r.f.why) || kName('watch'), scWatchList(x.r,x.scores).map(scName).join(' · '), pick('freq_w', x.r.f.freq ?? 3)].filter(Boolean).join(' · '),
+      meta: last ? L('ostatnio ', 'последняя ', 'last ') + `${scSummary(last.f)} · ${relDay(last.at)}` : L('jeszcze bez oceny', 'ещё без оценки', 'no score yet'),
       when: x.due ? L('dziś', 'сегодня', 'today') : '', act: x.due ? 'score' : '', need: x.due});
   }
   for (const x of deptReminders()) T.push({id: 'd' + x.r.id, g: 'dept', i: 'pen', who: L('Dział', 'Отдел', 'Department'), dept: x.r,
@@ -46,7 +46,7 @@ function taskHTML(x) {
     if (x.actions) acts = x.actions;
     if (x.act === 'dose') acts = `<div class="acts"><button class="bl-btn solid grow" data-dose="${x.rx.id}">${ic('check', 18, 2.4)}${L('Podaj', 'Подать', 'Give')}</button><button class="bl-btn icon" data-tmenu="${x.rx.id}" aria-label="${L('Więcej', 'Ещё', 'More')}">${ic('more', 18)}</button></div>`;
     if (x.act === 'dosed') acts = `<div class="acts">${givenTodayHTML(L('dziś podane', 'сегодня подано', 'given today'), x.last)}<button class="bl-btn icon" data-tmenu="${x.rx.id}">${ic('more', 18)}</button></div>`;
-    if (x.act === 'score') acts = `<div class="acts"><div class="bl-score">${[1, 2, 3, 4, 5].map(n => `<button data-score="${x.watch.id}" data-n="${n}">${n}</button>`).join('')}</div><button class="bl-btn icon" data-wmenu="${x.watch.id}" aria-label="${L('Więcej', 'Ещё', 'More')}">${ic('more', 18)}</button></div>`;
+    if (x.act === 'score') acts = `<div class="acts"><button class="bl-btn solid grow" data-score="${esc(x.watch.id)}">${L('Oceń', 'Оценить', 'Assess')}</button><button class="bl-btn icon" data-wmenu="${x.watch.id}" aria-label="${L('Więcej', 'Ещё', 'More')}">${ic('more', 18)}</button></div>`;
     if (x.act === 'done') acts = `<div class="acts"><button class="bl-btn tint grow" data-deptdone="${x.dept.id}">${ic('check', 18, 2.4)}${L('Zrobione', 'Сделано', 'Done')}</button></div>`;
   }
   return `<div class="bl-task g-${x.g}" ${x.a ? `data-ani="${x.a.id}"` : ''}>${badge(x.g, x.i)}<div class="tt"><span class="who">${who}</span>${what}${x.meta ? `<span class="meta">${esc(x.meta)}</span>` : ''}${x.prog != null ? `<div class="bl-prog"><i style="width:${x.prog * 100}%"></i></div>` : ''}</div><span class="when">${x.when || ''}</span>${acts}</div>`;
@@ -453,12 +453,13 @@ function recDetails(r) {
   else if (f.from || f.to) { P(L('Skąd', 'Откуда', 'From'), plPathName(f.from)); P(L('Dokąd', 'Куда', 'To'), plPathName(f.to)); }
   if (f.why != null && r.k === 'expo') P(L('Przyczyna', 'Причина', 'Reason'), pick('mvwhy', f.why));
   if (f.reason) P(L('Powód', 'Причина', 'Reason'), f.reason);
-  if (f.freq != null) P(L('Jak często', 'Как часто', 'How often'), pick('freq', f.freq));
+  if (f.freq != null) P(L('Jak często', 'Как часто', 'How often'), pick(r.k === 'watch' ? 'freq_w' : 'freq', f.freq));
   if (f.days) P(L('Kurs', 'Курс', 'Course'), f.days + ' ' + L('dni', 'дн.', 'days'));
   if (f.where) P(L('Gdzie', 'Где', 'Where'), pick(f.m ? 'where_m' : 'where', f.where));
   if (f.sev != null) P(L('Jak poważnie', 'Насколько серьёзно', 'Severity'), pick('sev', f.sev));
   if (f.res != null) P(L('Wynik', 'Результат', 'Result'), pick('res', f.res));
   if (f.beh) P(L('Zauważono', 'Заметили', 'Seen'), pick('beh', f.beh));
+  scDetails(r,out);
   if (f.v) P(L('Ocena', 'Оценка', 'Score'), f.v + '/5');
   if (f.n) P(L('Ile', 'Сколько', 'How many'), f.n);
   if (f.w) P(L('Masa', 'Вес', 'Weight'), `${f.w} ${f.wu || 'kg'}`);

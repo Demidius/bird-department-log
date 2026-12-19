@@ -163,7 +163,7 @@ function recTitle(r) {
     case 'tstart': return n + (f.drug ? ': ' + [f.drug, f.dose, medRouteLabel(f.route)].filter(Boolean).join(' ') : '') + (rxStart(r) ? ' · ' + L('od ', 'с ', 'from ') + fDate(rxStart(r)) : '');
     case 'tend': return n + (f.drug ? ': ' + f.drug : '');
     case 'expo': return n + (f.from || f.to ? ': ' + [f.from && plName(plByName(f.from)) || f.from, f.to && plName(plByName(f.to)) || f.to].filter(Boolean).join(' → ') : '');
-    case 'score': return n + (f.v ? ` ${f.v}/5` : '');
+    case 'score': return [n, scSummary(f)].filter(Boolean).join(' · ');
     case 'injury': return L('Uraz', 'Травма', 'Injury') + (f.what ? ': ' + pick(f.m ? 'inj_what_m' : 'inj_what', f.what) : '');
     case 'proc': return n + (f.kind ? ': ' + pick(f.m ? 'proc_m' : 'proc', f.kind) : '') + (f.w ? ` · ${f.w} ${f.wu || 'kg'}` : '');
     case 'lay': return n + (f.n ? ` ×${f.n}` : '');
@@ -173,7 +173,7 @@ function recTitle(r) {
     case 'enr': return pick('enrkind', f.kind) || n;
     case 'leave': return n + (f.why != null ? ': ' + pick('leave', f.why) : '');
     case 'dept': return pick('dept', f.kind) || n;
-    case 'watch': return n + (f.why != null ? ': ' + pick('why_w', f.why) : '');
+    case 'watch': return [n, f.why != null ? pick('why_w', f.why) : '', scNames(f)].filter(Boolean).join(' · ');
     default: return n;
   }
 }
@@ -253,7 +253,7 @@ function activeWatches() {
     if (D.rec.some(x => x.k === 'wend' && x.department === r.department && key(x.bird) === key(r.bird) && x.at > r.at && (!x.f.of || x.f.of === r.id))) continue;
     const end = until(r, [3, 7, 14, 0][r.f.until ?? 3] || 0);
     if (end && end <= today0()) continue;
-    const scores = D.rec.filter(x => x.k === 'score' && x.department === r.department && key(x.bird) === key(r.bird) && x.at >= r.at);
+    const scores = D.rec.filter(x => scMatches(x, r)).sort((a,b) => a.at - b.at);
     const todays = scores.filter(x => x.at >= today0());
     const fq = r.f.freq ?? 3, per = fq === 0 ? 3 : 1, every = fq === 4 ? 2 : fq === 5 ? 7 : 1;
     const last = scores.length ? scores[scores.length - 1].at : r.at - every * DAY;

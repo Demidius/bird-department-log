@@ -302,7 +302,7 @@ batchHTML = function (rs) {
 const _recCardB = recCard;
 recCard = function () {
   const h = _recCardB(), r = D.rec.find(x => x.id === st.rec), all = r ? batchOf(r) : []; if (all.length < 2) return h;
-  const val = x => x.f.w != null ? `${x.f.w} ${x.f.wu || 'kg'}` : x.f.v ? `${x.f.v}/5` : '';
+  const val = x => x.f.w != null ? `${x.f.w} ${x.f.wu || 'kg'}` : x.k === 'score' ? scSummary(x.f) : '';
   const rows = all.map(x => { const a = anByName(x.bird); return `<button class="plrow plgo${x.id === r.id ? ' cur' : ''}" data-rec="${x.id}"><span class="bl-av sm2">${esc(a ? anInit(a) : '?')}</span><span class="pln2"><em>${esc(a ? anTitle(a) : x.bird)}</em>${a && suffix(a) ? `<small>${esc(suffix(a))}</small>` : ''}</span><span class="plv">${esc(val(x))}${val(x) ? ' · ' : ''}${fDay(x.at)} ${fTime(x.at)}</span>${ic('chev', 16, 2.4)}</button>`; }).join('');
   const b = `<div class="sec"><span>${esc(batchTitle(r))} · ${L('wszystkie', 'все', 'all')}</span><span>${all.length}</span></div><div class="pllist plbatch">${rows}</div>`;
   const s0 = h.indexOf('<div class="scroll">'), j = [h.indexOf('<div class="bl-row" style="gap:6px;margin-top:10px"><button class="bl-btn" style="flex:1" data-editrec', s0), h.indexOf('<div class="sec">', s0)].filter(v => v > s0).sort((a, c) => a - c)[0];
