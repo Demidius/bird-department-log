@@ -193,6 +193,7 @@ function stBlock(a) {
 document.addEventListener('click', e => { if (!e.target.closest('[data-stfold]')) return; e.preventDefault(); e.stopImmediatePropagation(); store.set(stKey(), stOpen() ? '0' : '1'); render(); }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-stfold]')) { e.preventDefault(); e.target.click(); } });
 document.head.insertAdjacentHTML('beforeend', `<style>
+.stsec.secfold{align-items:flex-start}.stsec.secfold .fchev{align-self:flex-start;margin-top:1px}.stsec.secfold .stchip{align-self:flex-start!important}
 .stsec .stttl{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .stsec .stline{display:flex;align-items:center;gap:6px;min-width:0;font:600 12.5px/1.25 var(--font-text);letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stsec .stline i,.stnowc i{flex:none;width:9px;height:9px;border-radius:50%}
