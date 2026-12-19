@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     p.evaluate("go({scr: 'card', ani: D.an.find(a => a.status !== 'out' && !a.grp).id})"); p.wait_for_timeout(200)
     click(p, '[data-add=an]'); click(p, '[data-kind=watch]'); click(p, '[data-fv=freq][data-i="3"]')
     assert p.locator('.tmrow.one input[type=time]').count() == 1
-    p.select_option('[data-scale]', 'leg')
+    p.select_option('[data-scale]', 'stool')
     shot(p, 'ux4_one_time')
     p.fill('[data-in="fv.tm0"]', '07:30'); click(p, '[data-save]', t=600)
     p.wait_for_function("__mock.db.records.some(r => (r.f || {}).k === 'watch' && (r.f.times || []).join() === '07:30')")

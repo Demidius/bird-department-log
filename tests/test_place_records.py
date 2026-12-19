@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     assert all(p.evaluate("id => recsOf(anById(id)).some(r => r.k === 'env' && r.f.via)", a) for a in res)
     # 4) scores in the list: only animals with a score get a record
     click(p, '[data-add=pl]'); click(p, '[data-kind=score]')
-    p.select_option('[data-scale]', 'leg')
+    p.select_option('[data-scale]', 'general')
     assert p.locator('.pll .plk .sc-options').count() == len(res)
     click(p, f'[data-animal="{res[0]}"][data-index="0"]'); click(p, f'[data-animal="{res[1]}"][data-index="2"]'); click(p, '[data-save]', t=700)
     sc = p.evaluate("n => __mock.db.records.filter(r => (r.f || {}).k === 'score' && r.f.via === n).map(r => r.f.ratings[0]).sort()", pname)

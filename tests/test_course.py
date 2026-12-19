@@ -12,7 +12,7 @@ with sync_playwright() as pw:
         p.evaluate("""id => { const a = anById(id), me0 = me, d = 864e5, now = Date.now();
           const push = (type, f, at, note) => __mock.db.records.push({id: crypto.randomUUID(), department: a.department || 'ptaszarnia', type, species_id: a.species_id, bird: a.name, event_at: new Date(at).toISOString(), f, note: note || '', created_by: me0, created_at: new Date(at).toISOString()});
           push('tstart', {drug: 'Meloksykam', dose: '0,2 ml', route: 0, days: 30}, now - 13 * d);
-          [[12, [0, 0]], [8, [1, 1]], [4, [2, 1]], [1, [2, 2]]].forEach(([g, r]) => push('obs', {k: 'score', scales: ['general', 'appetite'], ratings: r}, now - g * d));
+          [[12, [0, 1]], [8, [1, 3]], [4, [2, 3]], [1, [2, 4]]].forEach(([g, r]) => push('obs', {k: 'score', scales: ['general', 'stool'], ratings: r}, now - g * d));
           for (let i = 0; i < 6; i++) push('tdose', {drug: 'Meloksykam', dose: '0,2 ml'}, now - (12 - i * 2) * d);
           return LOAD.records(); }""", a)
         p.evaluate("id => go({scr: 'card', ani: id})", a); p.wait_for_timeout(300)

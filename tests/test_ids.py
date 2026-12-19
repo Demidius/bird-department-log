@@ -26,10 +26,10 @@ with sync_playwright() as pw:
         assert 'RSC042' in txt and '26/25' in txt, txt
         assert 'wyziębiony' in p.inner_text('.stsec .stline'), p.inner_text('.stsec')
         # «Ocena» writes the state; an older one does not overwrite it
-        p.evaluate("""id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general', 'appetite'], ratings: [0, -1]}, '', Date.now()); }""", a)
+        p.evaluate("""id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general', 'stool'], ratings: [0, -1]}, '', Date.now()); }""", a)
         p.wait_for_timeout(300)
         row = p.evaluate("id => __mock.db.collection.find(a => a.id === id)", a)
-        assert row['state'] == 'Stan ogólny: Norma', row['state']
+        assert row['state'] == 'Stan ogólny: Dobry', row['state']
         rid = row['state_rec']; assert rid
         p.evaluate("""id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general'], ratings: [3]}, '', Date.now() - 5 * 864e5); }""", a)
         p.wait_for_timeout(300)
@@ -37,9 +37,9 @@ with sync_playwright() as pw:
         # editing that assessment updates the state
         p.evaluate("""rid => { const r = D.rec.find(x => x.id === rid); return updateRecord(r, Object.assign({}, r.f, {ratings: [1, 0]})); }""", rid); p.wait_for_timeout(300)
         st_ = p.evaluate("id => __mock.db.collection.find(a => a.id === id).state", a)
-        assert st_ == 'Stan ogólny: Zmienione zachowanie · Apetyt: > 75%', st_
+        assert st_ == 'Stan ogólny: Zadowalający · Kał: 1 · Bardzo twardy', st_
         # a week-old worse assessment → the trend «lepiej»
-        p.evaluate("id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general', 'appetite'], ratings: [3, 3]}, '', Date.now() - 8 * 864e5); }", a)
+        p.evaluate("id => { const a = anById(id); return addRecord('score', a.name, a.species_id, {scales: ['general', 'stool'], ratings: [3, 6]}, '', Date.now() - 8 * 864e5); }", a)
         p.evaluate("render()"); p.wait_for_timeout(200)
         assert 'lepiej' in p.inner_text('.stsec .stchip'), p.inner_text('.stsec')
         assert p.locator('.stbox').count() == 0
@@ -50,10 +50,10 @@ with sync_playwright() as pw:
         # condition chart: the two assessments in «Wszystko», lines per scale, table rows open the assessment
         click(p, '[data-chper="0"]')
         assert p.locator('.chsheet .strow[data-rec]').count() == 3, p.locator('.chsheet .strow').count()
-        assert p.locator('.chsheet .stsvg .std').count() == 5, p.locator('.chsheet .stsvg .std').count()   # general ×3 + appetite ×2
+        assert p.locator('.chsheet .stsvg .std').count() == 5, p.locator('.chsheet .stsvg .std').count()   # general ×3 + stool ×2
         assert p.locator('.chsheet [data-chopt^="h:"]').count() == 2
-        click(p, '.chsheet [data-chopt="h:appetite"]'); assert p.locator('.chsheet .stsvg .std').count() == 3
-        click(p, '.chsheet [data-chopt="h:appetite"]')
+        click(p, '.chsheet [data-chopt="h:stool"]'); assert p.locator('.chsheet .stsvg .std').count() == 3
+        click(p, '.chsheet [data-chopt="h:stool"]')
         bx = p.locator('.chsheet .stsvg').bounding_box(); p.mouse.move(bx['x'] + bx['width'] - 30, bx['y'] + bx['height'] / 2); p.wait_for_timeout(100)
         assert 'Stan ogólny' in p.inner_text('.sttip') or 'General' in p.inner_text('.sttip') or 'Общее' in p.inner_text('.sttip')
         p.locator('.chsheet .shbody').evaluate("e => e.scrollTop = 0"); shot(p, f'ids-stchart-{w}'); assert not overflow(p), overflow(p)

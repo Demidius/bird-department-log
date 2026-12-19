@@ -92,7 +92,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 // a point has its answer's colour); «nie udało się ocenić» leaves a gap; non-ordinal scales (parenting, stool) only in the table.
 // Range chips / own dates as for weight; settings — which scales are drawn («h:<scale>» per user); the table lists the assessments
 // (a row opens it; a state typed by hand is the first row); «Oceń stan» opens a new «Ocena» for the animal.
-const ST_NOMINAL = ['parenting', 'stool'];
+const ST_NOMINAL = ['parenting']; // faeces: by colour — how far from the ideal (scales.js SC_COL)
 const stScores = a => D.rec.filter(r => r.k === 'score' && key(r.bird) === key(a.name) && !r.f?.place && Array.isArray(r.f?.scales) && r.f.scales.some(scValid) && r.f.ratings?.some(n => Number.isInteger(n) && n >= 0)).sort((x, y) => x.at - y.at);
 // series: scale id → {s, pts: [{at, y (0 best … 1 worst), color, label, r}]}
 function stSeries(recs) {
@@ -101,7 +101,7 @@ function stSeries(recs) {
     if (!scValid(s) || ST_NOMINAL.includes(scId(s))) return;
     const n = r.f.ratings?.[i], ch = scChoices(s); if (!Number.isInteger(n) || n < 0 || !ch[n]) return;
     const id = scId(s); if (!m.has(id)) m.set(id, {s, pts: []});
-    m.get(id).pts.push({at: r.at, y: ch.length > 1 ? n / (ch.length - 1) : 0, color: SC_COLORS[ch[n].color] || SC_COLORS[4], label: ch[n].label, r});
+    m.get(id).pts.push({at: r.at, y: Math.min(3, ch[n].color) / 3, color: SC_COLORS[ch[n].color] || SC_COLORS[4], label: ch[n].label, r});
   });
   return m;
 }
@@ -161,7 +161,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 // the 3 newest assessments (a row opens it), «Wszystkie oceny: N»; «Oceń stan» under it. Nothing yet — «brak ocen» and «Oceń stan».
 const stKey = () => 'v2stfold-' + (me || '');
 const stOpen = () => store.get(stKey()) === '1';
-const stLevel = r => { const v = []; (r.f.scales || []).forEach((s, i) => { if (!scValid(s) || ST_NOMINAL.includes(scId(s))) return; const n = r.f.ratings?.[i], ch = scChoices(s); if (Number.isInteger(n) && n >= 0 && ch.length > 1) v.push(n / (ch.length - 1)); }); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const stLevel = r => { const v = []; (r.f.scales || []).forEach((s, i) => { if (!scValid(s) || ST_NOMINAL.includes(scId(s))) return; const n = r.f.ratings?.[i], ch = scChoices(s); if (Number.isInteger(n) && n >= 0 && ch[n]) v.push(Math.min(3, ch[n].color) / 3); }); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 function stTrend(recs) {
   const last = recs[recs.length - 1]; if (!last) return null;
   let prev = null; for (let i = recs.length - 2; i >= 0; i--) if (last.at - recs[i].at >= 7 * DAY - 6 * 3600e3) { prev = recs[i]; break; }

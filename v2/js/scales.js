@@ -4,10 +4,10 @@
 const SC_BASE = {
   general: [
     ['Stan ogólny','Общее состояние','General condition'],
-    ['Je i porusza się prawidłowo','Ест и двигается нормально','Eats and moves normally'],
-    ['Zmiana zachowania, je i porusza się','Поведение изменилось, ест и двигается','Behaviour changed, eating and moving'],
-    ['Trudności z jedzeniem lub ruchem','Трудности с едой или движением','Difficulty eating or moving'],
-    ['Nie może jeść lub się poruszać','Не может есть или двигаться','Unable to eat or move']
+    ['Je, porusza się i reaguje prawidłowo, bez objawów choroby','Ест, двигается и реагирует нормально, без признаков болезни','Eats, moves and responds normally, no signs of disease'],
+    ['Są objawy lub dyskomfort, ale je i porusza się samodzielnie','Есть симптомы или дискомфорт, но ест и двигается сам','Signs or discomfort, but eats and moves on its own'],
+    ['Wyraźnie chory: je mało lub z pomocą, słabo się porusza','Явно болен: ест мало или с помощью, плохо двигается','Clearly ill: eats little or with help, moves poorly'],
+    ['Zagrożenie życia: nie je, leży lub słabo reaguje','Угроза жизни: не ест, лежит или слабо реагирует','Life-threatening: not eating, lying down or barely responding']
   ],
   appetite: [
     ['Apetyt · zjedzona porcja','Аппетит · съеденная порция','Appetite · portion eaten'],
@@ -69,16 +69,22 @@ const SC_BASE = {
     ['2 karmienia','2 кормления','2 feeds'],['1 karmienie','1 кормление','1 feed'],
     ['Nie zaobserwowano karmienia','Кормлений не замечено','No feeds observed']
   ],
+  // Purina Fecal Scoring Chart 1–7 (owner 19.12.2026); 2 is the ideal, 1 (too hard) is off too
   stool: [
-    ['Konsystencja kału','Консистенция кала','Stool consistency'],
-    ['Uformowany','Оформленный','Formed'],['Miękki, zachowuje kształt','Мягкий, сохраняет форму','Soft, retains shape'],
-    ['Nie zachowuje kształtu','Не сохраняет форму','Unformed'],['Wodnisty','Водянистый','Watery']
+    ['Kał (skala Purina 1–7)','Кал (шкала Purina 1–7)','Faeces (Purina scale 1–7)'],
+    ['Bardzo twardy i suchy, pojedyncze grudki, wydalany z wysiłkiem','Очень твёрдый и сухой, отдельные комочки, выделяется с усилием','Very hard and dry, separate pellets, passed with effort'],
+    ['Zwarty, ale nie twardy, elastyczny, segmentowany, nie zostawia śladu','Плотный, но не твёрдый, пластичный, сегментированный, не оставляет следа','Firm but not hard, pliable, segmented, leaves no residue'],
+    ['Wałek z wilgotną powierzchnią, zostawia ślad, ale trzyma kształt','Колбаска с влажной поверхностью, оставляет след, но держит форму','Log-shaped, moist surface, leaves residue but holds form'],
+    ['Bardzo wilgotny wałek, zostawia ślad i traci kształt przy podniesieniu','Очень влажная колбаска, оставляет след и теряет форму','Very moist log, leaves residue and loses form when picked up'],
+    ['Bardzo wilgotny, ale ma kształt; kupki zamiast wałków','Очень влажный, но с формой; кучки вместо колбасок','Very moist but has shape; piles rather than logs'],
+    ['Ma strukturę, ale nie ma kształtu; kupki lub plamy','Есть структура, но нет формы; кучки или пятна','Has texture but no shape; piles or spots'],
+    ['Wodnisty, bez struktury, płaskie kałuże','Водянистый, без структуры, плоские лужи','Watery, no texture, flat puddles']
   ]
 };
 // Short answers (owner's request 19.12.2026): the button shows the short answer large and the criterion above (SC_BASE) small;
 // the state, charts, tables and record lines show only the short text. [title, answer 1…4], each [pl, ru, en].
 const SC_SHORT = {
-  general: [['Stan ogólny','Общее состояние','General condition'], ['Norma','Норма','Normal'], ['Zmienione zachowanie','Изменилось поведение','Behaviour changed'], ['Trudności z jedzeniem / ruchem','Трудно есть / двигаться','Struggles to eat / move'], ['Nie je, nie rusza się','Не ест, не двигается','Not eating or moving']],
+  general: [['Stan ogólny','Общее состояние','General condition'], ['Dobry','Хорошее','Good'], ['Zadowalający','Удовлетворительное','Fair'], ['Ciężki','Тяжёлое','Serious'], ['Krytyczny','Критическое','Critical']],
   appetite: [['Apetyt','Аппетит','Appetite'], ['> 75%','> 75%','> 75%'], ['50–75%','50–75%','50–75%'], ['do 50%','до 50%','up to 50%'], ['0%','0%','0%']],
   movement: [['Ruch','Движение','Mobility'], ['Norma','Норма','Normal'], ['Utyka','Хромает','Limps'], ['Traci równowagę','Теряет равновесие','Loses balance'], ['Nie przemieszcza się','Не передвигается','Cannot move']],
   leg: [['Noga','Лапа','Leg'], ['Norma','Норма','Normal'], ['Utyka, obciąża','Хромает, опирается','Limps, bears weight'], ['Obciąża czasem','Опирается иногда','Bears weight at times'], ['Nie obciąża','Не опирается','No weight bearing']],
@@ -88,8 +94,11 @@ const SC_SHORT = {
   aggression: [['Agresja','Агрессия','Aggression'], ['Brak','Нет','None'], ['Grożenie','Угрозы','Threats'], ['Pogoń','Погоня','Chasing'], ['Atak','Нападение','Attack']],
   group: [['Grupa · karmienie','Группа · кормление','Group · feeding'], ['Je z grupą','Ест с группой','Feeds with group'], ['Je osobno','Ест отдельно','Feeds apart'], ['Przepędzane, je','Отгоняют, ест','Displaced, eats'], ['Bez dostępu do pokarmu','Без доступа к корму','No access to food']],
   parenting: [['Karmienie młodych','Кормление потомства','Feeding young'], ['3+','3+','3+'], ['2','2','2'], ['1','1','1'], ['Brak','Нет','None']],
-  stool: [['Kał','Кал','Stool'], ['Uformowany','Оформленный','Formed'], ['Miękki','Мягкий','Soft'], ['Nieuformowany','Неоформленный','Unformed'], ['Wodnisty','Водянистый','Watery']]
+  stool: [['Kał','Кал','Faeces'], ['1 · Bardzo twardy','1 · Очень твёрдый','1 · Very hard'], ['2 · Prawidłowy','2 · Нормальный','2 · Ideal'], ['3 · Wilgotny, trzyma kształt','3 · Влажный, держит форму','3 · Moist, holds form'], ['4 · Miękki','4 · Мягкий','4 · Soft'], ['5 · Bardzo miękki','5 · Очень мягкий','5 · Very soft'], ['6 · Bez kształtu','6 · Без формы','6 · No shape'], ['7 · Wodnisty','7 · Водянистый','7 · Watery']]
 };
+const SC_COL = {stool: [1, 0, 0, 1, 2, 2, 3], parenting: [4, 4, 4, 4]};
+// offered in the scale picker (owner 19.12.2026: «for now only these two»); the others stay valid for any older record
+const SC_ACTIVE = ['general', 'stool'];
 const SC_COLORS = ['#39ad80','#d6ae38','#ef8b38','#df6064','#8d9996'];
 const scTitle = () => L('Skala oceny','Шкала оценки','Assessment scale');
 const scPick = () => L('Wybierz skalę','Выбери шкалу','Select a scale');
@@ -102,7 +111,7 @@ const scValid = s => typeof s === 'string' ? Object.hasOwn(SC_BASE,s) :
 const scName = s => typeof s === 'string' ? L(...SC_BASE[s][0]) : s.name;
 // label — the short answer; crit — the full observable criterion (built-in scales)
 const scChoices = s => typeof s === 'string' ? SC_BASE[s].slice(1).map((a,i) =>
-  ({label:SC_SHORT[s] ? L(...SC_SHORT[s][i+1]) : L(...a), crit:L(...a), color:['parenting','stool'].includes(s) ? 4 : i})) : s.options;
+  ({label:SC_SHORT[s] ? L(...SC_SHORT[s][i+1]) : L(...a), crit:L(...a), color:SC_COL[s] ? SC_COL[s][i] : i})) : s.options;
 const scShort = s => typeof s === 'string' && SC_SHORT[s] ? L(...SC_SHORT[s][0]) : scName(s);
 // the same in Polish, for collection.state (ids.js)
 const scShortPl = (s,i) => typeof s === 'string' ? (i == null ? (SC_SHORT[s] || SC_BASE[s])[0][0] : ((SC_SHORT[s] || SC_BASE[s])[i+1] || [])[0]) : (i == null ? s.name : (s.options[i] || {}).label);
@@ -111,14 +120,8 @@ const scNames = v => scList(v).map(scName).join(' · ');
 const scLabel = (s,i) => i === -1 ? scNA() : scChoices(s)[i]?.label || '';
 const scSummary = v => scList(v).map((s,i) => [scShort(s),scLabel(s,v.ratings?.[i])].filter(Boolean).join(': ')).join(' · ') || (v.v ? v.v + '/5' : '');
 function scSuggested(v,mammal) {
-  const what = v.what || [], where = v.where || [];
-  if (what.includes(0)) return 'leg';
-  if (what.includes(1) || what.includes(2)) return 'wound';
-  if (what.includes(4)) return 'appetite';
-  if (what.includes(mammal ? 7 : 8)) return 'stool';
-  if (where.some(i => i >= (mammal ? 3 : 5) && i <= 6)) return 'leg';
-  if (!mammal && where.some(i => i === 3 || i === 4)) return 'flight';
-  return 'general';
+  const what = v.what || [];
+  return what.includes(mammal ? 7 : 8) ? 'stool' : 'general'; // only the active scales (SC_ACTIVE)
 }
 function scCurrent(f) {
   if (f.fv.scales?.length) return f.fv.scales;
@@ -126,7 +129,7 @@ function scCurrent(f) {
   if (f.kind === 'arrive' && f.fv.quar) return ['group'];
   return [];
 }
-const scCatalog = () => [...Object.keys(SC_BASE), ...(Array.isArray(LOOK?.scales) ? LOOK.scales.filter(scValid) : [])];
+const scCatalog = () => [...SC_ACTIVE, ...(Array.isArray(LOOK?.scales) ? LOOK.scales.filter(scValid) : [])];
 function scPicker(f) {
   const items = scCurrent(f), catalog = scCatalog();
   for (const s of items) if (scValid(s) && !catalog.some(c => scId(c) === scId(s))) catalog.push(s);

@@ -16,8 +16,8 @@ with sync_playwright() as pw:
         assert p.input_value('[data-scale]') == ''
         click(p, '[data-save]')
         assert p.evaluate("F().err === scPick()")
-        p.select_option('[data-scale]', 'leg')
-        click(p, '[data-sc-more]'); p.select_option('[data-scale="1"]', 'appetite')
+        p.select_option('[data-scale]', 'general')
+        click(p, '[data-sc-more]'); p.select_option('[data-scale="1"]', 'stool')
         click(p, '[data-save]', t=600)
         wid = p.evaluate("D.rec.findLast(r=>r.k==='watch' && r.f.scales?.length===2).id")
         p.evaluate("id=>go({scr:'rcard',rec:id})", wid)
@@ -35,9 +35,11 @@ with sync_playwright() as pw:
           render();
         }""", wid)
         click(p, '[data-fv=watch]')
-        assert p.input_value('[data-scale]') == 'leg'
-        p.select_option('[data-scale]', 'wound')
+        assert p.input_value('[data-scale]') == 'general'   # only «general» and «stool» are offered (19.12.2026)
+        p.select_option('[data-scale]', 'stool')
         click(p, '[data-save]', t=600)
-        assert p.evaluate("D.rec.filter(r=>r.k==='watch').at(-1).f.scales[0]==='wound'")
+        assert p.evaluate("D.rec.filter(r=>r.k==='watch').at(-1).f.scales[0]==='stool'")
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors
+
+# only the two scales are offered
