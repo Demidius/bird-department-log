@@ -155,7 +155,7 @@ animalEdit = function () {
   const h = _animalEditU(), e = st.ed, v = e.v; if (!v.species_id) return h;
   const list = anActive().filter(a => a.species_id === v.species_id).sort((a, b) => anLine(a).localeCompare(anLine(b), undefined, {numeric: true}));
   if (!list.length || (list.length === 1 && list[0].id === e.id)) return h;
-  const i = h.indexOf('data-eset="isg"'), k = i < 0 ? -1 : h.lastIndexOf('<div class="bl-field', i); if (k < 0) return h;
+  const i = h.indexOf('data-ein="state"') >= 0 ? h.indexOf('data-ein="state"') : h.indexOf('data-eset="isg"'), k = i < 0 ? -1 : h.lastIndexOf('<div class="bl-field', i); if (k < 0) return h; // right after «Gatunek» (ids.js put «Stan» there)
   const chips = list.map(a => { const pl = plPathName(anEncl(a)); return `<button class="bl-chip phrase" data-edani="${a.id}" aria-pressed="${a.id === e.id}">${a.grp ? '' : sexSym(a.sex) + ' '}${esc(suffix(a) || pl || anTitle(a))}</button>`; }).join('');
   return h.slice(0, k) + `<div class="bl-field"><span>${L('Zwierzęta tego gatunku', 'Животные этого вида', 'Animals of this species')} <i class="opt">${list.length}</i></span><div class="bl-chips">${chips}</div></div>` + h.slice(k);
 };

@@ -46,11 +46,12 @@ export function inventory(lang: keyof typeof headers, departments: string[], dat
     const count = g && (g.unk ? "?" : (g.about ? "≈" : "") + ["m","f","u","j"].reduce((n, x) => n + Number(g[x] || 0), 0));
     const sex = g ? tr("grupa", "группа", "group") + " × " + count :
       a.sex === "m" ? tr("samiec", "самец", "male") : a.sex === "f" ? tr("samica", "самка", "female") : field("płeć w spisie");
-    const zims = a.ring?.match(/^Nr\s+ZIMS:\s*(.+)$/i)?.[1] || field("nr zims");
-    const kw = a.name.match(/Nr\s+KW:\s*(.+)$/i)?.[1] || field("nr kw");
+    // real fields first (migration 20261219_animal_ids); the old places stay as a fallback for cards not moved yet
+    const zims = String(a.zims || "").trim() || a.ring?.match(/^(?:Nr\s+)?ZIMS:?\s*(.+)$/i)?.[1] || field("nr zims");
+    const kw = String(a.kw || "").trim() || a.name.match(/\s-\s*(?:Nr\s+)?KW\b\s*(?:nr\.?)?\s*:?\s*(.+)$/i)?.[1] || field("nr kw");
     const name = s?.["name_" + lang] || s?.name_pl || a.name.split(/\s+-\s+Nr KW:/i)[0];
     const arrived = String(a.arrived || field("data w spisie")).replace(/^(\d{4})-(\d\d)-(\d\d).*$/, "$3.$2.$1");
-    return ["", zims, kw, arrived, name, s?.latin || "", field("stan / uwagi"), sex,
+    return ["", zims, kw, arrived, name, s?.latin || "", String(a.state || "").trim() || field("stan / uwagi"), sex,
       weights.get(k) || field("masa w spisie"), field("sekcja w spisie") || dep(a.department),
       path.join(" / ") || room || field("pomieszczenie w spisie")].map(String);
   });

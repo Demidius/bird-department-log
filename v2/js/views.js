@@ -352,16 +352,20 @@ function animalCard() {
   const s = spBy(a.species_id), plc = plByName(anEncl(a));
   const iu = spInfo(s).iucn, iuNames = IUCNN();
   const iuLabel = Object.hasOwn(iuNames, iu) ? `${iu} (${iuNames[iu]})` : iu || '—';
-  const facts = [[L('Płeć', 'Пол', 'Sex'), a.grp ? `♂ ${a.grp.m || 0} · ♀ ${a.grp.f || 0} · ? ${a.grp.u || 0}${a.grp.j ? ' · ' + L('młode ', 'мол. ', 'young ') + a.grp.j : ''}` : ({m: L('samiec', 'самец', 'male'), f: L('samica', 'самка', 'female')})[a.sex] || L('nieznana', 'неизвестен', 'unknown')],
-    [L('Woliera', 'Вольер', 'Enclosure'), plPathName(anEncl(a)) || '—'], [L('Znak / obrączka', 'Примета / кольцо', 'Mark / ring'), [a.ring, a.chip].filter(Boolean).join(' · ') || '—'], ['IUCN', iuLabel]];
-  if (a.born) facts.push([L('Urodzony', 'Родился', 'Born'), fDate(new Date(a.born).getTime())]);
+  // the inventory report's order: Nr ZIMS, Nr KW, Przybył, Stan, Płeć, Woliera, then the rest (ids.js keeps «Stan» up to date from «Ocena»)
+  const stTxt = a.state ? a.state + (a.state_at ? ' · ' + (a.state_rec ? L('ocena ', 'оценка ', 'assessment ') : '') + fDate(new Date(a.state_at).getTime()) : '') : '—';
+  const facts = [[L('Nr ZIMS', 'Nr ZIMS', 'ZIMS No.'), a.zims || '—'], [L('Nr KW', 'Nr KW', 'KW No.'), a.kw || '—']];
   if (a.arrived) facts.push([L('Przybył', 'Поступил', 'Arrived'), fDate(new Date(a.arrived).getTime())]);
+  facts.push([L('Stan zwierzęcia', 'Состояние животного', 'Animal condition'), stTxt, 'wide' + (a.state_rec ? ' strec' : '')]);
+  facts.push([L('Płeć', 'Пол', 'Sex'), a.grp ? `♂ ${a.grp.m || 0} · ♀ ${a.grp.f || 0} · ? ${a.grp.u || 0}${a.grp.j ? ' · ' + L('młode ', 'мол. ', 'young ') + a.grp.j : ''}` : ({m: L('samiec', 'самец', 'male'), f: L('samica', 'самка', 'female')})[a.sex] || L('nieznana', 'неизвестен', 'unknown')],
+    [L('Woliera', 'Вольер', 'Enclosure'), plPathName(anEncl(a)) || '—'], [L('Znak / obrączka', 'Примета / кольцо', 'Mark / ring'), [a.ring, a.chip].filter(Boolean).join(' · ') || '—'], ['IUCN', iuLabel]);
+  if (a.born) facts.push([L('Urodzony', 'Родился', 'Born'), fDate(new Date(a.born).getTime())]);
   const going = taskCards().filter(x => x.a && x.a.id === a.id), mates = plc ? anOfPlace(plc).filter(x => x.id !== a.id) : [];
   const recs = recsOf(a).slice().sort((x, y) => y.at - x.at);
   const par = (a.parents || []).map(anById).filter(Boolean);
   return `<div class="cardscr">${topbar(L('Zwierzęta', 'Животные', 'Animals'), canWrite() ? `<button class="bl-x" data-edform="an" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : '')}
   <div class="scroll"><div class="ahero"><span class="bl-av big">${esc(anInit(a))}</span><div>${s ? `<button class="splink" data-sp="${s.id}"><h1>${esc(spName(s))}</h1><span class="lat"><i>${esc(s.latin || '')}</i> ${ic('chev', 14, 2.6)}</span></button>` : `<h1>${esc(a.name)}</h1>`}<p class="sfx">${esc(suffix(a) || a.name)} ${deptBadge(a.department)}</p></div></div>
-  <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
+  <dl class="bl-facts">${facts.map(([x, y, k]) => `<div${k ? ` class="${k}"` : ''}><dt>${x}</dt><dd>${k && k.includes('strec') ? `<button class="lnkb strecb" data-rec="${esc(a.state_rec)}">${esc(y)}</button>` : esc(y)}</dd></div>`).join('')}</dl>
   ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}${par.length ? `<p class="tip" style="margin:8px 2px 0">${L('Rodzice: ', 'Родители: ', 'Parents: ')}${par.map(p => `<button class="lnkb" data-ani="${p.id}">${esc(suffix(p) || p.name)}</button>`).join(', ')}</p>` : ''}
   ${a.status === 'out' ? archiveBar(a) : canWrite() ? `<button class="bl-btn addrec" data-add="an">${ic('plus', 20, 2.6)}${L('Dodaj wpis', 'Добавить запись', 'Add record')}</button>` : ''}
   ${splitAllowed(a) ? `<button class="bl-btn wide split-open" data-split-open="1">${splitLabel()}</button>` : ''}

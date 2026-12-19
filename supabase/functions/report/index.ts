@@ -291,7 +291,7 @@ async function prepare(db: Row, sub: Row, prof: Map<string, Row>, now: number, t
   if (!sub.include_inventory) return report;
   const deps = sub.departments;
   const [animals, species, places, events] = await Promise.all([
-    all(() => db.from("collection").select("id,department,status,name,ring,note,arrived,species_id,sex,grp,encl,encl_at")
+    all(() => db.from("collection").select("id,department,status,name,ring,note,arrived,species_id,sex,grp,encl,encl_at,zims,kw,state")
       .in("department", deps).neq("status", "out").order("id")),
     all(() => db.from("species").select("id,name_pl,name_ru,name_en,latin").order("id")),
     all(() => db.from("enclosures").select("id,department,name,names,parent_id").in("department", deps).order("id")),
