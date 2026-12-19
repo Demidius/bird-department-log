@@ -1,6 +1,7 @@
 // course.js — «Przebieg» (Angelika's proposal, owner's go 19.12.2026): animals whose condition keeps getting worse despite treatment
 // need a clear mark in the card and a clear record of how the condition changed, as grounds for a decision (even euthanasia).
-// 1) «Przebieg» tiles at the top of the open «Stan zwierzęcia» fold (ids.js stBlock): Stabilny · Poprawa · Długotrwałe pogorszenie ·
+// 1) «Przebieg» at the top of the open «Stan zwierzęcia» fold (ids.js stBlock): the current mark in one line, or «Oznacz przebieg»;
+//    «Oznacz przebieg» / «Zmień» unfolds the tiles (st.crsOpen): Stabilny · Poprawa · Długotrwałe pogorszenie ·
 //    Brak poprawy mimo leczenia · Obserwacja — decyzja o dalszym postępowaniu. Choosing one asks «Dlaczego?» and saves a journal record
 //    (obs, f.k 'course', f.c = the key, note = the reason; f.c '' — the mark taken off), so who / when / why stays in the history.
 //    The current mark shows in the folded line of the fold and, for the three alarming ones, in the animals list.
@@ -50,7 +51,11 @@ function crsBox(a) {
     <label class="bl-field"><span>${L('Dlaczego? (uzasadnienie)', 'Почему? (обоснование)', 'Why? (grounds)')}</span><div class="bl-text"><textarea id="crsnote" rows="3" maxlength="1000" placeholder="${L('np. mimo 10 dni leczenia nie je samodzielnie, waga spada', 'напр. после 10 дней лечения не ест сам, вес падает', 'e.g. after 10 days of treatment still not eating, weight falling')}">${esc(f.note || '')}</textarea>${micBtn('crsnote')}</div></label>
     <p class="err" role="alert">${esc(f.err || '')}</p>
     <div class="crsacts">${cur && cur.f.c === f.k ? `<button type="button" class="bl-btn" data-crsclear="1">${L('Zdejmij oznaczenie', 'Снять отметку', 'Remove the mark')}</button>` : ''}<button type="button" class="bl-btn" data-crscancel="1">${L('Anuluj', 'Отменить', 'Cancel')}</button><button type="button" class="bl-btn solid" data-crssave="1" ${f.busy ? 'disabled' : ''}>${L('Zapisz', 'Сохранить', 'Save')}</button></div></div>` : '';
-  return `<div class="crsbox"><div class="crshead"><span>${L('Przebieg', 'Течение', 'Course')}</span>${since}</div><div class="crstiles">${tiles}</div>${hintH}${panel}</div>`;
+  // the tiles hide behind «Oznacz przebieg» / «Zmień» (owner 19.12.2026); the current mark is one line; the hint stays visible
+  const open = edit && (st.crsOpen === a.id || !!f);
+  const curRow = cur ? `<div class="crscur" style="--c:${crsBy(cur.f.c).c}"><i></i><span><b>${esc(crsBy(cur.f.c).n)}</b>${since}</span>${edit && !open ? `<button type="button" class="bl-btn" data-crsopen="1">${L('Zmień', 'Изменить', 'Change')}</button>` : ''}</div>` : '';
+  if (!open) return `<div class="crsbox">${curRow || (edit ? `<button type="button" class="crsadd" data-crsopen="1">${ic('plus', 16, 2.6)}${L('Oznacz przebieg', 'Отметить течение', 'Mark the course')}</button>` : '')}${hintH}</div>`;
+  return `<div class="crsbox"><div class="crshead"><span>${L('Przebieg', 'Течение', 'Course')}</span><button type="button" class="crsclose" data-crsopen="0" aria-label="${L('Zwiń', 'Свернуть', 'Collapse')}">${ic('x', 16, 2.4)}</button></div><div class="crstiles">${tiles}</div>${hintH}${panel}</div>`;
 }
 const _stBlockCrs = stBlock;
 stBlock = function (a) {
@@ -72,22 +77,23 @@ animalRows = function (list, checks) {
   return h;
 };
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-crs],[data-crssave],[data-crscancel],[data-crsclear],[data-crsdoc]'); if (!b) return;
+  const b = e.target.closest('[data-crs],[data-crssave],[data-crscancel],[data-crsclear],[data-crsdoc],[data-crsopen]'); if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation(); const d = b.dataset;
   if (d.crsdoc) { const [id, x0, x1] = d.crsdoc.split('|'); st.chart = null; return repOpen(crsDoc, {a: id, x0: +x0, x1: +x1}); }
   const a = anById(st.ani); if (!a) return;
+  if (d.crsopen) { st.crsOpen = d.crsopen === '1' ? a.id : null; if (d.crsopen === '0') st.crs = null; return render(); }
   const keepNote = () => { const t = document.getElementById('crsnote'); if (t && st.crs) st.crs.note = t.value; };
   if (d.crs) { keepNote(); st.crs = st.crs && st.crs.k === d.crs && !d.crswhy ? null : {a: a.id, k: d.crs, note: d.crswhy || (st.crs && st.crs.a === a.id ? st.crs.note : '') || ''}; return render(); }
-  if (d.crscancel) { st.crs = null; return render(); }
+  if (d.crscancel) { st.crs = null; st.crsOpen = null; return render(); }
   const f = st.crs; if (!f || f.busy) return; keepNote();
   const note = String(f.note || '').trim(), clear = !!d.crsclear;
   if (!clear && !note) { f.err = L('Napisz krótko, dlaczego', 'Напиши коротко, почему', 'Say briefly why'); return render(); }
   f.busy = 1; render();
-  try { const r = await addRecord('course', a.name, a.species_id, {c: clear ? '' : f.k}, clear ? note : note, Date.now(), undefined, a.department); st.crs = null; toast(L('Zapisano', 'Записано', 'Saved'), {recs: [r.id]}); }
+  try { const r = await addRecord('course', a.name, a.species_id, {c: clear ? '' : f.k}, clear ? note : note, Date.now(), undefined, a.department); st.crs = null; st.crsOpen = null; toast(L('Zapisano', 'Записано', 'Saved'), {recs: [r.id]}); }
   catch (x) { f.busy = 0; f.err = errText(x); }
   render();
 }, true);
-addEventListener('DOMContentLoaded', () => { const _g = go; go = function (o) { if (o && o.scr) st.crs = null; return _g(o); }; });
+addEventListener('DOMContentLoaded', () => { const _g = go; go = function (o) { if (o && o.scr) { st.crs = null; st.crsOpen = null; } return _g(o); }; });
 // the condition chart: marks as dashed lines, rows in the table, the summary button
 const _stSvgCrs = stSvg;
 stSvg = function (a, pts, x0, x1, o) {
@@ -154,7 +160,10 @@ async function crsDoc(o) {
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
 .crsbox{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--line)}
-.crshead{display:flex;flex-direction:column;gap:2px;margin:0 2px}.crshead>span{font:800 11.5px/1 var(--font-text);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.crshead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px}.crsclose{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);cursor:pointer}
+.crsadd{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--ink-2);font:700 13.5px/1.2 var(--font-text);cursor:pointer}
+.crscur{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--card))}.crscur>i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.crscur>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.crscur b{font:800 14px/1.25 var(--font-text);color:var(--c)}.crscur .bl-btn{flex:none;width:auto;min-height:36px;margin:0;padding:0 12px;font-size:13px}.crshead>span{font:800 11.5px/1 var(--font-text);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .crssince{font:500 12px/1.3 var(--font-text);color:var(--muted)}
 .crstiles{display:flex;flex-wrap:wrap;gap:6px}
 .crst{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:6px 12px;border:1.5px solid color-mix(in srgb,var(--c) 40%,var(--line));border-radius:12px;background:var(--card);color:var(--ink);font:700 13px/1.2 var(--font-text);text-align:left;cursor:pointer}

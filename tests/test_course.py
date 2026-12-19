@@ -17,7 +17,9 @@ with sync_playwright() as pw:
           return LOAD.records(); }""", a)
         p.evaluate("id => go({scr: 'card', ani: id})", a); p.wait_for_timeout(300)
         if p.locator('.stbox').count() == 0: click(p, '[data-stfold]')
-        assert p.locator('.crst').count() == 5
+        assert p.locator('.crst').count() == 0 and p.locator('.crsadd').count() == 1   # hidden behind «Oznacz przebieg»
+        click(p, '.crsadd'); assert p.locator('.crst').count() == 5
+        click(p, '.crsclose'); assert p.locator('.crst').count() == 0
         assert p.locator('.crshint').count() == 1 and 'Meloksykam' in p.inner_text('.crshint'), p.inner_text('.crsbox')
         shot(p, f'course-hint-{w}')
         # the hint opens «Brak poprawy mimo leczenia» with the facts as the reason
@@ -27,12 +29,13 @@ with sync_playwright() as pw:
         p.fill('#crsnote', 'Po 12 dniach leczenia nie je samodzielnie'); click(p, '[data-crssave]', t=500)
         rec = p.evaluate("id => { const a = anById(id); return D.rec.filter(r => r.k === 'course' && r.bird === a.name).map(r => [r.f.c, r.note]); }", a)
         assert rec == [['noeffect', 'Po 12 dniach leczenia nie je samodzielnie']], rec
-        assert p.locator('.crst.on').count() == 1 and 'Brak poprawy' in p.inner_text('.crst.on') and p.locator('.crshint').count() == 0
+        assert p.locator('.crst').count() == 0 and 'Brak poprawy' in p.inner_text('.crscur') and p.locator('.crshint').count() == 0
         assert 'Po 12 dniach' in p.inner_text('.crssince')
         shot(p, f'course-on-{w}')
         # folded line shows the mark
         click(p, '[data-stfold]'); assert 'Brak poprawy mimo leczenia' in p.inner_text('.stsec .stcrs'); click(p, '[data-stfold]')
         # change to «Obserwacja — decyzja», then the sheet: marks on the chart and in the table, the summary
+        click(p, '.crscur [data-crsopen]'); assert p.locator('.crst.on').count() == 1
         click(p, '[data-crs=decide]'); p.fill('#crsnote', 'Decyzja po konsultacji z lekarzem'); click(p, '[data-crssave]', t=500)
         click(p, '.stbox [data-chopen]')
         assert p.locator('.crsnow').count() == 1 and 'decyzja' in p.inner_text('.crsnow').lower()
@@ -51,8 +54,8 @@ with sync_playwright() as pw:
         assert p.locator(f'[data-ani="{a}"] .crsb').count() == 1, 'badge'
         # take it off
         p.evaluate("id => go({scr: 'card', ani: id})", a); p.wait_for_timeout(300)
-        click(p, '[data-crs=decide]'); click(p, '[data-crsclear]', t=500)
-        assert p.locator('.crst.on').count() == 0
+        click(p, '.crscur [data-crsopen]'); click(p, '[data-crs=decide]'); click(p, '[data-crsclear]', t=500)
+        assert p.locator('.crscur').count() == 0 and p.locator('.crsadd').count() == 1
         assert p.evaluate("id => { const a = anById(id); return D.rec.filter(r => r.k === 'course' && r.bird === a.name).length; }", a) == 3
         click(p, '[data-stfold]')
         # viewer: no tiles when nothing is marked
