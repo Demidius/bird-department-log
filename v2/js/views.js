@@ -475,6 +475,7 @@ function recDetails(r) {
   if (f.cause != null) P(L('Przyczyna', 'Причина', 'Cause'), pick('cause', f.cause));
   if (f.with) P(L('Z kim', 'С кем', 'With'), f.with);
   if (f.by && f.by.length) P(L('Kto', 'Кто', 'Who'), f.by.join(', '));
+  if (f.seen) P(L('Kto zauważył', 'Кто заметил', 'Noticed by'), f.seen === '_' ? (f.seenx || '—') : nameOf(f.seen));
   if (f.org && r.k !== 'arrive') P(L('Instytucja', 'Организация', 'Institution'), f.org);
   return out;
 }

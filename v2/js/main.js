@@ -130,6 +130,7 @@ document.addEventListener('input', e => {
     setP(st.add, p, t.value);
     if (p === 'fv.drug') { st.add.medOpen = 1; st.add.fv.rx = null; return later(render); }
     if (p === 'fv.days') { return; }
+    if (p === 'fv.seen') return later(render); // «Inna osoba» shows its text field
     return;
   }
   if (t.dataset.ein != null && st.ed) { const p = t.dataset.ein; if (p === 'spq') { st.ed.spq = t.value; st.ed.spOpen = 1; return later(render); } setP(st.ed.v, p, t.value); return; }
@@ -213,7 +214,7 @@ document.addEventListener('click', async e => {
   if (d.arrive) { newAdd({step: 'form', kind: 'arrive', target: 'none', fv: {cnt: 0}}); return render(); }
   if (d.fv && f) {
     const k = d.fv, fv = f.fv;
-    if (d.i === 't') fv[k] = !fv[k];
+    if (d.i === 't') { fv[k] = !fv[k]; if (k === 'watch' && fv.watch) { fv.wuntil ??= 1; fv.wfreq ??= 3; } } // observation: 7 days, once a day unless changed
     else if (d.pid) fv[k] = togg(fv[k] || [], d.pid);
     else if (d.u) fv.wu = d.u;
     else if (d.s != null) fv[k] = fv[k] === d.s && !['sx0', 'sx1', 'sx2', 'sx3', 'to'].includes(k) ? null : d.s;
