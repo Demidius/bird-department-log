@@ -145,7 +145,8 @@ function build(sub: Row, recs: Row[], prof: Map<string, Row>, start: number, end
     html += `<p>${esc(msg)}</p>`;
     text += msg + "\n";
   }
-  for (const [dep, cards] of groups) {
+  // only «Zmiany w aplikacji» chosen: no journal sections
+  if ((sub.kinds || []).length) for (const [dep, cards] of groups) {
     const rows = [...cards.values()].flat();
     const dept = depName(lang, dep);
     if (!rows.length) {
@@ -285,9 +286,36 @@ async function cleanInventory(db: Row, now: number) {
   if (old.length && (await bucket.remove(old)).error) throw new Error("Inventory cleanup");
 }
 
+// «Zmiany w aplikacji» (report_subs.include_dev, 20.12.2026): the development notes of the period, in the report's language
+// (change_log.extra {pl, ru, en}; older notes fall back on summary).
+async function devSection(db: Row, sub: Row, start: number, end: number) {
+  const lang = (sub.lang || "pl") as Lang;
+  const rows = await all(() => db.from("change_log").select("ver, at, summary, extra").eq("kind", "dev")
+    .gte("at", new Date(start).toISOString()).lt("at", new Date(end).toISOString()).order("at").order("id"));
+  const title = L(lang, "Zmiany w aplikacji", "Изменения в приложении", "App changes");
+  const text = (r: Row) => String((r.extra && (r.extra[lang] || r.extra.pl)) || r.summary || "").replace(/^v\d+:\s*/, "");
+  if (!rows.length) {
+    const none = L(lang, "Brak zmian w tym okresie", "За этот период изменений нет", "No changes in this period");
+    return { html: `<div style="margin:18px 0 16px;padding:14px 0 0;border-top:1px solid #dce7e3;color:#506960"><b style="font-size:21px;color:#133c33">${esc(title)}</b> &nbsp; ${esc(none)}</div>`, text: `\n${title} · ${none}\n` };
+  }
+  let html = `<div style="margin:18px 0 16px;padding:14px 0 0;border-top:1px solid #dce7e3"><b style="font-size:21px;color:#133c33">${esc(title)}</b>`;
+  let txt = `\n${title}\n`;
+  html += `<div style="border:1px solid #d6e3df;border-radius:12px;margin:10px 0 0;overflow:hidden">`;
+  rows.forEach((r, i) => {
+    html += `<div style="${i ? "border-top:1px solid #e6edeb;" : ""}padding:10px 13px;font-size:15px;line-height:22px;overflow-wrap:anywhere"><span style="display:inline-block;margin-right:8px;color:#14624f;font-size:13px;font-weight:bold">v${esc(r.ver)}</span><span style="color:#536861;font-size:13px">${esc(dmy(Date.parse(r.at)))}</span><br>${esc(text(r))}</div>`;
+    txt += `v${r.ver} · ${dmy(Date.parse(r.at))} · ${text(r)}\n`;
+  });
+  html += "</div></div>";
+  return { html, text: txt };
+}
+
 async function prepare(db: Row, sub: Row, prof: Map<string, Row>, now: number, test: boolean) {
   const { start, end } = period(sub, now, test);
-  const report = build(sub, await recordsFor(db, sub, start, end), prof, start, end, test);
+  const report = build(sub, (sub.kinds || []).length ? await recordsFor(db, sub, start, end) : [], prof, start, end, test);
+  if (sub.include_dev) {
+    const dev = await devSection(db, sub, start, end).catch(() => null);
+    if (dev) { report.html = report.html.replace('<a class="action"', () => dev.html + '<a class="action"'); report.text += dev.text; }
+  }
   if (!sub.include_inventory) return report;
   const deps = sub.departments;
   const [animals, species, places, events] = await Promise.all([
