@@ -150,6 +150,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .stsvg .stl{fill:none;stroke-width:2.4;stroke-linejoin:round;opacity:.85}.stsvg .std{stroke-width:2}.stcap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:6px 4px 0;font:600 11.5px/1.3 var(--font-text);color:var(--muted)}.stcap i{width:9px;height:9px;border-radius:50%;margin-left:4px}
 .sttip{max-width:88%;white-space:normal;text-align:center}.sttip b{font:700 12.5px/1.25 var(--font-text)}
 .sthead,.strow{grid-template-columns:84px 1fr!important}.sthead span:nth-child(2){text-align:left!important}
-.strow .stsum{display:flex;gap:8px;align-items:flex-start;font:600 13.5px/1.3 var(--font-text);text-align:left}.strow .stsum i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%}
+.strow>.stsum{display:flex;flex-direction:row;gap:8px;align-items:flex-start;font:600 13.5px/1.3 var(--font-text);text-align:left}.strow .stsum i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%}
 .strow.man{cursor:default}
 </style>`);
