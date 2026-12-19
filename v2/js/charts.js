@@ -79,7 +79,8 @@ function chSheet() {
   const per = CH_PER().map(([d, t]) => `<button type="button" class="bl-chip phrase" data-chper="${d}" aria-pressed="${c.per === d}">${t}</button>`).join('');
   const dates = `<div class="chdates"><label><span>${L('Od', 'С', 'From')}</span><input type="date" class="inp" data-chd="from" value="${ymd(x0)}" max="${ymd(x1)}"></label><label><span>${L('Do', 'По', 'To')}</span><input type="date" class="inp" data-chd="to" value="${ymd(x1)}" min="${ymd(x0)}"></label></div>`;
   let tiles = '';
-  if (pts.length) {
+  if (src.tiles) tiles = src.tiles(x, pts, all);
+  else if (pts.length) {
     const vs = pts.map(p => p.v), first = pts[0], last = pts[pts.length - 1], days = (last.at - first.at) / DAY;
     tiles = c.k === 'w'
       ? [[L('Teraz', 'Сейчас', 'Now'), src.fmt(last.v, big), fDay(last.at)],
@@ -90,8 +91,8 @@ function chSheet() {
   }
   const seg = (k, list, cur) => `<div class="bl-seg chseg">${list.map(([v, t]) => `<button type="button" data-chopt="${k}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
   const tog = (k, t, on) => `<button type="button" class="chtog" role="switch" aria-checked="${on}" data-chopt="${k}" data-v="${on ? '0' : '1'}"><span>${t}</span><i></i></button>`;
-  const sets = `${c.k === 'w' ? `<div class="chset"><span>${L('Jednostka', 'Единица', 'Unit')}</span>${seg('unit', [['auto', 'Auto'], ['g', 'g'], ['kg', 'kg']], o.unit)}</div>${tog('zero', L('Skala od zera', 'Шкала от нуля', 'Scale from zero'), !!o.zero)}` : ''}${tog('avg', L('Linia średniej', 'Линия среднего', 'Average line'), !!o.avg)}`;
-  const rows = pts.slice().reverse().map(p => { const i = all.indexOf(p), pr = all[i - 1], d = pr ? p.v - pr.v : null;
+  const sets = src.sets ? src.sets(x, o, all, tog) : `${c.k === 'w' ? `<div class="chset"><span>${L('Jednostka', 'Единица', 'Unit')}</span>${seg('unit', [['auto', 'Auto'], ['g', 'g'], ['kg', 'kg']], o.unit)}</div>${tog('zero', L('Skala od zera', 'Шкала от нуля', 'Scale from zero'), !!o.zero)}` : ''}${tog('avg', L('Linia średniej', 'Линия среднего', 'Average line'), !!o.avg)}`;
+  const rows = src.rows ? src.rows(x, pts, all) : pts.slice().reverse().map(p => { const i = all.indexOf(p), pr = all[i - 1], d = pr ? p.v - pr.v : null;
     const kind = c.k === 'w' && p.r.k !== 'weigh' ? kName(p.r.k) : (p.r.note || '').slice(0, 50);
     return `<button class="chrow" data-rec="${esc(p.r.id)}"><span><b>${esc(fDay(p.at))}</b><small>${esc(fTime(p.at))}${kind ? ' · ' + esc(kind) : ''}</small></span><b>${esc(src.fmt(p.v, big))}</b><em>${d == null ? '' : esc(src.dfmt(d, big))}</em></button>`; }).join('');
   const add = src.add(x);
@@ -100,9 +101,9 @@ function chSheet() {
   <div class="shbody">
     <section class="chcard"><div class="sub2">${L('Okres', 'Период', 'Period')}</div><div class="bl-chips chper">${per}</div>${dates}</section>
     ${tiles}
-    <section class="chcard chplot">${chSvg(src, pts, x0, x1, o, big)}</section>
+    <section class="chcard chplot">${src.svg ? src.svg(x, pts, x0, x1, o) : chSvg(src, pts, x0, x1, o, big)}</section>
     <section class="chcard"><div class="sub2">${L('Ustawienia', 'Настройки', 'Settings')}</div>${sets}</section>
-    <section class="chcard"><div class="sub2">${src.count}: ${pts.length}${pts.length !== all.length ? ` ${L('z', 'из', 'of')} ${all.length}` : ''}</div>${rows ? `<div class="chhead"><span>${L('Data', 'Дата', 'Date')}</span><span>${L('Wartość', 'Значение', 'Value')}</span><span>${L('Zmiana', 'Изменение', 'Change')}</span></div><div class="chrows">${rows}</div>` : `<p class="tip">${L('W tym okresie brak pomiarów', 'За этот период замеров нет', 'No readings in this period')}</p>`}</section>
+    <section class="chcard"><div class="sub2">${src.count}: ${pts.length}${pts.length !== all.length ? ` ${L('z', 'из', 'of')} ${all.length}` : ''}</div>${rows ? `${src.head ? src.head() : `<div class="chhead"><span>${L('Data', 'Дата', 'Date')}</span><span>${L('Wartość', 'Значение', 'Value')}</span><span>${L('Zmiana', 'Изменение', 'Change')}</span></div>`}<div class="chrows">${rows}</div>` : `<p class="tip">${L('W tym okresie brak pomiarów', 'За этот период замеров нет', 'No readings in this period')}</p>`}</section>
   </div>
   <div class="chfoot">${add}<button class="bl-btn solid" data-chclose="1">${L('Gotowe', 'Готово', 'Done')}</button></div></div>`;
 }
@@ -118,14 +119,14 @@ addEventListener('DOMContentLoaded', () => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-chopen],[data-chclose],[data-chper],[data-chopt]');
   const inSheet = e.target.closest('.chsheet');
-  if (!b) { if (inSheet && e.target.closest('[data-rec],[data-wg-new],[data-tadd]')) st.chart = null; return; } // a record or «Dodaj» closes the sheet first
+  if (!b) { if (inSheet && e.target.closest('[data-rec],[data-wg-new],[data-tadd],[data-stnew]')) st.chart = null; return; } // a record or «Dodaj» closes the sheet first
   e.preventDefault(); e.stopImmediatePropagation();
   const keepY = () => { const s = document.querySelector('.chsheet .shbody'); st.chartY = s ? s.scrollTop : null; };
   const d = b.dataset;
   if (d.chopen) { const [k, id] = d.chopen.split(':'); st.chart = {k, id, per: 30}; st.chartY = 0; return render(); }
   if (d.chclose) { st.chart = null; return render(); }
   if (d.chper != null) { keepY(); st.chart.per = +d.chper; return render(); }
-  if (d.chopt) { keepY(); const o = chOpt(st.chart.k); o[d.chopt] = d.chopt === 'unit' ? d.v : d.v === '1'; chSetOpt(st.chart.k, o); return render(); }
+  if (d.chopt) { keepY(); const o = chOpt(st.chart.k); o[d.chopt] = d.chopt === 'unit' ? d.v : d.v === '1'; /* also «h:<scale>» (ids.js: hide a scale's line) */ chSetOpt(st.chart.k, o); return render(); }
 }, true);
 document.addEventListener('change', e => {
   const i = e.target.closest && e.target.closest('[data-chd]'); if (!i || !st.chart) return;
@@ -146,7 +147,8 @@ function chHover(e) {
   ln.setAttribute('x1', cx); ln.setAttribute('x2', cx); ln.setAttribute('visibility', 'visible');
   svg.querySelectorAll('.chd').forEach(d => d.classList.toggle('on', Math.abs(+d.getAttribute('cx') - cx) < 0.2));
   tip.hidden = false; tip.textContent = '';
-  const v = document.createElement('b'); v.textContent = src.fmt(p.v, big); const s = document.createElement('span'); s.textContent = `${fDay(p.at)} ${fTime(p.at)}`; tip.append(v, s);
+  const s = document.createElement('span'); s.textContent = `${fDay(p.at)} ${fTime(p.at)}`;
+  if (src.tip) { tip.append(s); for (const t of src.tip(p, o)) { const v = document.createElement('b'); v.textContent = t; tip.append(v); } } else { const v = document.createElement('b'); v.textContent = src.fmt(p.v, big); tip.append(v, s); }
   const bw = svg.clientWidth || svg.getBoundingClientRect().width, px = cx / CW * bw; tip.style.left = Math.min(Math.max(px, 60), bw - 60) + 'px';
 }
 document.addEventListener('pointermove', chHover);

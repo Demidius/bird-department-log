@@ -37,7 +37,23 @@ with sync_playwright() as pw:
         assert st_ == 'Stan ogólny: Zmiana zachowania, je i porusza się · Apetyt · zjedzona porcja: Ponad 75%', st_
         p.evaluate("render()"); p.wait_for_timeout(200)
         p.locator('.bl-facts .strecb').scroll_into_view_if_needed(); shot(p, f'ids-card-{w}')
-        click(p, '.bl-facts .strecb'); assert p.evaluate("st.scr === 'rcard' && st.rec") == rid
+        click(p, '.bl-facts .strecb'); assert p.evaluate("st.chart && st.chart.k") == 's'
+        # condition chart: the two assessments in «Wszystko», lines per scale, table rows open the assessment
+        click(p, '[data-chper="0"]')
+        assert p.locator('.chsheet .strow[data-rec]').count() == 2, p.locator('.chsheet .strow').count()
+        assert p.locator('.stsvg .std').count() == 3, p.locator('.stsvg .std').count()   # general ×2 + appetite ×1
+        assert p.locator('.chsheet [data-chopt^="h:"]').count() == 2
+        click(p, '.chsheet [data-chopt="h:appetite"]'); assert p.locator('.stsvg .std').count() == 2
+        click(p, '.chsheet [data-chopt="h:appetite"]')
+        bx = p.locator('.stsvg').bounding_box(); p.mouse.move(bx['x'] + bx['width'] - 30, bx['y'] + bx['height'] / 2); p.wait_for_timeout(100)
+        assert 'Stan ogólny' in p.inner_text('.sttip') or 'General' in p.inner_text('.sttip') or 'Общее' in p.inner_text('.sttip')
+        p.locator('.chsheet .shbody').evaluate("e => e.scrollTop = 0"); shot(p, f'ids-stchart-{w}'); assert not overflow(p), overflow(p)
+        p.locator('.chsheet .strow[data-rec]').first.click(); p.wait_for_timeout(300)
+        assert p.evaluate("st.scr === 'rcard' && !st.chart && st.rec") == rid
+        p.evaluate("history.back()"); p.wait_for_timeout(300)
+        click(p, '.bl-facts .strecb'); click(p, '.chsheet [data-stnew]')
+        assert p.evaluate("!st.chart && F() && F().kind") == 'score'
+        p.evaluate("st.add = null; render()")
         # list + search
         p.evaluate("go({scr: 'animals'})"); p.wait_for_timeout(300)
         assert 'ZIMS RSC042 · KW 26/25' in p.inner_text('#app'), 'list numbers'
