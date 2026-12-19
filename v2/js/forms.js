@@ -32,7 +32,7 @@ const FS = () => {
     proc: [['chips', 'kind', L('Zabieg', 'Процедура', 'Procedure'), m ? 'proc_m' : 'proc', 1, 'x'], ['weight', 'w', L('Masa', 'Вес', 'Weight')], ['staff', 'by', L('Kto wykonał', 'Кто проводил', 'Done by')], ['chips', 'res', L('Wynik', 'Результат', 'Result'), 'res']],
     obs: [['chips', 'beh', L('Co zauważono', 'Что заметили', 'What was seen'), 'beh', 1], ['chips', 'tone', L('Ocena', 'Оценка', 'Assessment'), 'tone']],
     watch: [['chips', 'why', L('Powód', 'Причина', 'Reason'), 'why_w'], ['scales', 'scales'], ['chips', 'freq', L('Jak często', 'Как часто', 'How often'), 'freq_w'], ['chips', 'until', L('Jak długo', 'Как долго', 'How long'), 'until']],
-    score: [['score', 'v', L('Ocena dziś', 'Оценка сегодня', 'Score today')], ['chips', 'slot', L('Pora', 'Время суток', 'Time of day'), 'slot']],
+    score: [['score', 'v', L('Ocena dziś', 'Оценка сегодня', 'Score today')]], // no «Pora» (19.12.2026): the time of the record already says it
     mate: [['partner', 'with', L('Z kim', 'С кем', 'With whom')], ['chips', 'seen', L('Co widziano', 'Что видели', 'What was seen'), 'seen']],
     lay: [['num', 'n', L('Ile jaj', 'Сколько яиц', 'How many eggs'), '1'], ['chips', 'nest', L('Gdzie', 'Где', 'Where'), 'nest'], ['chips', 'cond', L('Stan jaj', 'Состояние', 'Condition'), 'egg', 1], ['chips', 'next', L('Co dalej', 'Что дальше', 'What next'), 'eggnext']],
     incub: [['chips', 'who', L('Kto wysiaduje', 'Кто насиживает', 'Who incubates'), 'incwho'], ['num', 'n', L('Ile jaj', 'Сколько яиц', 'How many eggs'), '1'], ['expect']],
