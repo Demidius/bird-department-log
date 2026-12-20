@@ -15,15 +15,16 @@ with sync_playwright() as pw:
         shot(p, f'devlog-en-{w}')
         p.evaluate("() => { lang = 'pl'; go({scr: 'reports'}); }"); p.wait_for_timeout(300)
         click(p, '[data-rpnew]')
-        assert p.locator('[data-rpdev]').count() == 1 and p.locator('[data-rpdev][aria-checked=false]').count() == 1
+        assert p.locator('[data-rpdev]').count() == 1 and p.locator('[data-rpdev][aria-pressed=true]').count() == 1 and p.locator('[data-rpall][aria-pressed=true]').count() == 1
+        click(p, '[data-rpall]'); assert p.locator('[data-rpdev][aria-pressed=false]').count() == 1
         p.evaluate("() => { st.rform.v.kinds = []; render(); }"); p.wait_for_timeout(200)
         p.fill('#rpemail', 'a@example.com')
-        click(p, '[data-rpdev]'); assert p.locator('[data-rpdev][aria-checked=true]').count() == 1
+        click(p, '[data-rpdev]'); assert p.locator('[data-rpdev][aria-pressed=true]').count() == 1
         shot(p, f'report-dev-{w}'); assert not overflow(p), overflow(p)
         click(p, '[data-rpsave]', t=800)
         r = p.evaluate("() => sb.from('report_subs').select('*').then(x => [x.data, st.rform && st.rform.err])")
         assert r[0] and r[0][-1]['include_dev'] is True and r[0][-1]['kinds'] == [], r
-        assert 'Zmiany w aplikacji' in p.inner_text('#app')
+        assert 'zmiany w aplikacji' in p.inner_text('#app')
         p.close()
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors

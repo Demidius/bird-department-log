@@ -21,12 +21,12 @@ const rpWhen = r => {
   const h = String(r.hour ?? 7).padStart(2, '0') + ':00', f = (RP_FREQ().find(x => x[0] === r.freq) || RP_FREQ()[0])[1];
   return r.freq === 'week' ? `${f} · ${RP_WD()[r.weekday ?? 0]} ${h}` : r.freq === 'month' ? `${f} · ${r.month_day || 1}. ${L('dnia', 'числа', 'day')} ${h}` : `${f} · ${h}`;
 };
-const rpWhat = r => { const t = r.kinds || []; return t.length === RP_TYPES().length ? L('wszystko', 'всё', 'everything') : RP_TYPES().filter(x => t.includes(x[0])).map(x => x[1].toLowerCase()).join(', '); };
+const rpWhat = r => { const t = r.kinds || []; return t.length === RP_TYPES().length && r.include_dev ? L('wszystko', 'всё', 'everything') : RP_TYPES().filter(x => t.includes(x[0])).map(x => x[1].toLowerCase()).concat(r.include_dev ? [rpDev().toLowerCase()] : []).join(', '); };
 const rpInventory = () => L('Spis zwierząt działu', 'Список животных отдела', 'Department animal inventory');
 function reportsScreen() {
   if (!isAdmin() || !RP.on) return moreScreen();
   const row = r => `<button class="mrow rprow${r.active ? '' : ' off'}" data-rpedit="${esc(r.id)}"><span class="mic2">${ic('clipboard', 20)}</span><span class="mt"><b>${esc(r.email)}</b>
-    <small>${esc(rpWhen(r))} · ${esc((r.departments || []).map(departmentName).join(', '))}</small><small>${esc(rpWhat(r))}${r.include_inventory ? ' · ' + rpInventory() : ''}${r.include_dev ? ' · ' + rpDev() : ''}</small>
+    <small>${esc(rpWhen(r))} · ${esc((r.departments || []).map(departmentName).join(', '))}</small><small>${esc(rpWhat(r))}${r.include_inventory ? ' · ' + rpInventory() : ''}</small>
     <small class="${r.last_error ? 'rperr' : ''}">${!r.active ? L('wyłączony', 'выключен', 'off') : r.last_error ? L('błąd: ', 'ошибка: ', 'error: ') + esc(r.last_error) : r.last_sent ? L('ostatnio wysłany ', 'последний отправлен ', 'last sent ') + fDate(new Date(r.last_sent).getTime()) + ' ' + fTime(new Date(r.last_sent).getTime()) + (r.last_count != null ? ' · ' + r.last_count + ' ' + L('wpisów', 'записей', 'records') : '') : L('jeszcze nie wysłany', 'ещё не отправлялся', 'not sent yet')}</small></span><span class="chev">${ic('chev', 16, 2.4)}</span></button>`;
   return `${head(L('Raporty e-mail', 'Отчёты на почту', 'E-mail reports'))}<div class="scroll">
   <p class="tip" style="margin:0 2px 10px">${L('Raport z dziennika przychodzi sam na wskazany adres. Ustawia go administrator.', 'Отчёт по журналу сам приходит на указанную почту. Настраивает администратор.', 'A journal report arrives by itself at the given address. Set up by the administrator.')}</p>
@@ -36,12 +36,11 @@ function reportsScreen() {
 function rpSheet() {
   const f = st.rform; if (!f) return ''; const v = f.v;
   const chip = (attr, val, on, t) => `<button class="bl-chip phrase" data-${attr}="${esc(val)}" aria-pressed="${!!on}">${t}</button>`;
-  const all = RP_TYPES().every(x => v.kinds.includes(x[0]));
+  const all = RP_TYPES().every(x => v.kinds.includes(x[0])) && v.include_dev;
   return `<div class="scrim" data-rpclose="1"></div><div class="bl-sheet full rpsh"><div class="grip"></div><div class="head"><h3>${ic('clipboard', 20)}${f.id ? L('Raport e-mail', 'Отчёт на почту', 'E-mail report') : L('Nowy raport', 'Новый отчёт', 'New report')}</h3><button class="bl-x" data-rpclose="1">${ic('x', 18)}</button></div>
   <label class="bl-field"><span>${L('Adres e-mail', 'Адрес почты', 'E-mail address')}</span><input class="inp" type="email" id="rpemail" value="${esc(v.email)}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@example.com"></label>
   ${fld(L('Dział', 'Отдел', 'Department'), `<div class="bl-chips">${JOURNAL_DEPARTMENTS.map(d => chip('rpdep', d, v.departments.includes(d), esc(departmentName(d)))).join('')}</div>`)}
-  ${fld(L('Co ma być w raporcie', 'Что включать в отчёт', 'What to include'), `<div class="bl-chips">${chip('rpall', 1, all, L('Wszystko', 'Всё', 'Everything'))}${RP_TYPES().map(([k, t]) => chip('rpkind', k, v.kinds.includes(k), esc(t))).join('')}</div>`)}
-  <button class="tgl2 ${v.include_dev ? 'on' : ''}" role="checkbox" aria-checked="${!!v.include_dev}" data-rpdev="1"><span class="box">${v.include_dev ? ic('check', 14, 3) : ''}</span><span><b>${rpDev()}</b><small>${L('Co zmieniło się w aplikacji w tym okresie — osobna część raportu, w języku raportu', 'Что изменилось в приложении за период — отдельный раздел отчёта, на языке отчёта', 'What changed in the app in the period — a separate part of the report, in its language')}</small></span></button>
+  ${fld(L('Co ma być w raporcie', 'Что включать в отчёт', 'What to include'), `<div class="bl-chips">${chip('rpall', 1, all, L('Wszystko', 'Всё', 'Everything'))}${RP_TYPES().map(([k, t]) => chip('rpkind', k, v.kinds.includes(k), esc(t))).join('')}${chip('rpdev', 1, v.include_dev, esc(rpDev()))}</div>`)}
   <button class="tgl2 ${v.include_inventory ? 'on' : ''}" role="checkbox" aria-checked="${!!v.include_inventory}" data-rpinventory="1"><span class="box">${v.include_inventory ? ic('check', 14, 3) : ''}</span><span><b>${rpInventory()}</b><small>${L('Tabela w wiadomości i plik Excel w załączniku', 'Таблица в письме и файл Excel во вложении', 'Table in the email and an Excel attachment')}</small></span></button>
   ${fld(L('Jak często', 'Как часто', 'How often'), `<div class="bl-seg three">${RP_FREQ().map(([k, t]) => `<button data-rpfreq="${k}" aria-pressed="${v.freq === k}">${t}</button>`).join('')}</div>`)}
   ${v.freq === 'week' ? fld(L('Dzień tygodnia', 'День недели', 'Day of the week'), `<div class="bl-chips">${RP_WD().map((t, i) => chip('rpwd', i, v.weekday === i, t)).join('')}</div>`) : ''}
@@ -57,7 +56,7 @@ function rpSheet() {
 // «Zmiany w aplikacji» (owner 20.12.2026): the development notes of the period as their own part of the e-mail (report_subs.include_dev)
 const rpDev = () => L('Zmiany w aplikacji', 'Изменения в приложении', 'App changes');
 const rpOpen = r => { st.rform = {id: r ? r.id : null, err: '', busy: 0, v: r ? {include_dev: !!r.include_dev, include_inventory: !!r.include_inventory, email: r.email, departments: (r.departments || []).slice(), kinds: (r.kinds || []).slice(), freq: r.freq || 'day', weekday: r.weekday ?? 0, month_day: r.month_day || 1, hour: r.hour ?? 7, lang: r.lang || 'pl', active: r.active !== false}
-  : {include_dev: false, include_inventory: false, email: '', departments: visibleDepartments().slice(0, 1), kinds: RP_TYPES().map(x => x[0]), freq: 'day', weekday: 0, month_day: 1, hour: 7, lang: lang, active: true}};
+  : {include_dev: true, include_inventory: false, email: '', departments: visibleDepartments().slice(0, 1), kinds: RP_TYPES().map(x => x[0]), freq: 'day', weekday: 0, month_day: 1, hour: 7, lang: lang, active: true}};
   history.pushState({v2: 1, nav: navOf()}, ''); render(); };
 const rpRead = () => { const f = st.rform, v = f.v, e = $('#rpemail'), m = $('#rpmd'), h = $('#rphour'); if (e) v.email = e.value.trim(); if (m) v.month_day = m.value.trim(); if (h) v.hour = +h.value; };
 async function rpSave() {
@@ -125,7 +124,7 @@ document.addEventListener('click', async e => {
   rpRead(); const v = f.v, tog = (a, x) => a.includes(x) ? a.filter(y => y !== x) : a.concat(x);
   if (d.rpdep) v.departments = tog(v.departments, d.rpdep);
   if (d.rpkind) v.kinds = tog(v.kinds, d.rpkind);
-  if (d.rpall) v.kinds = RP_TYPES().every(x => v.kinds.includes(x[0])) ? [] : RP_TYPES().map(x => x[0]);
+  if (d.rpall) { const on = !(RP_TYPES().every(x => v.kinds.includes(x[0])) && v.include_dev); v.kinds = on ? RP_TYPES().map(x => x[0]) : []; v.include_dev = on; }
   if (d.rpfreq) v.freq = d.rpfreq;
   if (d.rpwd != null) v.weekday = +d.rpwd;
   if (d.rplang) v.lang = d.rplang;
