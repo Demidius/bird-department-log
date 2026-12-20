@@ -58,3 +58,16 @@ function frameAll() {
   });
 }
 new MutationObserver(frameAll).observe(document.documentElement, {childList: true, subtree: true});
+// The form is framed only after render() has put the scroll back: the plain form is shorter, so a sheet scrolled near its end
+// was clamped and jumped up on every tap (e.g. choosing a parent at the bottom of «Edycja karty zwierzęcia»). Frame right after
+// drawing and put the scroll back again (owner, 20.12.2026).
+// (render() is declared in main.js, loaded later: wrap it once the page is ready)
+addEventListener('DOMContentLoaded', () => {
+  const _renderFr = render;
+  render = function () {
+    const root = document.getElementById('app'), sel = '.scroll,.shbody', want = root ? [...root.querySelectorAll(sel)].map(x => x.scrollTop) : [];
+    const out = _renderFr.apply(this, arguments);
+    if (root) { frameAll(); [...root.querySelectorAll(sel)].forEach((x, i) => { if (want[i] != null && x.scrollTop !== want[i]) x.scrollTop = want[i]; }); }
+    return out;
+  };
+});
