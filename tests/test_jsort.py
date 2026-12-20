@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     for w in (390, 1280):
         p = page(b, w, 900)
         p.evaluate("""() => { const as = D.an.filter(a => a.status !== 'out' && !a.grp).slice(0, 2), t = Date.now() - 60e3;
-          return Promise.all([[0, 0], [1, 1], [0, 2], [1, 3], [0, 4]].map(([i, n]) => addRecord('obs', as[i].name, as[i].species_id, {}, 'jsort ' + n, t - n * 60e3))); }""")
+          return Promise.all([[0, 0], [1, 1], [0, 2], [1, 3], [0, 4]].concat([...Array(8)].map((_, n) => [n % 2, 20 + n])).map(([i, n]) => addRecord('obs', as[i].name, as[i].species_id, {}, 'jsort ' + n, n >= 20 ? t - 864e5 - n * 60e3 : t - n * 60e3))); }""")
         p.wait_for_timeout(300); p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(300)
         assert p.locator('[data-jsort]').count() == 2 and p.locator('.jgrp').count() == 0
         # the category chips fit the screen (icons only on a phone)
@@ -23,8 +23,12 @@ with sync_playwright() as pw:
         assert p.evaluate("localStorage.getItem('jsort')") == 'who'
         p.evaluate("st.jsort = null; go({scr: 'now'}); go({scr: 'logs'})"); p.wait_for_timeout(300)
         assert p.evaluate("st.jsort") == 'who' and p.locator('[data-jsort=who][aria-pressed=true]').count() == 1
-        p.locator('.jgrp .jgh[data-ani]').first.click(); p.wait_for_timeout(300)
-        assert p.evaluate("st.scr") == 'card', p.evaluate("st.scr")
+        assert p.locator('.jgh').count() == 0
+        # the day heading stays at the top while scrolling
+        p.evaluate("() => { const s = document.querySelector('.scr-logs .scroll'); s.scrollTop = 300; }"); p.wait_for_timeout(200)
+        top = p.evaluate("(() => { const s = document.querySelector('.scr-logs .scroll').getBoundingClientRect().top; const hs = [...document.querySelectorAll('.log-day')].map(h => h.getBoundingClientRect().top - s); return hs; })()")
+        shot(p, f'jsort-sticky-{w}')
+        assert any(-2 < t < 12 for t in top), top
         p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(200); click(p, '[data-jsort=time]', t=200)
         p.close()
     b.close()

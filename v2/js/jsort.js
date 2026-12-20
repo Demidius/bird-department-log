@@ -1,6 +1,7 @@
 // jsort.js — the journal's order within a day (owner, 20.12.2026): «Czas» (newest first, as before) or «Zwierzę / woliera»:
 // a day's records grouped by the animal (or enclosure / department note) they belong to — the most recently active first,
-// newest first inside — and every group of two or more in a light frame with the animal's name (tap → its card).
+// newest first inside — and every group of two or more in a light frame (no heading: the records name the animal).
+// The day's heading stays at the top of the journal while scrolling and is replaced by the next day's (sticky .log-day).
 // The choice is remembered on the device (localStorage 'jsort'). Records shared by several animals stay as one row, a group of their own.
 const jsSubject = row => {
   const r = row[0];
@@ -13,28 +14,27 @@ const jsSubject = row => {
 const jsRow = row => row.length === 1 ? recHTML(row[0]) : row[0].f.plan ? batchHTML(row) : sharedJournalHTML(row);
 const _journalDaysJs = journalDays;
 journalDays = function (rows) {
-  if (!jsortOn) return _journalDaysJs.apply(this, arguments);
+  if (!jsortOn && !jsDaysOn) return _journalDaysJs.apply(this, arguments);
+  // each day in a section of its own, so its sticky heading leaves with the day's last record
   let html = '';
   const days = [];
   for (const row of rows) { const k = dayKey(row[0].at); if (!days.length || days[days.length - 1].k !== k) days.push({k, at: row[0].at, rows: []}); days[days.length - 1].rows.push(row); }
   for (const d of days) {
-    html += `<div class="bl-day log-day">${relDay(d.at)}</div>`;
+    html += `<section class="jday"><div class="bl-day log-day">${relDay(d.at)}</div>`;
+    if (!jsortOn) { html += d.rows.map(jsRow).join('') + '</section>'; continue; }
     const groups = new Map();
     for (const row of d.rows) { const s = jsSubject(row); if (!groups.has(s.k)) groups.set(s.k, {s, rows: []}); groups.get(s.k).rows.push(row); }
-    for (const {s, rows: gr} of groups.values()) {
-      if (gr.length < 2) { html += jsRow(gr[0]); continue; }
-      const open = s.an ? `data-ani="${esc(s.an)}"` : s.pl ? `data-plc="${esc(s.pl)}"` : '';
-      html += `<section class="jgrp"><${open ? 'button' : 'div'} class="jgh" ${open}>${ic(s.pl ? 'home' : s.an ? 'bird' : 'list', 14)}<b>${esc(s.name || '')}</b><span>${gr.length}</span>${open ? ic('chev', 14) : ''}</${open ? 'button' : 'div'}>${gr.map(jsRow).join('')}</section>`;
-    }
+    for (const {rows: gr} of groups.values()) html += gr.length < 2 ? jsRow(gr[0]) : `<section class="jgrp">${gr.map(jsRow).join('')}</section>`;
+    html += '</section>';
   }
   return html;
 };
-let jsortOn = false;
+let jsortOn = false, jsDaysOn = false;
 const _logsScreenJs = logsScreen;
 logsScreen = function () {
   if (st.jsort == null) { try { st.jsort = localStorage.getItem('jsort') || 'time'; } catch (_) { st.jsort = 'time'; } }
-  jsortOn = st.jsort === 'who';
-  let h; try { h = _logsScreenJs.apply(this, arguments); } finally { jsortOn = false; }
+  jsortOn = st.jsort === 'who'; jsDaysOn = true;
+  let h; try { h = _logsScreenJs.apply(this, arguments); } finally { jsortOn = false; jsDaysOn = false; }
   // one line with the search (owner: «too much space»): two icon buttons at its right
   const t1 = L('Kolejność w dniu: czas', 'Порядок в дне: по времени', 'Order within a day: time'), t2 = L('Kolejność w dniu: zwierzę / woliera', 'Порядок в дне: по животному / вольеру', 'Order within a day: animal / enclosure');
   const seg = `<div class="bl-seg two jsort" role="group" aria-label="${L('Kolejność w dniu', 'Порядок в дне', 'Order within a day')}"><button data-jsort="time" aria-pressed="${st.jsort !== 'who'}" title="${esc(t1)}" aria-label="${esc(t1)}">${ic('clock', 18)}</button><button data-jsort="who" aria-pressed="${st.jsort === 'who'}" title="${esc(t2)}" aria-label="${esc(t2)}">${ic('bird', 18)}</button></div>`;
@@ -56,6 +56,5 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '@media (max-width:699px){.chiprow:has(.jflt) .bl-chips{overflow:visible}.chiprow:has(.jflt) .bl-chips.nowrap{display:flex;gap:6px;width:100%}.bl-chips.nowrap .jflt.bl-chip{flex:1 1 0;min-width:0;max-width:none;justify-content:center;padding:0;min-height:40px}.jflt .cl{display:none}.jflt svg{width:19px;height:19px}}'
   + '.jsrow{display:flex;align-items:stretch;gap:8px}.jsrow>.bl-search{flex:1;min-width:0}.jsort.bl-seg{flex:none;width:auto;display:flex;padding:3px}.jsort.bl-seg button{width:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}'
   + '.jgrp{border:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;padding:6px;display:flex;flex-direction:column;gap:6px}'
-  + '.jgh{display:flex;align-items:center;gap:7px;padding:4px 8px 2px;background:none;border:0;color:var(--ink);font:inherit;text-align:left;min-height:32px;cursor:pointer}div.jgh{cursor:default}'
-  + '.jgh b{font:700 14px/1.25 var(--font-text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jgh span{font:600 12px/1 var(--font-text);color:var(--muted);background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:99px;padding:4px 8px}.jgh svg{color:var(--muted);flex:none}'
+  + '.jday{display:flex;flex-direction:column;gap:inherit}.jday>.bl-day.log-day{position:sticky;top:0;z-index:4;margin:0 -4px;padding:12px 8px 8px;background:var(--bg)}'
   + '</style>');
