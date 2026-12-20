@@ -1,6 +1,6 @@
 // jsort.js — the journal's order within a day (owner, 20.12.2026): «Czas» (newest first, as before) or «Zwierzę / woliera»:
 // a day's records grouped by the animal (or enclosure / department note) they belong to — the most recently active first,
-// newest first inside — and every group of two or more in a light frame (no heading: the records name the animal).
+// newest first inside — every group of two or more under a heading with the animal's name and count (tap → its card), no frame.
 // The day's heading stays at the top of the journal while scrolling and is replaced by the next day's (sticky .log-day).
 // The choice is remembered on the device (localStorage 'jsort'). Records shared by several animals stay as one row, a group of their own.
 const jsSubject = row => {
@@ -24,7 +24,11 @@ journalDays = function (rows) {
     if (!jsortOn) { html += d.rows.map(jsRow).join('') + '</section>'; continue; }
     const groups = new Map();
     for (const row of d.rows) { const s = jsSubject(row); if (!groups.has(s.k)) groups.set(s.k, {s, rows: []}); groups.get(s.k).rows.push(row); }
-    for (const {rows: gr} of groups.values()) html += gr.length < 2 ? jsRow(gr[0]) : `<section class="jgrp">${gr.map(jsRow).join('')}</section>`;
+    for (const {s, rows: gr} of groups.values()) {
+      if (gr.length < 2) { html += jsRow(gr[0]); continue; }
+      const open = s.an ? `data-ani="${esc(s.an)}"` : s.pl ? `data-plc="${esc(s.pl)}"` : '', tag = open ? 'button' : 'div';
+      html += `<section class="jgrp"><${tag} class="jgh" ${open}>${ic(s.pl ? 'home' : s.an ? 'bird' : 'list', 14)}<b>${esc(s.name || '')}</b><span>${gr.length}</span>${open ? ic('chev', 14) : ''}</${tag}>${gr.map(jsRow).join('')}</section>`;
+    }
     html += '</section>';
   }
   return html;
@@ -56,7 +60,9 @@ document.addEventListener('click', e => {
 document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.chiprow.jicons .bl-chips{display:flex;flex-wrap:nowrap;gap:6px;width:100%}.chiprow.jicons .bl-chips .jflt.bl-chip{flex:1 1 0;min-width:0;max-width:none;justify-content:center;padding:0;min-height:40px}.chiprow.jicons .jfn{display:none}.chiprow.jicons .jflt svg{width:19px;height:19px}'
   + '.jsrow{display:flex;align-items:stretch;gap:8px}.jsrow>.bl-search{flex:1;min-width:0}.jsort.bl-seg{flex:none;width:auto;display:flex;padding:3px}.jsort.bl-seg button{width:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}'
-  + '.jgrp{border:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;padding:6px;display:flex;flex-direction:column;gap:6px}'
+  + '.jgrp{display:flex;flex-direction:column;gap:6px}.jday>*+.jgrp{margin-top:8px}.jgrp+*:not(.jgrp){margin-top:8px}'
+  + '.jgh{display:flex;align-items:center;gap:7px;padding:4px 8px 0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;min-height:30px;cursor:pointer}div.jgh{cursor:default}'
+  + '.jgh b{font:700 14px/1.25 var(--font-text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jgh span{font:600 12px/1 var(--font-text);color:var(--muted);background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:99px;padding:4px 8px}.jgh svg{color:var(--muted);flex:none}'
   + '.jday{display:flex;flex-direction:column;gap:inherit}.jday+.jday{margin-top:10px}'
   + '.jday>.bl-day.log-day{position:sticky;top:calc(-1 * var(--jpt,0px));z-index:4;margin:0 -4px;padding:2px 8px 8px;background:var(--bg)}.scr-logs .chiprow{padding-bottom:4px}.scr-logs .jsrow{margin-top:6px}'
   + '.jday>.log-day .jdl{display:inline-block;opacity:var(--jo,1);transform:translateY(calc((1 - var(--jo,1)) * -8px))}.jday>.log-day::after{opacity:var(--jo,1)}'

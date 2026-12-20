@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         assert p.evaluate("localStorage.getItem('jsort')") == 'who'
         p.evaluate("st.jsort = null; go({scr: 'now'}); go({scr: 'logs'})"); p.wait_for_timeout(300)
         assert p.evaluate("st.jsort") == 'who' and p.locator('[data-jsort=who][aria-pressed=true]').count() == 1
-        assert p.locator('.jgh').count() == 0
+        assert p.locator('.jgh').count() >= 1 and p.evaluate("getComputedStyle(document.querySelector('.jgrp')).borderTopStyle") == 'none'
         # the day heading stays at the top while scrolling
         p.evaluate("() => { const s = document.querySelector('.scr-logs .scroll'); s.scrollTop = 300; }"); p.wait_for_timeout(200)
         top = p.evaluate("(() => { const s = document.querySelector('.scr-logs .scroll').getBoundingClientRect().top; const hs = [...document.querySelectorAll('.log-day')].map(h => h.getBoundingClientRect().top - s); return hs; })()")
