@@ -51,7 +51,7 @@ taskCards = function () {
   for (const x of T) {
     const r = x.rx || x.watch, tm = r && r.f.times; if (!tm || !tm.length) continue;
     const per = x.rx ? (r.f.freq != null ? FREQ_N[r.f.freq] : 1) : ((r.f.freq ?? 3) === 0 ? 3 : 1); if (tm.length < Math.max(1, per)) continue;
-    const daily = x.rx ? per >= 1 : ![4, 5].includes(r.f.freq ?? 3); if (!daily && !x.need) continue; // not due today: no time today
+    const daily = x.rx ? per >= 1 : ![4, 5, 6, 7].includes(r.f.freq ?? 3); if (!daily && !x.need) continue; // not due today: no time today
     const n = x.rx ? D.rec.filter(d => d.k === 'tdose' && key(d.bird) === key(r.bird) && d.at > r.at && d.at >= today0() && (!r.f.drug || !d.f.drug || key(d.f.drug) === key(r.f.drug))).length
       : D.rec.filter(d => scMatches(d,r) && d.at >= today0()).length;
     const end = x.rx && ends.get(r.id);

@@ -291,7 +291,7 @@ async function saveForm() {
       if (k === 'score') delete fv.v;
       const r = await addRecord(k, a.name, a.species_id, clean(fv), fullNote(a, f), at, undefined, k === 'score' && fv.of ? f.department : undefined); made.push(r);
       if (k === 'expo' && f.mv.proc.includes('check') && f.mv.inj[a.id] === 1) made.push(await addRecord('injury', a.name, a.species_id, {}, String(f.mv.injt[a.id] || '').trim() || L('Uraz przy przeniesieniu', 'Травма при переносе', 'Injury during the transfer'), at));
-      if (k === 'injury' && f.fv.watch) made.push(await addRecord('watch', a.name, a.species_id, {why: 0, freq: f.fv.wfreq ?? 3, until: f.fv.wuntil ?? 1, scales: scCurrent(f)}, '', at));
+      if (k === 'injury' && f.fv.watch) made.push(await addRecord('watch', a.name, a.species_id, clean({why: 0, freq: f.fv.wfreq ?? 3, until: f.fv.wuntil ?? 1, scales: scCurrent(f), wd: f.fv.wfreq === 6 ? f.fv.wwd : undefined, md: f.fv.wfreq === 7 ? f.fv.wmd : undefined}), '', at));
       if (k === 'leave') { patches.push({id: a.id, prev: {status: a.status || 'active'}}); await putAnimal(a.id, {status: 'out'}); }
     }
     for (const file of f.files || []) for (const r of made) await uploadPhoto(file, 'record', r.id).catch(() => {});

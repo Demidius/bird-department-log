@@ -96,9 +96,12 @@ function observation(w: World, r: Rec): Task | null {
     (x.f.of ? x.f.of === r.id : !x.f.scales && !r.f.scales)).sort((a, b) => a.at - b.at), todays = scores.filter((x) => x.at >= w.t0).length;
   const fq = r.f.freq ?? 3, per = fq === 0 ? 3 : 1, every = fq === 4 ? 2 : fq === 5 ? 7 : 1;
   const last = scores.length ? scores[scores.length - 1].at : r.at - every * DAY;
-  const dueToday = every > 1 ? w.t0 - midnight(last) >= every * DAY : todays < per;
+  // chosen days (v2/js/watchdays.js): freq 6 — f.wd weekdays (Monday = 0), freq 7 — f.md days of the month (past the month's end → its last day)
+  const chosen = fq === 6 || fq === 7, tp = parts(w.t0 + 12 * 3600e3), wdNow = (new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay() + 6) % 7, lastDay = new Date(Date.UTC(tp.y, tp.m, 0)).getUTCDate();
+  const onDay = fq === 6 ? (Array.isArray(r.f.wd) ? r.f.wd : []).includes(wdNow) : fq === 7 ? (Array.isArray(r.f.md) ? r.f.md : []).some((x: number) => Math.min(+x, lastDay) === tp.d) : true;
+  const dueToday = chosen ? onDay && todays < 1 : every > 1 ? w.t0 - midnight(last) >= every * DAY : todays < per;
   const tm: string[] = Array.isArray(r.f.times) ? r.f.times.filter(isTime) : [];
-  return { r, kind: "watch", slots: tm.length >= per ? tm.map((t, i) => ({ t, done: every > 1 ? !dueToday : i < todays })) : null, dueToday, daily: every === 1 };
+  return { r, kind: "watch", slots: tm.length >= per ? tm.map((t, i) => ({ t, done: every > 1 || chosen ? !dueToday : i < todays })) : null, dueToday, daily: every === 1 && !chosen };
 }
 const feedTimes = (r: Rec): string[] => Array.isArray(r.f.feedTimes) ? [...new Set(r.f.feedTimes.filter(isTime) as string[])].sort() : [];
 const feedDuration = (r: Rec) => { const v = r.f.feedDuration; return (Number.isSafeInteger(v) && v > 0) || v === "open" ? v : r.k === "incub" ? "incub" : "open"; };

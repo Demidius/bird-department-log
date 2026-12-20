@@ -20,7 +20,7 @@ function taskCards() {
   for (const x of activeWatches()) {
     const a = anByName(x.r.bird), last = x.scores[x.scores.length - 1];
     T.push({id: 'w' + x.r.id, g: 'obs', i: 'eye', a, bird: x.r.bird, sp: x.r.sp, watch: x.r,
-      what: [x.r.note || pick('why_w', x.r.f.why) || kName('watch'), scWatchList(x.r,x.scores).map(scName).join(' · '), pick('freq_w', x.r.f.freq ?? 3)].filter(Boolean).join(' · '),
+      what: [x.r.note || pick('why_w', x.r.f.why) || kName('watch'), scWatchList(x.r,x.scores).map(scName).join(' · '), watchFreqText(x.r.f)].filter(Boolean).join(' · '),
       meta: last ? L('ostatnio ', 'последняя ', 'last ') + `${scSummary(last.f)} · ${relDay(last.at)}` : L('jeszcze bez oceny', 'ещё без оценки', 'no score yet'),
       when: x.due ? L('dziś', 'сегодня', 'today') : '', act: x.due ? 'score' : '', need: x.due});
   }
@@ -460,7 +460,7 @@ function recDetails(r) {
   else if (f.from || f.to) { P(L('Skąd', 'Откуда', 'From'), plPathName(f.from)); P(L('Dokąd', 'Куда', 'To'), plPathName(f.to)); }
   if (f.why != null && r.k === 'expo') P(L('Przyczyna', 'Причина', 'Reason'), pick('mvwhy', f.why));
   if (f.reason) P(L('Powód', 'Причина', 'Reason'), f.reason);
-  if (f.freq != null) P(L('Jak często', 'Как часто', 'How often'), pick(r.k === 'watch' ? 'freq_w' : 'freq', f.freq));
+  if (f.freq != null) P(L('Jak często', 'Как часто', 'How often'), r.k === 'watch' ? watchFreqText(f) : pick('freq', f.freq));
   if (f.days) P(L('Kurs', 'Курс', 'Course'), f.days + ' ' + L('dni', 'дн.', 'days'));
   if (f.where) P(L('Gdzie', 'Где', 'Where'), pick(f.m ? 'where_m' : 'where', f.where));
   if (f.sev != null) P(L('Jak poważnie', 'Насколько серьёзно', 'Severity'), pick('sev', f.sev));

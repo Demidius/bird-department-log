@@ -247,6 +247,19 @@ function treatmentStatusRecords() {
   const prescriptions = activeTreatments().map(x => x.r).filter(r => !r.f.place && patients.has(statusRecordKey(r)));
   return prescriptions.concat(injuries);
 }
+// observation on chosen days (watchdays.js): freq 6 — f.wd weekdays (Monday = 0), freq 7 — f.md days of the month (past the month's end → its last day)
+function watchDayToday(r, t = Date.now()) {
+  const d = new Date(t), fq = r.f.freq;
+  if (fq === 6) return (r.f.wd || []).includes((d.getDay() + 6) % 7);
+  if (fq === 7) { const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), n = d.getDate(); return (r.f.md || []).some(x => Math.min(+x, last) === n); }
+  return true;
+}
+function watchFreqText(f) {
+  const fq = f.freq ?? 3;
+  if (fq === 6 && (f.wd || []).length) { const w = LA(['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'], ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']); return f.wd.map(i => w[i]).join(', '); }
+  if (fq === 7 && (f.md || []).length) return L('dni miesiąca: ', 'дни месяца: ', 'days of the month: ') + f.md.join(', ');
+  return pick('freq_w', fq);
+}
 function activeWatches() {
   const out = [];
   for (const r of D.rec.filter(x => x.k === 'watch' && !gone(x.bird))) {
@@ -257,7 +270,7 @@ function activeWatches() {
     const todays = scores.filter(x => x.at >= today0());
     const fq = r.f.freq ?? 3, per = fq === 0 ? 3 : 1, every = fq === 4 ? 2 : fq === 5 ? 7 : 1;
     const last = scores.length ? scores[scores.length - 1].at : r.at - every * DAY;
-    const due = every > 1 ? today0() - midnight(last) >= every * DAY : todays.length < per;
+    const due = [6, 7].includes(fq) ? watchDayToday(r) && todays.length < 1 : every > 1 ? today0() - midnight(last) >= every * DAY : todays.length < per;
     out.push({r, scores, todays, per, due});
   }
   return out;
