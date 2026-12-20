@@ -13,6 +13,7 @@ with sync_playwright() as pw:
         # the category chips fit the screen (icons only on a phone)
         rs = p.evaluate("[...document.querySelectorAll('[data-flt]')].map(b => [b.getBoundingClientRect().right, b.getAttribute('aria-label')])")
         assert len(rs) == 6 and all(r[0] <= p.evaluate('innerWidth') for r in rs) and all(r[1] for r in rs), rs
+        assert p.evaluate("new Set([...document.querySelectorAll('.jflt')].map(b => b.offsetTop)).size") == 1  # one line: icons when the names don't fit
         click(p, '[data-flt=health]', t=200); assert p.evaluate("st.flt") == 'health'; click(p, '[data-flt=all]', t=200)
         notes = lambda: p.evaluate("[...document.querySelectorAll('.bl-rec')].map(e => e.innerText).filter(t => t.includes('jsort ')).map(t => t.match(/jsort (\\d)/)[1])")
         assert notes()[:5] == ['0', '1', '2', '3', '4'], notes()

@@ -38,10 +38,11 @@ logsScreen = function () {
   // one line with the search (owner: «too much space»): two icon buttons at its right
   const t1 = L('Kolejność w dniu: czas', 'Порядок в дне: по времени', 'Order within a day: time'), t2 = L('Kolejność w dniu: zwierzę / woliera', 'Порядок в дне: по животному / вольеру', 'Order within a day: animal / enclosure');
   const seg = `<div class="bl-seg two jsort" role="group" aria-label="${L('Kolejność w dniu', 'Порядок в дне', 'Order within a day')}"><button data-jsort="time" aria-pressed="${st.jsort !== 'who'}" title="${esc(t1)}" aria-label="${esc(t1)}">${ic('clock', 18)}</button><button data-jsort="who" aria-pressed="${st.jsort === 'who'}" title="${esc(t2)}" aria-label="${esc(t2)}">${ic('bird', 18)}</button></div>`;
-  // the category chips: icons only on a phone, the name as a tooltip / for screen readers (owner: they ran past the screen's edge)
+  // the category chips: icons only when the names do not fit one line (phone, a narrow pane on a tablet / computer);
+  // the name stays as a tooltip / for screen readers (owner: they ran past the screen's edge, then wrapped to two lines)
   h = h.replace(/<button class="bl-chip([^"]*)" data-flt="([^"]+)" aria-pressed="(true|false)">([\s\S]*?)<\/button>/g, (m, c, f, pr, inner) => {
     const name = inner.replace(/<svg[\s\S]*?<\/svg>/g, '').trim(), icon = /<svg/.test(inner) ? inner.match(/<svg[\s\S]*?<\/svg>/)[0] : ic('list', 15);
-    return `<button class="bl-chip jflt${c}" data-flt="${f}" aria-pressed="${pr}" title="${name}" aria-label="${name}">${icon}<span class="cl">${name}</span></button>`;
+    return `<button class="bl-chip jflt${c}" data-flt="${f}" aria-pressed="${pr}" title="${name}" aria-label="${name}">${icon}<span class="jfn">${name}</span></button>`;
   });
   const i = h.indexOf('<label class="bl-search"'), j = i < 0 ? -1 : h.indexOf('</label>', i);
   return j < 0 ? h : h.slice(0, i) + '<div class="jsrow">' + h.slice(i, j + 8) + seg + '</div>' + h.slice(j + 8);
@@ -53,8 +54,18 @@ document.addEventListener('click', e => {
   render();
 }, true);
 document.head.insertAdjacentHTML('beforeend', '<style>'
-  + '@media (max-width:699px){.chiprow:has(.jflt) .bl-chips{overflow:visible}.chiprow:has(.jflt) .bl-chips.nowrap{display:flex;gap:6px;width:100%}.bl-chips.nowrap .jflt.bl-chip{flex:1 1 0;min-width:0;max-width:none;justify-content:center;padding:0;min-height:40px}.jflt .cl{display:none}.jflt svg{width:19px;height:19px}}'
+  + '.chiprow.jicons .bl-chips{display:flex;flex-wrap:nowrap;gap:6px;width:100%}.chiprow.jicons .bl-chips .jflt.bl-chip{flex:1 1 0;min-width:0;max-width:none;justify-content:center;padding:0;min-height:40px}.chiprow.jicons .jfn{display:none}.chiprow.jicons .jflt svg{width:19px;height:19px}'
   + '.jsrow{display:flex;align-items:stretch;gap:8px}.jsrow>.bl-search{flex:1;min-width:0}.jsort.bl-seg{flex:none;width:auto;display:flex;padding:3px}.jsort.bl-seg button{width:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}'
   + '.jgrp{border:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;padding:6px;display:flex;flex-direction:column;gap:6px}'
   + '.jday{display:flex;flex-direction:column;gap:inherit}.jday>.bl-day.log-day{position:sticky;top:0;z-index:4;margin:0 -4px;padding:12px 8px 8px;background:var(--bg)}'
   + '</style>');
+// after every render (and on resize): names first; icons only if the chips need more than one line
+function jsFit() {
+  const row = document.querySelector('.scr-logs .chiprow'); if (!row || !row.querySelector('.jflt')) return;
+  row.classList.remove('jicons');
+  const cs = row.querySelector('.bl-chips'), bs = [...cs.querySelectorAll('.jflt')];
+  const over = cs.scrollWidth > cs.clientWidth + 1 || bs.some(b => b.offsetTop !== bs[0].offsetTop) || bs.some(b => b.getBoundingClientRect().right > row.getBoundingClientRect().right + 1);
+  if (over) row.classList.add('jicons');
+}
+addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { const o = _r.apply(this, arguments); jsFit(); return o; }; });
+addEventListener('resize', () => requestAnimationFrame(jsFit));
