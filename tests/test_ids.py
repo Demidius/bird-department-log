@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         # edit form: order and saving
         click(p, '[data-edform=an]')
         order = p.evaluate("[...document.querySelectorAll('.formbody [data-ein]')].map(e => e.dataset.ein).filter(k => ['zims','kw','arrived','spq','state','name'].includes(k))")
-        assert order == ['zims', 'kw', 'arrived', 'spq', 'state', 'name'], order
+        assert order == ['spq', 'state', 'name', 'zims', 'kw', 'arrived'], order  # owner 20.12.2026: ZIMS · KW · Przybył under «Znak / obrączka»
         p.fill('[data-ein=zims]', 'RSC042'); p.fill('[data-ein=kw]', '26/25'); p.fill('[data-ein=state]', 'wyziębiony, zmiażdżony ogon')
         shot(p, f'ids-form-{w}')
         click(p, '[data-edsave]', t=600)

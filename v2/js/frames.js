@@ -1,15 +1,15 @@
 // Owner's rule (17.12.2026): elements that belong to one task sit together in one frame (section.arrcard).
 // Every form in a sheet is grouped here right after it is drawn, so each form module keeps building plain fields:
 //   • the fields describing one thing go into one frame; a new frame starts at the fields in FR_BREAK —
-//     e.g. a prescription: Lek · Dawka · Podanie | Jak często … Ile dni | Powód; an animal card: Gatunek | Typ karty … Chip |
-//     Przybył · Pochodzenie | Miejsce | Rodzice | Notatka;
+//     e.g. a prescription: Lek · Dawka · Podanie | Jak często … Ile dni | Powód; an animal card (owner, 20.12.2026): Gatunek … Stan | Typ karty … Płeć |
+//     Miejsce · Nazwa · Znak / obrączka | Nr ZIMS · Nr KW | Przybył · Pochodzenie | Chip · Wiek | Rodzice | Notatka;
 //   • a section heading (.sec, .sub2) opens a frame for itself and the fields after it;
 //   • a switch row (.tgl2), the route of a transfer, «Opis» and the date / photo row stand in frames of their own;
 //   • a hint or a warning joins the frame before it;
 //   • a field marked .fr-new starts a new frame (e.g. «Kto wykona» in «Zaplanuj»), so a form can break where FR_BREAK can't name the key.
 // Forms that draw their own frames (.arrive) or carry data-noframe are left alone; «Ważenie» draws its measurements frame itself.
 // records: freq, reason; regular procedure: pm («Kiedy»); animal card: grp, arrived, encl, parents; species: group, incub_days; place: area
-const FR_BREAK = new Set(['freq', 'reason', 'pm', 'grp', 'arrived', 'encl', 'parents', 'group', 'incub_days', 'area']);
+const FR_BREAK = new Set(['freq', 'reason', 'pm', 'grp', 'arrived', 'encl', 'parents', 'zims', 'group', 'incub_days', 'area']);
 const frKey = e => {
   const l = e.querySelector('[data-lock]'); if (l) return l.dataset.lock;
   // «Zaplanuj»: «Jak często» (Raz / W okresie / Regularnie) opens the schedule frame, like «Kiedy»; its «Jak» (data-fv=pm) stays inside it
