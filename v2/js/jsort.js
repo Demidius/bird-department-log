@@ -1,6 +1,6 @@
 // jsort.js — the journal's order within a day (owner, 20.12.2026): «Czas» (newest first, as before) or «Zwierzę / woliera»:
 // a day's records grouped by the animal (or enclosure / department note) they belong to — the most recently active first,
-// newest first inside — every group of two or more under a heading with the animal's name and count (tap → its card), no frame.
+// newest first inside — every animal's / enclosure's records (even a single one) under a heading with its name and count (tap → its card), no frame.
 // The day's heading stays at the top of the journal while scrolling and is replaced by the next day's (sticky .log-day).
 // The choice is remembered on the device (localStorage 'jsort'). Records shared by several animals stay as one row, a group of their own.
 const jsSubject = row => {
@@ -25,7 +25,8 @@ journalDays = function (rows) {
     const groups = new Map();
     for (const row of d.rows) { const s = jsSubject(row); if (!groups.has(s.k)) groups.set(s.k, {s, rows: []}); groups.get(s.k).rows.push(row); }
     for (const {s, rows: gr} of groups.values()) {
-      if (gr.length < 2) { html += jsRow(gr[0]); continue; }
+      // a shared record of several animals has no single subject: no heading
+      if (s.k.startsWith('row:')) { html += gr.map(jsRow).join(''); continue; }
       const open = s.an ? `data-ani="${esc(s.an)}"` : s.pl ? `data-plc="${esc(s.pl)}"` : '', tag = open ? 'button' : 'div';
       html += `<section class="jgrp"><${tag} class="jgh" ${open}>${ic(s.pl ? 'home' : s.an ? 'bird' : 'list', 14)}<b>${esc(s.name || '')}</b><span>${gr.length}</span>${open ? ic('chev', 14) : ''}</${tag}>${gr.map(jsRow).join('')}</section>`;
     }
