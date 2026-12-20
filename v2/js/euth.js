@@ -8,8 +8,9 @@
 //   the request, the comment, the animal and its health of the last 60 days (course.js crsDoc), signature lines.
 // The request also counts as done once the animal has any departure after it (or its card is out).
 // Loads after course.js, notify.js and plans.js, before main.js. The notify Edge Function knows the same rules (kind 'euth').
-KINDS.euth = ['health', 'clipboard', () => L('Wniosek o eutanazję', 'Заявка на эвтаназию', 'Euthanasia request')];
-KINDS.euth_x = ['health', 'clipboard', () => L('Wniosek o eutanazję — zmiana', 'Заявка на эвтаназию — изменение', 'Euthanasia request — change')];
+BirdLog.icons.euthdoc = BirdLog.icons.euthdoc || '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M7.5 17c1.5-2.2 2.5-2.2 3.2 0s1.8 2.2 3.3 0"/>';
+KINDS.euth = ['health', 'euthdoc', () => L('Wniosek o eutanazję', 'Заявка на эвтаназию', 'Euthanasia request')];
+KINDS.euth_x = ['health', 'euthdoc', () => L('Wniosek o eutanazję — zmiana', 'Заявка на эвтаназию — изменение', 'Euthanasia request — change')];
 if (typeof KW_SYN === 'object') KW_SYN['k:euth'] = 'eutanazja uspienie uspic wniosek decyzja';
 if (!WHAT.health.includes('euth')) WHAT.health.splice(WHAT.health.indexOf('tstart') + 1, 0, 'euth');
 
@@ -64,7 +65,7 @@ saveForm = function () {
 const _taskCardsEu = taskCards;
 taskCards = function () {
   const T = euOpen().map(r => { const a = anByName(r.bird), s = euState(r);
-    return {id: 'u' + r.id, g: 'health', i: 'clipboard', a, bird: r.bird, sp: r.sp, euth: r, late: s.late, need: true,
+    return {id: 'u' + r.id, g: 'health', i: 'euthdoc', a, bird: r.bird, sp: r.sp, euth: r, late: s.late, need: true,
       what: kName('euth') + ' · ' + fDay(s.day), meta: L('Powód: ', 'Причина: ', 'Reason: ') + r.note, meta2: L('złożył(a) ', 'подал(а) ', 'filed by ') + nameOf(r.by) + ' · ' + fDay(r.at),
       when: euWhen(s), actions: euActs(r)}; });
   return T.concat(_taskCardsEu.apply(this, arguments));

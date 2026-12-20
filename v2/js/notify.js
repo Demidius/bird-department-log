@@ -78,7 +78,7 @@ const ntfTimes = r => Array.isArray(r.f.feedTimes) ? feedTimes(r) : Array.isArra
 const ntfTk = r => Array.isArray(r.f.feedTimes) || r.k === 'feed' ? 'feed' : r.k === 'watch' ? 'watch' : r.k === 'euth' ? 'euth' : 'tstart';
 const ntfLive = id => taskCards().some(x => (x.rx && x.rx.id === id) || (x.watch && x.watch.id === id) || x.rec === id || (x.euth && x.euth.id === id)) || rxPlanned().some(x => x.r.id === id);
 const ntfTaskName = r => ({tstart: r.f.drug || kName('tstart'), watch: kName('watch'), feed: kName('feed'), euth: kName('euth')})[ntfTk(r)];
-const ntfIcon = r => ({tstart: 'pill', watch: 'eye', feed: 'bowl', euth: 'clipboard'})[ntfTk(r)];
+const ntfIcon = r => ({tstart: 'pill', watch: 'eye', feed: 'bowl', euth: 'euthdoc'})[ntfTk(r)];
 const ntfEach = r => ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check'), feed: L('każdego karmienia', 'каждого кормления', 'each feeding'), euth: L('codziennie', 'каждый день', 'every day')})[ntfTk(r)];
 const NT_LEADS = () => [[0, L('O czasie', 'В срок', 'On time')], [15, L('15 min wcześniej', 'за 15 мин', '15 min before')], [30, L('30 min wcześniej', 'за 30 мин', '30 min before')]];
 const ntfWhen = at => (at < today0() + DAY ? L('dziś ', 'сегодня ', 'today ') : at < today0() + 2 * DAY ? L('jutro ', 'завтра ', 'tomorrow ') : fDate(at) + ' ') + fTime(at);

@@ -53,6 +53,7 @@ const KIND: Record<string, [string, string, string]> = {
   env: ["Woliera / środowisko", "Вольер / среда", "Enclosure / environment"], enr: ["Trening / wzbogacenie", "Тренинг / обогащение", "Training / enrichment"],
   leave: ["Wyjście ze stanu", "Выбытие", "Departure"], arrive: ["Przybycie", "Поступление", "Arrival"], dept: ["Wolny wpis", "Свободная запись", "Free note"],
   temp: ["Temperatura", "Температура", "Temperature"], feed: ["Dodatkowe karmienie", "Дополнительное кормление", "Supplemental feeding"],
+  hnote: ["Notatka", "Заметка", "Note"], onote: ["Notatka", "Заметка", "Note"], bnote: ["Notatka", "Заметка", "Note"], knote: ["Notatka", "Заметка", "Note"],
   euth: ["Wniosek o eutanazję", "Заявка на эвтаназию", "Euthanasia request"], euth_x: ["Wniosek o eutanazję — zmiana", "Заявка на эвтаназию — изменение", "Euthanasia request — change"],
   feed_given: ["Podano dodatkowy pokarm", "Дополнительный корм подан", "Supplemental feed given"], feed_end: ["Zakończono dodatkowe karmienie", "Дополнительное кормление завершено", "Supplemental feeding ended"],
 };

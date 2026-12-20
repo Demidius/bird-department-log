@@ -37,13 +37,14 @@ const KIND: Record<string, [string, string, string]> = {
   env: ["Woliera / środowisko", "Вольер / среда", "Enclosure / environment"], enr: ["Trening / wzbogacenie", "Тренинг / обогащение", "Training / enrichment"],
   leave: ["Wyjście ze stanu", "Выбытие", "Departure"], arrive: ["Przybycie", "Поступление", "Arrival"], dept: ["Wolny wpis", "Свободная запись", "Free note"],
   temp: ["Temperatura", "Температура", "Temperature"], feed: ["Dodatkowe karmienie", "Дополнительное кормление", "Supplemental feeding"],
+  hnote: ["Notatka", "Заметка", "Note"], onote: ["Notatka", "Заметка", "Note"], bnote: ["Notatka", "Заметка", "Note"], knote: ["Notatka", "Заметка", "Note"],
   euth: ["Wniosek o eutanazję", "Заявка на эвтаназию", "Euthanasia request"], euth_x: ["Wniosek o eutanazję — zmiana", "Заявка на эвтаназию — изменение", "Euthanasia request — change"],
   feed_given: ["Podano dodatkowy pokarm", "Дополнительный корм подан", "Supplemental feed given"], feed_end: ["Zakończono dodatkowe karmienie", "Дополнительное кормление завершено", "Supplemental feeding ended"],
 };
 const kindName = (lang: Lang, k: string) => { const v = KIND[k] || KIND.obs; return L(lang, v[0], v[1], v[2]); };
 // types of the report (v2/js/reports.js RP_TYPES; the journal groups of model.js KINDS, arrivals / departures and feeding apart)
 const GROUP: Record<string, string> = {
-  injury: "health", tstart: "health", euth: "health", euth_x: "health", tdose: "health", tend: "health", proc: "health", weigh: "health", plan: "health",
+  injury: "health", tstart: "health", euth: "health", euth_x: "health", hnote: "health", onote: "obs", bnote: "breed", knote: "keep", tdose: "health", tend: "health", proc: "health", weigh: "health", plan: "health",
   obs: "obs", watch: "obs", wend: "obs", score: "obs",
   mate: "breed", lay: "breed", incub: "breed", hatch: "breed", fledge: "breed", birth: "breed", exq: "breed",
   expo: "keep", env: "keep", enr: "keep", temp: "keep", plan_x: "keep", dept: "dept",
