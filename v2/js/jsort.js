@@ -5,7 +5,11 @@
 // The choice is remembered on the device (localStorage 'jsort'). Records shared by several animals stay as one row, a group of their own.
 const jsSubject = row => {
   const r = row[0];
-  if (row.length > 1) return {k: 'row:' + r.id};
+  if (row.length > 1) {
+    // one record for several animals: its own heading, so it does not look like the previous animal's (owner, 20.12.2026)
+    const n = new Set(row.map(x => key(x.bird))).size, sp = [...new Set(row.map(x => spName(spBy(x.sp))))];
+    return {k: 'row:' + r.id, multi: n, name: L('Kilka zwierząt', 'Несколько животных', 'Several animals') + ' · ' + sp.slice(0, 2).join(', ') + (sp.length > 2 ? ' +' + (sp.length - 2) : '')};
+  }
   if (r.f.place) { const p = (D.pl || []).find(x => x.department === r.department && key(x.name) === key(r.f.place)); return {k: 'pl:' + r.department + ':' + key(r.f.place), name: r.f.place, pl: p && p.id}; }
   if (r.k === 'dept' || !r.bird || /^[—-]$/.test(r.bird)) return {k: 'dept:' + r.department, name: L('Wpisy działu', 'Записи отдела', 'Department notes')};
   const a = D.an.find(x => x.department === r.department && key(x.name) === key(r.bird));
@@ -25,10 +29,8 @@ journalDays = function (rows) {
     const groups = new Map();
     for (const row of d.rows) { const s = jsSubject(row); if (!groups.has(s.k)) groups.set(s.k, {s, rows: []}); groups.get(s.k).rows.push(row); }
     for (const {s, rows: gr} of groups.values()) {
-      // a shared record of several animals has no single subject: no heading
-      if (s.k.startsWith('row:')) { html += gr.map(jsRow).join(''); continue; }
       const open = s.an ? `data-ani="${esc(s.an)}"` : s.pl ? `data-plc="${esc(s.pl)}"` : '', tag = open ? 'button' : 'div';
-      html += `<section class="jgrp"><${tag} class="jgh" ${open}>${ic(s.pl ? 'home' : s.an ? 'bird' : 'list', 14)}<b>${esc(s.name || '')}</b><span>${gr.length}</span>${open ? ic('chev', 14) : ''}</${tag}>${gr.map(jsRow).join('')}</section>`;
+      html += `<section class="jgrp"><${tag} class="jgh" ${open}>${ic(s.pl ? 'home' : s.an ? 'bird' : s.multi ? 'grid' : 'list', 14)}<b>${esc(s.name || '')}</b><span>${s.multi ? esc(nAnimals(s.multi)) : gr.length}</span>${open ? ic('chev', 14) : ''}</${tag}>${gr.map(jsRow).join('')}</section>`;
     }
     html += '</section>';
   }
