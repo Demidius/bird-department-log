@@ -20,7 +20,8 @@ const PC_NAV = [['now', 'now', () => L('Teraz', 'Сейчас', 'Now')], ['logs'
 function pcMark() {
   if (!isPC()) return;
   const sel = st.scr === 'card' ? `[data-ani="${st.ani}"]` : st.scr === 'rcard' ? `[data-rec="${st.rec}"]` : st.scr === 'scard' ? `[data-sp="${st.sp}"]` : st.scr === 'pcard' ? `[data-plc="${st.plc}"]` : '';
-  if (sel) document.querySelectorAll('.pc-list ' + sel).forEach(el => el.classList.add('pcsel'));
+  // only the outermost match: a journal row's inner buttons carry the same data-rec and drew small frames inside the big one
+  if (sel) document.querySelectorAll('.pc-list ' + sel).forEach(el => { const up = el.parentElement && el.parentElement.closest(sel); if (!up || !up.closest('.pc-list')) el.classList.add('pcsel'); });
 }
 const pcFixList = (l, h) => l !== 'drugs' ? h : h.replace(/^<div class="cardscr"><div class="topbar">[\s\S]*?<\/div><div class="scroll"><h1 class="sph1"[^>]*>[^<]*<\/h1>/, head(L('Leki', 'Лекарства', 'Drugs')) + '<div class="cardscr"><div class="scroll">');
 const _speciesCardPC = speciesCard;

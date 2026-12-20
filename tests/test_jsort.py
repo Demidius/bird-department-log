@@ -31,6 +31,11 @@ with sync_playwright() as pw:
         shot(p, f'jsort-sticky-{w}')
         assert any(-2 < t < 12 for t in top), top
         p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(200); click(p, '[data-jsort=time]', t=200)
+        if w == 1280:
+            # a record open on the right: one frame (the row), chips still one line
+            p.locator('.stack .bl-rec').first.click(); p.wait_for_timeout(400)
+            assert p.locator('.pcsel').count() == 1, p.locator('.pcsel').count()
+            assert p.evaluate("new Set([...document.querySelectorAll('.jflt')].map(b => b.offsetTop)).size") == 1
         p.close()
     b.close()
 assert not [e for e in errors if 'fetching the script' not in e], errors

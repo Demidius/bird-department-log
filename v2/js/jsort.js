@@ -65,12 +65,12 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.jgh{display:flex;align-items:center;gap:7px;padding:4px 8px 0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;min-height:30px;cursor:pointer}div.jgh{cursor:default}'
   + '.jgh b{font:700 14px/1.25 var(--font-text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jgh span{font:600 12px/1 var(--font-text);color:var(--muted);background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:99px;padding:4px 8px}.jgh svg{color:var(--muted);flex:none}'
   + '.jday{display:flex;flex-direction:column;gap:inherit}.jday+.jday{margin-top:10px}'
-  + '.jday>.bl-day.log-day{position:sticky;top:calc(-1 * var(--jpt,0px));z-index:4;margin:0 -4px;padding:2px 8px 8px;background:var(--bg)}.scr-logs .chiprow{padding-bottom:4px}.scr-logs .jsrow{margin-top:6px}'
+  + '.jday>.bl-day.log-day{position:sticky;top:calc(-1 * var(--jpt,0px));z-index:4;margin:0 -4px;padding:2px 8px 8px;background:var(--bg)}.chiprow:has(.jflt){padding-bottom:4px}.jsrow{margin-top:6px}'
   + '.jday>.log-day .jdl{display:inline-block;opacity:var(--jo,1);transform:translateY(calc((1 - var(--jo,1)) * -8px))}.jday>.log-day::after{opacity:var(--jo,1)}'
   + '</style>');
 // after every render (and on resize): names first; icons only if the chips need more than one line
 function jsFit() {
-  const row = document.querySelector('.scr-logs .chiprow'); if (!row || !row.querySelector('.jflt')) return;
+  const row = [...document.querySelectorAll('.chiprow')].find(r => r.querySelector('.jflt')); if (!row) return;
   row.classList.remove('jicons');
   const cs = row.querySelector('.bl-chips'), bs = [...cs.querySelectorAll('.jflt')];
   const over = cs.scrollWidth > cs.clientWidth + 1 || bs.some(b => b.offsetTop !== bs[0].offsetTop) || bs.some(b => b.getBoundingClientRect().right > row.getBoundingClientRect().right + 1);
@@ -89,7 +89,7 @@ function jsStick(sc) {
     h.style.setProperty('--jo', o.toFixed(3));
   });
 }
-function jsScrollPane() { const h = document.querySelector('.scr-logs .jday'); let s = h && h.parentElement; while (s && s !== document.body && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement; return s && s !== document.body ? s : null; }
+function jsScrollPane() { const h = document.querySelector('.jday'); let s = h && h.parentElement; while (s && s !== document.body && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement; return s && s !== document.body ? s : null; }
 function jsStickInit() { const s = jsScrollPane(); if (!s) return; s.style.setProperty('--jpt', getComputedStyle(s).paddingTop); jsStick(s); }
 addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { const o = _r.apply(this, arguments); jsStickInit(); return o; }; });
 document.addEventListener('scroll', e => { const t = e.target; if (t && t.querySelector && t.querySelector(':scope .jday')) requestAnimationFrame(() => jsStick(t)); }, true);
