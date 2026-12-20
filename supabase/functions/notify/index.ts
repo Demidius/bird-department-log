@@ -53,6 +53,7 @@ const KIND: Record<string, [string, string, string]> = {
   env: ["Woliera / środowisko", "Вольер / среда", "Enclosure / environment"], enr: ["Trening / wzbogacenie", "Тренинг / обогащение", "Training / enrichment"],
   leave: ["Wyjście ze stanu", "Выбытие", "Departure"], arrive: ["Przybycie", "Поступление", "Arrival"], dept: ["Wolny wpis", "Свободная запись", "Free note"],
   temp: ["Temperatura", "Температура", "Temperature"], feed: ["Dodatkowe karmienie", "Дополнительное кормление", "Supplemental feeding"],
+  euth: ["Wniosek o eutanazję", "Заявка на эвтаназию", "Euthanasia request"], euth_x: ["Wniosek o eutanazję — zmiana", "Заявка на эвтаназию — изменение", "Euthanasia request — change"],
   feed_given: ["Podano dodatkowy pokarm", "Дополнительный корм подан", "Supplemental feed given"], feed_end: ["Zakończono dodatkowe karmienie", "Дополнительное кормление завершено", "Supplemental feeding ended"],
 };
 const kindName = (lang: Lang, k: string) => { const v = KIND[k] || KIND.obs; return L(lang, v[0], v[1], v[2]); };
@@ -66,7 +67,7 @@ const FREQ_N = [1, 2, 3, 0.5, 0];
 const sameSubject = (w: World, r: Rec) => w.recs.filter((x) => x.dep === r.dep && key(x.bird) === key(r.bird));
 const gone = (w: World, name: string) => { const a = w.an.find((x) => key(x.name) === key(name)); return !!(a && a.status === "out"); };
 type Slot = { t: string; done: boolean };
-type Task = { r: Rec; kind: "tstart" | "watch" | "feed" | "plan"; slots: Slot[] | null; dueToday: boolean; daily: boolean; note?: (lang: Lang) => string }; // slots null: no set times; daily false: due only on some days
+type Task = { r: Rec; kind: "tstart" | "watch" | "feed" | "plan" | "euth"; slots: Slot[] | null; dueToday: boolean; daily: boolean; note?: (lang: Lang) => string }; // slots null: no set times; daily false: due only on some days
 
 // a prescription can start later (f.from = 'YYYY-MM-DD', the first dose day; v2/js/rxstart.js): nothing before that day, days counted from it
 const rxStart = (r: Rec) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(r.f.from || "")); return m ? wall(+m[1], +m[2], +m[3]) : null; };
@@ -192,11 +193,23 @@ function plan(w: World, p: Rec): Task | null {
 function liveTasks(w: World): Map<string, Task> {
   const out = new Map<string, Task>();
   for (const r of w.recs) {
-    const t = r.k === "tstart" ? treatment(w, r) : r.k === "watch" ? observation(w, r) : r.k === "plan" ? plan(w, r) : null;
+    const t = r.k === "tstart" ? treatment(w, r) : r.k === "watch" ? observation(w, r) : r.k === "plan" ? plan(w, r) : r.k === "euth" ? euthanasia(w, r) : null;
     if (t) out.set(r.id, t);
   }
   for (const r of feedingPlans(w)) out.set(r.id, feeding(w, r));
   return out;
+}
+// «Wniosek o eutanazję» (v2/js/euth.js): every day from the day it was filed until it is done (any departure of the animal after it,
+// or the card out) or cancelled (euth_x act 'cancel'); its day is the last euth_x 'move' (f.to) or f.day.
+function euthanasia(w: World, r: Rec): Task | null {
+  if (gone(w, r.bird)) return null;
+  const xs = w.recs.filter((x) => x.k === "euth_x" && x.f.of === r.id).sort((a, b) => a.at - b.at);
+  if (xs.some((x) => x.f.act === "cancel")) return null;
+  if (w.recs.some((x) => x.k === "leave" && (x.f.euth === r.id || (x.dep === r.dep && key(x.bird) === key(r.bird) && x.at >= r.at)))) return null;
+  const mv = xs.filter((x) => x.f.act === "move" && x.f.to).pop(), d = String((mv && mv.f.to) || r.f.day || ymd(r.at)), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d);
+  const day = m ? wall(+m[1], +m[2], +m[3]) : midnight(r.at), dm = d.slice(8) + "." + d.slice(5, 7);
+  const note = (lang: Lang) => day < w.t0 ? L(lang, `Termin minął (${dm})`, `Срок просрочен (${dm})`, `Overdue (${dm})`) : day === w.t0 ? L(lang, "Planowany dziś", "Запланировано на сегодня", "Planned for today") : L(lang, `Planowany dzień: ${dm}`, `Запланированный день: ${dm}`, `Planned day: ${dm}`);
+  return { r, kind: "euth", slots: null, dueToday: true, daily: true, note };
 }
 const placeOf = (w: World, a: Row) => {
   const mv = w.recs.filter((x) => x.k === "expo" && key(x.bird) === key(a.name) && x.f.to && (!a.encl_at || x.at > Date.parse(a.encl_at))).sort((x, y) => y.at - x.at)[0];
@@ -213,7 +226,7 @@ function targetName(w: World, lang: Lang, k: string, id: string) {
   const r = w.byId.get(id); return r ? `${kindName(lang, r.k)} · ${r.f.place || r.bird}` : "";
 }
 const who = (w: World, id: string | null) => { const p = id ? w.prof.get(id) : null; return p ? p.display_name || p.login || "" : ""; };
-const taskName = (lang: Lang, t: Task) => t.kind === "plan" ? planName(lang, t.r) : t.kind === "tstart" ? t.r.f.drug || L(lang, "Leczenie", "Лечение", "Treatment") : t.kind === "watch" ? L(lang, "Obserwacja", "Наблюдение", "Observation") : L(lang, "Karmienie", "Кормление", "Feeding");
+const taskName = (lang: Lang, t: Task) => t.kind === "euth" ? kindName(lang, "euth") : t.kind === "plan" ? planName(lang, t.r) : t.kind === "tstart" ? t.r.f.drug || L(lang, "Leczenie", "Лечение", "Treatment") : t.kind === "watch" ? L(lang, "Obserwacja", "Наблюдение", "Observation") : L(lang, "Karmienie", "Кормление", "Feeding");
 
 /* ---------- messages ---------- */
 type Msg = { user: string; key?: string; url: string; text: (lang: Lang) => [string, string] };

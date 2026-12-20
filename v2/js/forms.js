@@ -115,7 +115,7 @@ function stepWho() {
 }
 function stepWhat() {
   const f = F(), groups = f.target === 'place' ? ['health', 'obs', 'keep'] : ['health', 'obs', 'breed', 'keep'], m = tgtMammal(), b = tgtBird();
-  const ok = k => !(f.target === 'place' && ['leave', 'mate', 'score'].includes(k)) && !(m && ['lay', 'incub', 'hatch', 'fledge'].includes(k)) && !(b && k === 'birth') && !(f.target === 'place' && k === 'tdose');
+  const ok = k => !(f.target === 'place' && ['leave', 'mate', 'score', 'euth'].includes(k)) && !(m && ['lay', 'incub', 'hatch', 'fledge'].includes(k)) && !(b && k === 'birth') && !(f.target === 'place' && k === 'tdose');
   return targetChip() + groups.map(g => { const G = GROUPS.find(x => x.id === g); return `<div class="g-${g}"><div class="bl-grouphead">${ic(G.ic, 18)}${G.n()}</div><div class="tgrid">${WHAT[g].filter(ok).map(k => `<button class="tbtn" data-kind="${k}"><span class="bl-badge sm">${ic(kIcon(k), 18)}</span><span>${kName(k)}</span></button>`).join('')}</div></div>`; }).join('');
 }
 function medList() {

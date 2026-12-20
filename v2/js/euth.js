@@ -1,0 +1,162 @@
+// euth.js — «Wniosek o eutanazję» (owner, 20.12.2026). A button after «Nowe zlecenie» in «Co zapisać? → Zdrowie».
+// The form: «Powód» (required, anyone can write it — the record's note), «Planowany dzień» (today / tomorrow / a date → f.day 'YYYY-MM-DD'),
+// «Kogo powiadomić» (notify.js: daily task reminders for me and the chosen colleagues at the chosen hour), photos / documents.
+// Until it is done or cancelled the request is in «Teraz» every day (from the day it was filed — overdue when its day has passed):
+//   «Wykonano» opens «Wyjście ze stanu» with «Eutanazja» chosen (f.euth = the request id): saving it records the departure and the card goes out;
+//   «Przenieś na jutro» — record euth_x {of, act: 'move', to: tomorrow}; «Anuluj» — euth_x {of, act: 'cancel'} after a question;
+//   «Drukuj wniosek» — a window for the printing person's comment, then the document (report.js preview → print / PDF):
+//   the request, the comment, the animal and its health of the last 60 days (course.js crsDoc), signature lines.
+// The request also counts as done once the animal has any departure after it (or its card is out).
+// Loads after course.js, notify.js and plans.js, before main.js. The notify Edge Function knows the same rules (kind 'euth').
+KINDS.euth = ['health', 'clipboard', () => L('Wniosek o eutanazję', 'Заявка на эвтаназию', 'Euthanasia request')];
+KINDS.euth_x = ['health', 'clipboard', () => L('Wniosek o eutanazję — zmiana', 'Заявка на эвтаназию — изменение', 'Euthanasia request — change')];
+if (typeof KW_SYN === 'object') KW_SYN['k:euth'] = 'eutanazja uspienie uspic wniosek decyzja';
+if (!WHAT.health.includes('euth')) WHAT.health.splice(WHAT.health.indexOf('tstart') + 1, 0, 'euth');
+
+const euDay = n => ymd(today0() + n * DAY + DAY / 2);
+const euXs = r => D.rec.filter(x => x.k === 'euth_x' && x.f.of === r.id).sort((a, b) => a.at - b.at);
+const euDayOf = r => { const mv = euXs(r).filter(x => x.f.act === 'move' && x.f.to).pop(); return (mv && mv.f.to) || r.f.day || ymd(r.at); };
+const euMs = d => { const [y, m, dd] = String(d).split('-').map(Number); return new Date(y, m - 1, dd).getTime(); };
+const euCancel = r => euXs(r).find(x => x.f.act === 'cancel');
+const euLeave = r => D.rec.find(x => x.k === 'leave' && (x.f.euth === r.id || (key(x.bird) === key(r.bird) && x.at >= r.at)));
+function euState(r) {
+  const c = euCancel(r); if (c) return {s: 'cancel', x: c};
+  const l = euLeave(r), a = anByName(r.bird); if (l || (a && a.status === 'out')) return {s: 'done', x: l};
+  const day = euMs(euDayOf(r)), t0 = today0();
+  return {s: 'open', day, late: day < t0, today: day === t0};
+}
+const euOpen = () => D.rec.filter(r => r.k === 'euth' && euState(r).s === 'open').sort((a, b) => euMs(euDayOf(a)) - euMs(euDayOf(b)));
+const euWhen = s => s.late ? L('Termin minął', 'Срок просрочен', 'Overdue') : s.today ? L('dziś', 'сегодня', 'today') : s.day === today0() + DAY ? L('jutro', 'завтра', 'tomorrow') : fDay(s.day);
+const euStateLine = r => { const s = euState(r);
+  return s.s === 'cancel' ? L('Anulowany ', 'Отменена ', 'Cancelled ') + fDay(s.x.at) + ' · ' + nameOf(s.x.by)
+    : s.s === 'done' ? L('Wykonano', 'Выполнено', 'Done') + (s.x ? ' ' + fDay(s.x.at) : '')
+    : L('Planowany dzień: ', 'Запланированный день: ', 'Planned day: ') + fDay(s.day) + (s.late ? ' · ' + L('termin minął', 'срок просрочен', 'overdue') : ''); };
+const euActs = r => canWrite() ? `<div class="euacts"><button class="bl-btn solid" data-eudone="${esc(r.id)}">${ic('check', 17, 2.4)}${L('Wykonano', 'Выполнено', 'Done')}</button>`
+  + `<button class="bl-btn" data-eumove="${esc(r.id)}">${ic('clock', 17)}${L('Przenieś na jutro', 'Перенести на завтра', 'Move to tomorrow')}</button>`
+  + `<button class="bl-btn danger" data-eucancel="${esc(r.id)}">${ic('x', 17)}${L('Anuluj', 'Отменить', 'Cancel')}</button>`
+  + `<button class="bl-btn" data-euprint="${esc(r.id)}">${ic('pdf', 17)}${L('Drukuj wniosek', 'Печать заявки', 'Print the request')}</button></div>` : '';
+
+/* ---------- the form ---------- */
+function euForm() {
+  const f = F(), v = f.fv.day && f.fv.day > euDay(1) ? f.fv.day : '', d = f.fv.day || euDay(0);
+  const chip = (n, t) => `<button type="button" class="bl-chip phrase" data-euday="${n}" aria-pressed="${d === euDay(n)}">${t}</button>`;
+  const nt = typeof ntfFormBlock === 'function' ? ntfFormBlock() : '';
+  return `<div class="formbody">${targetChip(!!f.edit)}
+  <label class="bl-field"><span>${L('Powód (obowiązkowo)', 'Причина (обязательно)', 'Reason (required)')}</span>${area('note', f.note, L('Dlaczego wnioskujemy o eutanazję…', 'Почему просим об эвтаназии…', 'Why we request euthanasia…'), 3)}</label>
+  ${fld(L('Planowany dzień', 'Запланированный день', 'Planned day'), `<div class="bl-chips eufrom">${chip(0, L('Dziś', 'Сегодня', 'Today'))}${chip(1, L('Jutro', 'Завтра', 'Tomorrow'))}`
+    + `<input type="date" class="inp eudate${v ? ' on' : ''}" data-eudate="1" min="${euDay(0)}" value="${esc(v)}" aria-label="${L('Inna data', 'Другая дата', 'Another date')}"></div>`)}
+  ${nt && !f.edit ? fld(L('Kogo powiadomić', 'Кого оповещать', 'Who to notify'), nt + `<p class="tip">${L('Codziennie, aż do wykonania lub anulowania', 'Каждый день, пока не выполнено или не отменено', 'Every day until done or cancelled')}</p>`) : ''}
+  <div class="bl-field"><span>${L('Złożono', 'Подана', 'Filed')}</span>${whenPhoto()}</div></div>${saveBtn(f.edit ? '' : L('Złóż wniosek', 'Подать заявку', 'File the request'))}`;
+}
+const _genericFormEu = genericForm;
+genericForm = function () { const f = F(); return f && f.kind === 'euth' ? euForm() : _genericFormEu.apply(this, arguments); };
+const _saveFormEu = saveForm;
+saveForm = function () {
+  const f = F();
+  if (f && f.kind === 'euth') {
+    if (!String(f.note || '').trim()) { f.err = L('Wpisz powód', 'Впиши причину', 'Enter the reason'); return render(); }
+    if (!f.edit && !f.fv.day) f.fv.day = euDay(0);
+  }
+  return _saveFormEu.apply(this, arguments);
+};
+
+/* ---------- «Teraz» ---------- */
+const _taskCardsEu = taskCards;
+taskCards = function () {
+  const T = euOpen().map(r => { const a = anByName(r.bird), s = euState(r);
+    return {id: 'u' + r.id, g: 'health', i: 'clipboard', a, bird: r.bird, sp: r.sp, euth: r, late: s.late, need: true,
+      what: kName('euth') + ' · ' + fDay(s.day), meta: L('Powód: ', 'Причина: ', 'Reason: ') + r.note, meta2: L('złożył(a) ', 'подал(а) ', 'filed by ') + nameOf(r.by) + ' · ' + fDay(r.at),
+      when: euWhen(s), actions: euActs(r)}; });
+  return T.concat(_taskCardsEu.apply(this, arguments));
+};
+const _taskHTMLEu = taskHTML;
+taskHTML = function (x) {
+  let h = _taskHTMLEu(x); if (!x.euth) return h;
+  h = h.replace('class="bl-task ', `class="bl-task plt eut${x.late ? ' plate' : ''} `);
+  if (x.meta2) { const i = h.indexOf('<span class="meta">'), j = i < 0 ? -1 : h.indexOf('</span>', i); if (j >= 0) h = h.slice(0, j + 7) + `<span class="meta">${esc(x.meta2)}</span>` + h.slice(j + 7); }
+  return h;
+};
+
+/* ---------- the record ---------- */
+const _recDetailsEu = recDetails;
+recDetails = function (r) {
+  const out = _recDetailsEu.apply(this, arguments);
+  if (r && r.k === 'euth') out.push([L('Status', 'Статус', 'Status'), euStateLine(r)]);
+  if (r && r.k === 'euth_x') out.push([L('Zmiana', 'Изменение', 'Change'), r.f.act === 'cancel' ? L('anulowano', 'отменено', 'cancelled') : L('przeniesiono na ', 'перенесено на ', 'moved to ') + fDay(euMs(r.f.to))]);
+  if (r && r.k === 'leave' && r.f.euth) out.push([L('Wniosek', 'Заявка', 'Request'), kName('euth')]);
+  return out;
+};
+const _recCardEu = recCard;
+recCard = function () {
+  const h = _recCardEu.apply(this, arguments), r = D.rec.find(x => x.id === st.rec); if (!r || r.k !== 'euth') return h;
+  const s = euState(r), box = `<div class="eubox${s.late ? ' late' : ''}"><b>${esc(euStateLine(r))}</b>${s.s === 'open' ? euActs(r) : canWrite() ? `<div class="euacts"><button class="bl-btn" data-euprint="${esc(r.id)}">${ic('pdf', 17)}${L('Drukuj wniosek', 'Печать заявки', 'Print the request')}</button></div>` : ''}</div>`;
+  const i = h.indexOf('<div class="scroll">'); if (i < 0) return h;
+  const j = h.indexOf('>', i) + 1; return h.slice(0, j) + box + h.slice(j);
+};
+
+/* ---------- printing ---------- */
+function euSheet() {
+  const p = st.eup; if (!p) return ''; const r = D.rec.find(x => x.id === p.id); if (!r) return '';
+  return `<div class="scrim" data-euclose="1"></div><div class="bl-sheet eush"><div class="grip"></div><div class="head"><h3>${ic('pdf', 20)}${L('Drukuj wniosek', 'Печать заявки', 'Print the request')}</h3><button class="bl-x" data-euclose="1">${ic('x', 18)}</button></div>
+  <p class="tip">${esc(kName('euth'))} · ${esc(r.f.place || (suffix(anByName(r.bird)) || r.bird))}</p>
+  <label class="bl-field"><span>${L('Komentarz osoby drukującej (opcjonalnie)', 'Комментарий печатающего (необязательно)', 'Comment of the person printing (optional)')}</span><div class="bl-text"><textarea id="euc" rows="4" placeholder="${L('Np. stan na dziś, uwagi lekarza…', 'Напр. состояние на сегодня, замечания врача…', 'E.g. the state today, the vet’s remarks…')}">${esc(p.c || '')}</textarea></div></label>
+  <button class="bl-btn solid wide" data-eugo="1" style="background:var(--fab);color:var(--on-fab)">${ic('pdf', 17)}${L('Dalej — podgląd do druku', 'Далее — просмотр для печати', 'Next — print preview')}</button></div>`;
+}
+async function euDoc(o) {
+  const r = D.rec.find(x => x.id === o.id), a = anByName(r.bird); if (!a) throw new Error(L('Brak karty zwierzęcia', 'Нет карточки животного', 'No animal card'));
+  const now = Date.now(), base = await crsDoc({a: a.id, x0: midnight(now - 59 * DAY), x1: now});
+  const ph = (D.ph || []).filter(p => p.owner_type === 'record' && p.owner_id === r.id).length;
+  const who = typeof NTF !== 'undefined' ? [...new Set(NTF.subs.concat(NTF.given || []).filter(s => s.kind === 'task' && s.target === r.id).map(s => s.user_id))].map(nameOf).join(', ') : '';
+  const rows = [[L('Zwierzę', 'Животное', 'Animal'), [anTitle(a), suffix(a)].filter(Boolean).join(' · ') || a.name], [L('Powód', 'Причина', 'Reason'), r.note || '—'], [L('Planowany dzień', 'Запланированный день', 'Planned day'), fDateY(euMs(euDayOf(r)))],
+    [L('Złożył(a)', 'Подал(а)', 'Filed by'), nameOf(r.by) + ' · ' + fDateY(r.at) + ' ' + fTime(r.at)], [L('Status', 'Статус', 'Status'), euStateLine(r)]]
+    .concat(who ? [[L('Powiadamiani', 'Оповещаются', 'Notified'), who]] : []).concat(ph ? [[L('Załączniki', 'Вложения', 'Attachments'), ph + ' ' + L('zdjęć w dzienniku', 'фото в журнале', 'photos in the journal')]] : []);
+  const c = String(o.c || '').trim(), me1 = nameOf(me);
+  const req = `<h2>${L('Wniosek', 'Заявка', 'Request')}</h2><table class="rptab">${repRows(rows)}</table>`
+    + (c ? `<h2>${L('Komentarz osoby drukującej', 'Комментарий печатающего', 'Comment of the person printing')}</h2><p class="eucom">${esc(c).replace(/\n/g, '<br>')}</p><p class="rpmuted">${esc(me1)} · ${esc(fDateY(now))} ${esc(fTime(now))}</p>` : '');
+  const sig = `<div class="eusig">${[L('Wnioskujący', 'Заявитель', 'Requested by'), L('Lekarz weterynarii', 'Ветеринарный врач', 'Veterinarian'), L('Zatwierdził(a)', 'Утвердил(а)', 'Approved by')].map(t => `<div><span></span><small>${esc(t)} · ${L('data, podpis', 'дата, подпись', 'date, signature')}</small></div>`).join('')}</div>`;
+  let html = base.html.replace(/(<p class="rpkind">)[^<]*/, `$1${esc(kName('euth'))} · ${esc(fDateY(now))}`);
+  const i = html.indexOf('<table class="rptab">'); html = i < 0 ? req + html : html.slice(0, i) + req + `<h2>${L('Zwierzę i zdrowie (ostatnie 60 dni)', 'Животное и здоровье (последние 60 дней)', 'The animal and its health (last 60 days)')}</h2>` + html.slice(i);
+  const k = html.lastIndexOf('<p class="rpfoot">');
+  html = k >= 0 ? html.slice(0, k) + sig + html.slice(k) : html + sig;
+  return {title: `${kName('euth')} — ${suffix(a) || a.name} ${fDateY(now)}`.replace(/\s+/g, ' ').trim(), html};
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-euday],[data-eudone],[data-eumove],[data-eucancel],[data-euprint],[data-euclose],[data-eugo]'); if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation(); const d = b.dataset;
+  if (d.euday != null) { const f = F(); if (f) { f.fv.day = euDay(+d.euday); render(); } return; }
+  if (d.euclose) { st.eup = null; return render(); }
+  if (d.euprint) { st.eup = {id: d.euprint, c: ''}; return render(); }
+  if (d.eugo) { const t = document.getElementById('euc'), p = st.eup; st.eup = null; return repOpen(euDoc, {id: p.id, c: t ? t.value : ''}); }
+  const r = D.rec.find(x => x.id === (d.eudone || d.eumove || d.eucancel)); if (!r) return;
+  const a = anByName(r.bird);
+  if (d.eudone) { if (!a) return toast(L('Brak karty zwierzęcia', 'Нет карточки животного', 'No animal card'));
+    newAdd({step: 'form', kind: 'leave', target: 'animal', ani: a.id, fv: {why: 1, euth: r.id}, note: L('Eutanazja — wniosek z ', 'Эвтаназия — заявка от ', 'Euthanasia — request of ') + fDay(r.at) + (r.note ? ': ' + r.note : '')});
+    return render(); }
+  try {
+    if (d.eumove) { await addRecord('euth_x', r.bird, r.sp, {of: r.id, act: 'move', to: euDay(1)}, '', Date.now(), undefined, r.department); toast(L('Przeniesiono na jutro', 'Перенесено на завтра', 'Moved to tomorrow')); }
+    if (d.eucancel) {
+      if (!await askConfirm(L('Anulować wniosek o eutanazję?', 'Отменить заявку на эвтаназию?', 'Cancel the euthanasia request?'), L('Zniknie z „Teraz”, wpis zostanie w dzienniku.', 'Исчезнет из «Сейчас», запись останется в журнале.', 'It leaves «Now»; the record stays in the journal.'), L('Anuluj wniosek', 'Отменить заявку', 'Cancel the request'), true)) return;
+      await addRecord('euth_x', r.bird, r.sp, {of: r.id, act: 'cancel'}, '', Date.now(), undefined, r.department); toast(L('Wniosek anulowany', 'Заявка отменена', 'Request cancelled')); }
+  } catch (x) { toast(errText(x)); }
+  render();
+}, true);
+document.addEventListener('change', e => {
+  const t = e.target, f = F(); if (!f || !t.dataset || !t.dataset.eudate) return;
+  f.fv.day = t.value && t.value >= euDay(0) ? t.value : euDay(0); setTimeout(render, 0);
+});
+addEventListener('DOMContentLoaded', () => {
+  const _g = go; go = function (o) { if (o && o.scr) st.eup = null; return _g(o); };
+  const _r = render; render = function () {
+    _r.apply(this, arguments); const app = document.querySelector('#app > .app');
+    if (st.eup && app && st.gate === 'app') app.insertAdjacentHTML('beforeend', euSheet());
+  };
+});
+document.head.insertAdjacentHTML('beforeend', '<style>'
+  + '.euacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.euacts .bl-btn{flex:1 1 calc(50% - 6px);min-height:42px}'
+  + '.eubox{margin:0 0 12px;padding:12px;border-radius:16px;background:var(--card);box-shadow:var(--shadow-card)}.eubox>b{display:block;font:700 15px/1.3 var(--font-text)}.eubox.late>b{color:var(--health)}'
+  + '.eufrom{align-items:center}.eudate{width:auto;min-width:150px;min-height:40px}.eudate.on{border-color:var(--ink)}'
+  + '.bl-task .euacts{grid-column:1/-1}'
+  + '.eucom{white-space:normal;margin:4px 0}.eusig{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:28px 0 8px}.eusig span{display:block;height:44px;border-bottom:1px solid #333}.eusig small{display:block;margin-top:4px;font-size:11px;color:#555}'
+  + '</style>');

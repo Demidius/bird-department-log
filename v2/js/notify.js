@@ -75,11 +75,11 @@ function ntfLabel() {
 // tasks
 const ntfRec = id => D.rec.find(r => r.id === id);
 const ntfTimes = r => Array.isArray(r.f.feedTimes) ? feedTimes(r) : Array.isArray(r.f.times) ? r.f.times : [];
-const ntfTk = r => Array.isArray(r.f.feedTimes) || r.k === 'feed' ? 'feed' : r.k === 'watch' ? 'watch' : 'tstart';
-const ntfLive = id => taskCards().some(x => (x.rx && x.rx.id === id) || (x.watch && x.watch.id === id) || x.rec === id) || rxPlanned().some(x => x.r.id === id);
-const ntfTaskName = r => ({tstart: r.f.drug || kName('tstart'), watch: kName('watch'), feed: kName('feed')})[ntfTk(r)];
-const ntfIcon = r => ({tstart: 'pill', watch: 'eye', feed: 'bowl'})[ntfTk(r)];
-const ntfEach = r => ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check'), feed: L('każdego karmienia', 'каждого кормления', 'each feeding')})[ntfTk(r)];
+const ntfTk = r => Array.isArray(r.f.feedTimes) || r.k === 'feed' ? 'feed' : r.k === 'watch' ? 'watch' : r.k === 'euth' ? 'euth' : 'tstart';
+const ntfLive = id => taskCards().some(x => (x.rx && x.rx.id === id) || (x.watch && x.watch.id === id) || x.rec === id || (x.euth && x.euth.id === id)) || rxPlanned().some(x => x.r.id === id);
+const ntfTaskName = r => ({tstart: r.f.drug || kName('tstart'), watch: kName('watch'), feed: kName('feed'), euth: kName('euth')})[ntfTk(r)];
+const ntfIcon = r => ({tstart: 'pill', watch: 'eye', feed: 'bowl', euth: 'clipboard'})[ntfTk(r)];
+const ntfEach = r => ({tstart: L('każdego podania', 'каждой подачи', 'each dose'), watch: L('każdej oceny', 'каждой оценки', 'each check'), feed: L('każdego karmienia', 'каждого кормления', 'each feeding'), euth: L('codziennie', 'каждый день', 'every day')})[ntfTk(r)];
 const NT_LEADS = () => [[0, L('O czasie', 'В срок', 'On time')], [15, L('15 min wcześniej', 'за 15 мин', '15 min before')], [30, L('30 min wcześniej', 'за 30 мин', '30 min before')]];
 const ntfWhen = at => (at < today0() + DAY ? L('dziś ', 'сегодня ', 'today ') : at < today0() + 2 * DAY ? L('jutro ', 'завтра ', 'tomorrow ') : fDate(at) + ' ') + fTime(at);
 function ntfNext(s) {
@@ -370,7 +370,7 @@ function ntfAtEnd(h, block) {
 const _animalCardN = animalCard; animalCard = function () { const h = _animalCardN(); return anById(st.ani) ? ntfAtEnd(h, ntfCardBlock('an', st.ani)) : h; };
 const _placeCardN = placeCard; placeCard = function () { const h = _placeCardN(); return plById(st.plc) ? ntfAtEnd(h, ntfCardBlock('pl', st.plc)) : h; };
 const _speciesCardN = speciesCard; speciesCard = function () { const h = _speciesCardN(); return spBy(st.sp) ? ntfAtEnd(h, ntfCardBlock('sp', st.sp)) : h; };
-const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
+const ntfFormKind = f => !!f && !f.edit && (['tstart', 'watch', 'feed', 'euth'].includes(f.kind) || (f.kind === 'incub' && !!(f.feedDraft && f.feedDraft.enabled)));
 const ntfFormTimed = f => ['feed', 'incub'].includes(f.kind) || (Array.isArray(f.fv.times) && f.fv.times.length > 0) || [0, 1, 2].some(i => /^\d{1,2}:\d{2}$/.test(String(f.fv['tm' + i] || '')));
 // the reminder block (owner's design, 18.12.2026): one row — a bell and either the names of the people who get the reminder
 // («Ja» first, then colleagues; what does not fit ends in «…») or a red «Brak przypomnień»; a chevron like other folding rows.
