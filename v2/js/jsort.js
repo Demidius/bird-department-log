@@ -20,7 +20,7 @@ journalDays = function (rows) {
   const days = [];
   for (const row of rows) { const k = dayKey(row[0].at); if (!days.length || days[days.length - 1].k !== k) days.push({k, at: row[0].at, rows: []}); days[days.length - 1].rows.push(row); }
   for (const d of days) {
-    html += `<section class="jday"><div class="bl-day log-day">${relDay(d.at)}</div>`;
+    html += `<section class="jday"><div class="bl-day log-day"><span class="jdl">${relDay(d.at)}</span></div>`;
     if (!jsortOn) { html += d.rows.map(jsRow).join('') + '</section>'; continue; }
     const groups = new Map();
     for (const row of d.rows) { const s = jsSubject(row); if (!groups.has(s.k)) groups.set(s.k, {s, rows: []}); groups.get(s.k).rows.push(row); }
@@ -57,7 +57,9 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.chiprow.jicons .bl-chips{display:flex;flex-wrap:nowrap;gap:6px;width:100%}.chiprow.jicons .bl-chips .jflt.bl-chip{flex:1 1 0;min-width:0;max-width:none;justify-content:center;padding:0;min-height:40px}.chiprow.jicons .jfn{display:none}.chiprow.jicons .jflt svg{width:19px;height:19px}'
   + '.jsrow{display:flex;align-items:stretch;gap:8px}.jsrow>.bl-search{flex:1;min-width:0}.jsort.bl-seg{flex:none;width:auto;display:flex;padding:3px}.jsort.bl-seg button{width:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}'
   + '.jgrp{border:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;padding:6px;display:flex;flex-direction:column;gap:6px}'
-  + '.jday{display:flex;flex-direction:column;gap:inherit}.jday>.bl-day.log-day{position:sticky;top:0;z-index:4;margin:0 -4px;padding:12px 8px 8px;background:var(--bg)}'
+  + '.jday{display:flex;flex-direction:column;gap:inherit}.jday+.jday{margin-top:10px}'
+  + '.jday>.bl-day.log-day{position:sticky;top:calc(-1 * var(--jpt,0px));z-index:4;margin:0 -4px;padding:2px 8px 8px;background:var(--bg)}.scr-logs .chiprow{padding-bottom:4px}.scr-logs .jsrow{margin-top:6px}'
+  + '.jday>.log-day .jdl{display:inline-block;opacity:var(--jo,1);transform:translateY(calc((1 - var(--jo,1)) * -8px))}.jday>.log-day::after{opacity:var(--jo,1)}'
   + '</style>');
 // after every render (and on resize): names first; icons only if the chips need more than one line
 function jsFit() {
@@ -69,3 +71,18 @@ function jsFit() {
 }
 addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { const o = _r.apply(this, arguments); jsFit(); return o; }; });
 addEventListener('resize', () => requestAnimationFrame(jsFit));
+// the sticky day heading hugs the filter row (the scroll pane's own top padding is cancelled: --jpt) and, as the next day's
+// heading pushes it out, its label and line fade and slide up — one heading replacing the other (owner, 20.12.2026)
+function jsStick(sc) {
+  const hs = [...sc.querySelectorAll('.jday>.log-day')]; if (!hs.length) return;
+  const top = sc.getBoundingClientRect().top + parseFloat(getComputedStyle(sc).paddingTop || 0) - parseFloat(sc.style.getPropertyValue('--jpt') || 0);
+  hs.forEach((h, i) => {
+    const n = hs[i + 1], H = h.offsetHeight; let o = 1;
+    if (n) { const d = n.getBoundingClientRect().top - top; if (d < H * 1.8) o = Math.max(0, Math.min(1, (d - H * 0.3) / (H * 1.5))); }
+    h.style.setProperty('--jo', o.toFixed(3));
+  });
+}
+function jsScrollPane() { const h = document.querySelector('.scr-logs .jday'); let s = h && h.parentElement; while (s && s !== document.body && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement; return s && s !== document.body ? s : null; }
+function jsStickInit() { const s = jsScrollPane(); if (!s) return; s.style.setProperty('--jpt', getComputedStyle(s).paddingTop); jsStick(s); }
+addEventListener('DOMContentLoaded', () => { const _r = render; render = function () { const o = _r.apply(this, arguments); jsStickInit(); return o; }; });
+document.addEventListener('scroll', e => { const t = e.target; if (t && t.querySelector && t.querySelector(':scope .jday')) requestAnimationFrame(() => jsStick(t)); }, true);
