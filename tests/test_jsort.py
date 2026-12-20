@@ -10,6 +10,10 @@ with sync_playwright() as pw:
           return Promise.all([[0, 0], [1, 1], [0, 2], [1, 3], [0, 4]].map(([i, n]) => addRecord('obs', as[i].name, as[i].species_id, {}, 'jsort ' + n, t - n * 60e3))); }""")
         p.wait_for_timeout(300); p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(300)
         assert p.locator('[data-jsort]').count() == 2 and p.locator('.jgrp').count() == 0
+        # the category chips fit the screen (icons only on a phone)
+        rs = p.evaluate("[...document.querySelectorAll('[data-flt]')].map(b => [b.getBoundingClientRect().right, b.getAttribute('aria-label')])")
+        assert len(rs) == 6 and all(r[0] <= p.evaluate('innerWidth') for r in rs) and all(r[1] for r in rs), rs
+        click(p, '[data-flt=health]', t=200); assert p.evaluate("st.flt") == 'health'; click(p, '[data-flt=all]', t=200)
         notes = lambda: p.evaluate("[...document.querySelectorAll('.bl-rec')].map(e => e.innerText).filter(t => t.includes('jsort ')).map(t => t.match(/jsort (\\d)/)[1])")
         assert notes()[:5] == ['0', '1', '2', '3', '4'], notes()
         click(p, '[data-jsort=who]', t=300)
