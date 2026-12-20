@@ -13,11 +13,13 @@ with sync_playwright() as pw:
     assert p.locator('.bl-nav [data-scr=more][aria-current=page]').count() == 1
     click(p, '[data-rpnew]', t=300); assert p.locator('.rpsh').count() == 1
     shot(p, 'rp_new')
-    assert p.locator('[data-rpinventory]').get_attribute('aria-checked') == 'false'
+    assert p.locator('[data-rpinventory]').get_attribute('aria-pressed') == 'false'
     click(p, '[data-rpinventory]', t=150)
     click(p, '[data-rpsave]', t=300); assert 'e-mail' in p.locator('.rpsh .err').inner_text()
     p.fill('#rpemail', 'Kierownik@Example.com')
-    click(p, '[data-rpall]', t=150); click(p, '[data-rpsave]', t=300); assert 'raporcie' in p.locator('.rpsh .err').inner_text()
+    click(p, '[data-rpall]', t=150); click(p, '[data-rpdev]', t=150); click(p, '[data-rpinventory]', t=150)
+    click(p, '[data-rpsave]', t=300); assert 'raporcie' in p.locator('.rpsh .err').inner_text()
+    click(p, '[data-rpinventory]', t=150)
     click(p, '[data-rpkind=health]', t=150); click(p, '[data-rpkind=move]', t=150); click(p, '[data-rpkind=obs]', t=150)
     p.select_option('#rphour', '6'); click(p, '[data-rplang=ru]', t=150)
     shot(p, 'rp_form')
@@ -30,7 +32,7 @@ with sync_playwright() as pw:
     shot(p, 'rp_list')
     # edit → weekly on Friday, test send, back closes the sheet
     click(p, '.rprow', t=300); click(p, '[data-rpfreq=week]', t=150); click(p, '[data-rpwd="4"]', t=150)
-    assert p.locator('[data-rpinventory]').get_attribute('aria-checked') == 'true'
+    assert p.locator('[data-rpinventory]').get_attribute('aria-pressed') == 'true'
     assert 'czas warszawski' in p.locator('.rpsh').inner_text()
     sb = p.evaluate("(() => { const b = document.querySelector('[data-rpsave]').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })()")
     assert sb, 'save button must be visible on the phone'
