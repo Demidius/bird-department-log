@@ -1,0 +1,28 @@
+# Journal order within a day (jsort.js): «Czas» / «Zwierzę / woliera» — records of one animal together in a light frame, the choice remembered.
+import pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
+with sync_playwright() as pw:
+    b = pw.chromium.launch(**CHROME, args=["--no-sandbox"])
+    for w in (390, 1280):
+        p = page(b, w, 900)
+        p.evaluate("""() => { const as = D.an.filter(a => a.status !== 'out' && !a.grp).slice(0, 2), t = Date.now() - 60e3;
+          return Promise.all([[0, 0], [1, 1], [0, 2], [1, 3], [0, 4]].map(([i, n]) => addRecord('obs', as[i].name, as[i].species_id, {}, 'jsort ' + n, t - n * 60e3))); }""")
+        p.wait_for_timeout(300); p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(300)
+        assert p.locator('[data-jsort]').count() == 2 and p.locator('.jgrp').count() == 0
+        notes = lambda: p.evaluate("[...document.querySelectorAll('.bl-rec')].map(e => e.innerText).filter(t => t.includes('jsort ')).map(t => t.match(/jsort (\\d)/)[1])")
+        assert notes()[:5] == ['0', '1', '2', '3', '4'], notes()
+        click(p, '[data-jsort=who]', t=300)
+        assert notes()[:5] == ['0', '2', '4', '1', '3'], notes()
+        g = p.locator('.jgrp').first; assert g.count() and g.locator('.bl-rec').count() >= 3
+        shot(p, f'jsort-{w}'); assert not overflow(p), overflow(p)
+        assert p.evaluate("localStorage.getItem('jsort')") == 'who'
+        p.evaluate("st.jsort = null; go({scr: 'now'}); go({scr: 'logs'})"); p.wait_for_timeout(300)
+        assert p.evaluate("st.jsort") == 'who' and p.locator('[data-jsort=who][aria-pressed=true]').count() == 1
+        p.locator('.jgrp .jgh[data-ani]').first.click(); p.wait_for_timeout(300)
+        assert p.evaluate("st.scr") == 'card', p.evaluate("st.scr")
+        p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(200); click(p, '[data-jsort=time]', t=200)
+        p.close()
+    b.close()
+assert not [e for e in errors if 'fetching the script' not in e], errors
+print('OK journal order')
