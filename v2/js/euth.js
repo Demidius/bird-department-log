@@ -113,6 +113,23 @@ const EU_MON = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'l
 const euLongDate = t => { const d = new Date(t); return L(`${d.getDate()} ${EU_MON[d.getMonth()]} ${d.getFullYear()} r.`, d.toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'}), d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})); };
 const euWhere = dep => dep === 'cites' ? 'CITES' : L('Ptaszarni', 'Птичнике', 'the Bird House');
 const euCut = (html, from, to) => { const i = from ? html.indexOf(from) : 0, j = to ? html.indexOf(to, Math.max(i, 0)) : -1; return html.slice(Math.max(i, 0), j < 0 ? undefined : j); };
+// «Opis stanu zdrowia» for the letter (owner's colleague: «na protokole przyczyny, opis stanu zdrowia plus dane wnioskującego»):
+// the card's condition, the last general-condition rating, the course mark, weight over 60 days, treatment going on, injuries / symptoms of 60 days.
+function euHealth(a, now) {
+  const x0 = midnight(now - 59 * DAY), out = [];
+  if (a.state) out.push([L('Stan zwierzęcia', 'Состояние животного', 'Animal condition'), a.state + (a.state_at ? ` (${fDateY(new Date(a.state_at).getTime())})` : '')]);
+  const sc = (typeof stScores === 'function' ? stScores(a) : []).sort((p, q) => q.at - p.at)[0];
+  if (sc) out.push([L('Ostatnia ocena', 'Последняя оценка', 'Last rating'), `${scSummary(sc.f)} (${fDateY(sc.at)}${sc.note ? ' — ' + sc.note : ''})`]);
+  const cur = typeof crsNow === 'function' ? crsNow(a) : null, cx = cur && crsBy(cur.f.c);
+  if (cx) out.push([L('Przebieg', 'Течение', 'Course'), `${cx.n} — ${L('od', 'с', 'since')} ${fDateY(cur.at)}${cur.note ? ': ' + cur.note : ''}`]);
+  const wp = (typeof wcPoints === 'function' ? wcPoints(a) : []).filter(p => p.at >= x0), big = wp.length && Math.max(...wp.map(p => p.g)) >= 2000;
+  if (wp.length) out.push([L('Masa', 'Масса', 'Weight'), `${wcFmtW(wp[wp.length - 1].g, big)} (${fDateY(wp[wp.length - 1].at)})` + (wp.length > 1 ? `; ${L('zmiana od', 'изменение с', 'change since')} ${fDateY(wp[0].at)}: ${wcFmtD(wp[wp.length - 1].g - wp[0].g, big)}` : '')]);
+  const rx = activeTreatments().filter(x => key(x.r.bird) === key(a.name)).map(x => x.r);
+  if (rx.length) out.push([L('Leczenie w toku', 'Текущее лечение', 'Ongoing treatment'), rx.map(r => [r.f.drug, r.f.dose].filter(Boolean).join(' ') + ` (${L('od', 'с', 'since')} ${fDateY(r.at)})`).join('; ')]);
+  const inj = recsOf(a).filter(r => r.k === 'injury' && r.at >= x0).sort((p, q) => q.at - p.at).slice(0, 4);
+  if (inj.length) out.push([L('Urazy / objawy (60 dni)', 'Травмы / симптомы (60 дней)', 'Injuries / symptoms (60 days)'), inj.map(r => `${fDateY(r.at)}: ${[recTitle(r), r.note].filter(Boolean).join(' — ')}`).join('; ')]);
+  return out;
+}
 async function euDoc(o) {
   const r = D.rec.find(x => x.id === o.id), a = anByName(r.bird); if (!a) throw new Error(L('Brak karty zwierzęcia', 'Нет карточки животного', 'No animal card'));
   const s = spBy(a.species_id), now = Date.now(), c = String(o.c || '').trim(), author = nameOf(r.by);
@@ -123,13 +140,19 @@ async function euDoc(o) {
   const p1 = L(`Proszę o przeprowadzenie eutanazji zwierzęcia przebywającego w ${euWhere(a.department)}: ${sp}${nr || arr ? ' zarejestrowanego ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
     `Прошу провести эвтаназию животного, находящегося в ${euWhere(a.department)}: ${sp}${nr || arr ? ', зарегистрированного ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
     `I request the euthanasia of an animal kept in ${euWhere(a.department)}: ${sp}${nr || arr ? ', registered ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`);
-  const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`;
+  const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`, hl = euHealth(a, now), pr = D.prof.get(r.by) || {};
+  const req = [[L('Imię i nazwisko', 'Имя и фамилия', 'Name'), author], [L('Login', 'Логин', 'Login'), pr.login || '—'], [L('Dział', 'Отдел', 'Department'), departmentName(a.department)],
+    [L('Uprawnienia', 'Права', 'Access'), pr.role ? roleName(pr.role) : '—'], [L('Złożono', 'Подана', 'Filed'), fDateY(r.at) + ' ' + fTime(r.at)],
+    [L('Planowany termin', 'Запланированный срок', 'Planned date'), fDateY(euMs(euDayOf(r))) + (euState(r).s !== 'open' ? ' · ' + euStateLine(r) : '')]];
   const letter = `<section class="euletter"><div class="euhead"><div class="eufrom"><b>${esc(author)}</b><br>${esc(L('Dział', 'Отдел', 'Department'))}: ${esc(departmentName(a.department))}<br>${EU_ORG.map(esc).join('<br>')}</div>
     <div class="eudt">${esc(EU_CITY)}, ${esc(euLongDate(r.at))}</div></div>
     <h1 class="eutitle">${esc(kName('euth'))}</h1>
-    <div class="eutext"><p>${p1}</p>${r.note ? para(r.note) : ''}${c ? para(c) : ''}
-    <p>${L('Proszę o poddanie zwierzęcia eutanazji z przyczyn humanitarnych.', 'Прошу подвергнуть животное эвтаназии по гуманным соображениям.', 'I request the euthanasia of the animal on humane grounds.')}</p>
-    <p class="eumeta">${L('Planowany termin', 'Запланированный срок', 'Planned date')}: ${esc(fDateY(euMs(euDayOf(r))))}${euState(r).s !== 'open' ? ' · ' + esc(euStateLine(r)) : ''}</p></div>
+    <div class="eutext"><p>${p1}</p>
+    <h2 class="eus">${L('Przyczyny', 'Причины', 'Reasons')}</h2>${r.note ? para(r.note) : '<p>—</p>'}
+    <h2 class="eus">${L('Opis stanu zdrowia', 'Описание состояния здоровья', 'Health condition')}</h2>${hl.length ? `<table class="rptab">${repRows(hl)}</table>` : `<p class="rpmuted">${L('Brak danych w karcie z ostatnich 60 dni', 'В карточке нет данных за последние 60 дней', 'No data in the card for the last 60 days')}</p>`}
+    ${c ? `<h2 class="eus">${L('Uwagi', 'Замечания', 'Remarks')}</h2>${para(c)}` : ''}
+    <p class="euclose">${L('Proszę o poddanie zwierzęcia eutanazji z przyczyn humanitarnych.', 'Прошу подвергнуть животное эвтаназии по гуманным соображениям.', 'I request the euthanasia of the animal on humane grounds.')}</p>
+    <h2 class="eus">${L('Dane wnioskującego', 'Данные заявителя', 'Requester')}</h2><table class="rptab">${repRows(req)}</table></div>
     <div class="eusign"><span></span><small>${esc(author)}</small></div>
     <div class="eusig">${[L('Lekarz weterynarii', 'Ветеринарный врач', 'Veterinarian'), L('Zatwierdził(a)', 'Утвердил(а)', 'Approved by')].map(t => `<div><span></span><small>${esc(t)} · ${L('data, podpis', 'дата, подпись', 'date, signature')}</small></div>`).join('')}</div>
     ${c ? `<p class="rpmuted eupr">${L('Komentarz dodał(a) przy druku', 'Комментарий добавил(а) при печати', 'Comment added when printing by')}: ${esc(nameOf(me))} · ${esc(fDateY(now))} ${esc(fTime(now))}</p>` : ''}</section>`;
@@ -180,7 +203,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.eufrom{align-items:center}.eudate{width:auto;min-width:150px;min-height:40px}.eudate.on{border-color:var(--ink)}'
   + '.bl-task .euacts{grid-column:1/-1}'
   + '.euletter{font-size:14px;line-height:1.55}.euhead{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}.eufrom{line-height:1.45}.eudt{white-space:nowrap}'
-  + '.repdoc h1.eutitle{text-align:center;font:800 16px/1.3 Inter,Arial,sans-serif;margin:56px 0 18px}.eutext p{margin:0 0 12px;text-align:justify}.eumeta{color:#546159;font-size:12.5px}'
+  + '.repdoc h1.eutitle{text-align:center;font:800 16px/1.3 Inter,Arial,sans-serif;margin:36px 0 16px}.eutext p{margin:0 0 12px;text-align:justify}.repdoc h2.eus{margin:16px 0 6px;font:800 13.5px/1.3 Inter,Arial,sans-serif;border:0;padding:0}.eutext .rptab{font-size:12.5px}.euclose{margin-top:16px!important}'
   + '.eusign{margin:36px 0 0 auto;width:220px;text-align:center}.eusign span,.eusig span{display:block;height:40px;border-bottom:1px solid #333}.eusign small,.eusig small{display:block;margin-top:4px;font-size:11px;color:#555}'
   + '.eusig{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;margin:44px 0 8px}.eupr{margin-top:20px;font-size:11.5px}.repdoc h1.eup3{margin-top:0}'
   + '.eupb{break-before:page;page-break-before:always;height:0;margin:26px -20px;border-top:2px dashed #c7cfca}'
