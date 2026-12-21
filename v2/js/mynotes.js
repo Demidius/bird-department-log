@@ -1,5 +1,5 @@
 // mynotes.js — private notes and note reminders (owner, 21.12.2026).
-// «Notatka» (every category) and «Wolny wpis» get «Tylko dla mnie»: such a note is stored in public.my_notes, which only its author
+// «Notatka» (every category, and in the «+» menu without an animal) and «Wolny wpis» get «Tylko dla mnie»: such a note is stored in public.my_notes, which only its author
 // can read or change (RLS, admins included; migration 20261221_my_notes.sql). The app loads them next to the records with
 // r.mine = 1, so they show in the author's journal, animal card and search like any note (with a lock), and nowhere else:
 // no comments, no photos, never in printed documents, reports or CSV exports (see myNoPriv).
@@ -81,6 +81,19 @@ genericForm = function () {
   if (i < 0) return h;
   return h.slice(0, i) + myBlock() + whenPhoto(priv) + h.slice(i + wp.length);
 };
+// «Notatka» in the «+» menu (owner, 21.12.2026): kind 'dept' with f.nt = 1 — no animal, no «Czego dotyczy», private by default.
+// «Wolny wpis» gets the same «Kto widzi» / «Przypomnij mi».
+const _freeFormMy = freeForm;
+freeForm = function () {
+  const f = F(), src = myEd(f);
+  if (!canWrite() || (src && src.by !== me)) return _freeFormMy.apply(this, arguments);
+  const priv = src ? !!src.mine : !!f.fv.priv;
+  if (f.fv.nt) return `<div class="formbody"><label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note, '', 4)}</label>${myBlock()}${whenPhoto(priv)}</div>${saveBtn()}`;
+  const h = _freeFormMy.apply(this, arguments), wp = whenPhoto(), i = h.lastIndexOf(wp);
+  return i < 0 ? h : h.slice(0, i) + myBlock() + whenPhoto(priv) + h.slice(i + wp.length);
+};
+const _recTitleMy = recTitle;
+recTitle = function (r) { return r && r.k === 'dept' && r.f && r.f.nt ? L('Notatka', 'Заметка', 'Note') : _recTitleMy.apply(this, arguments); };
 const _saveFormMy = saveForm;
 saveForm = function () {
   const f = F();
@@ -154,7 +167,7 @@ document.addEventListener('change', e => {
 });
 document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.mypriv{display:flex}.mypriv button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}'
-  + '.myrems{align-items:center;flex-wrap:wrap;overflow:visible}.mylock-st{display:flex;align-items:center;gap:6px;margin:0;font-weight:700}'
+  + '.bl-chips.myrems{align-items:center;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap!important;overflow:visible!important}.myrems>span:has(.eudate),.myrems>.eudate{flex:0 0 170px}.myrems .eudate{width:100%}.mylock-st{display:flex;align-items:center;gap:6px;margin:0;font-weight:700}'
   + '.mylk{display:inline-flex;vertical-align:-1px;margin-left:4px;color:var(--muted,#8a968f);font-style:normal}'
   + '.mybanner{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-card);font-weight:700}'
   + '.bl-task.mynt .euacts{grid-column:1/-1}'

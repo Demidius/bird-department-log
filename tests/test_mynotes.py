@@ -47,6 +47,19 @@ with sync_playwright() as pw:
     assert p.evaluate("__mock.db.my_notes[0].note") == 'Sekretna notatka 456' and p.evaluate("__mock.db.my_notes[0].f.priv") == 1
     p.evaluate("id => dropRecord(id)", r['id']); p.wait_for_timeout(200)
     assert p.evaluate("__mock.db.my_notes.length") == 0 and not p.evaluate("D.rec.some(x => x.mine)")
+    # «Notatka» in the «+» menu: no animal, private by default; a department note when switched to «Wszyscy»
+    p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(200); click(p, '[data-fab]', t=250)
+    assert p.locator('[data-menu=mynote]').count() == 1; shot(p, 'mynotes-menu'); click(p, '[data-menu=mynote]', t=250)
+    t = p.inner_text('#app'); assert 'Notatka' in t and 'czego dotyczy' not in t.lower() and p.locator('[data-myp="1"][aria-pressed=true]').count() == 1, t[:300]
+    shot(p, 'mynotes-free'); p.fill('textarea[data-in=note]', 'Kupić rękawiczki'); click(p, '[data-myrem="7"]', t=150); click(p, '[data-save]', t=600)
+    m = p.evaluate("__mock.db.my_notes.find(x => x.note === 'Kupić rękawiczki')"); assert m and m['f']['nt'] == 1 and m['f']['k'] == 'dept' and m['bird'] == '—', m
+    assert p.evaluate("recTitle(D.rec.find(x => x.note === 'Kupić rękawiczki'))") == 'Notatka'
+    click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myp="0"]', t=150)
+    p.fill('textarea[data-in=note]', 'Zebranie działu w piątek'); click(p, '[data-save]', t=600)
+    d = p.evaluate("__mock.db.records.find(x => x.note === 'Zebranie działu w piątek')"); assert d and d['f']['k'] == 'dept' and d['f']['nt'] == 1 and not d['f'].get('priv'), d
+    # «Wolny wpis» has the same choice
+    click(p, '[data-fab]', t=250); click(p, '[data-menu=free]', t=250); assert p.locator('[data-myp]').count() == 2 and 'czego dotyczy' in p.inner_text('#app').lower(), (p.locator('[data-myp]').count(), p.evaluate('JSON.stringify(F() && F().fv)'), p.inner_text('#app')[:300])
+    p.evaluate('closeAdd ? closeAdd() : (st.add = null)') if p.evaluate("typeof closeAdd === 'function'") else p.evaluate('st.add = null'); p.evaluate('render()')
     # someone else's private note never reaches me — admin included
     assert p.evaluate("D.prof.get(me).role") == 'admin'
     p.evaluate("__mock.db.my_notes.push({id: 'zz1', created_by: 'other-user', type: 'obs', bird: '—', event_at: new Date().toISOString(), f: {k: 'dept', priv: 1, rem: '2000-01-01'}, note: 'Cudza notatka', created_at: new Date().toISOString()})")

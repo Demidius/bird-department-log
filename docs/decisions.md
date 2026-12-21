@@ -80,3 +80,4 @@
 - **«Wniosek o eutanazję» na końcu listy (21.12.2026)**: w «Co zapisać? → Zdrowie» to ostatni przycisk.
 - **Druk bez nagłówka i stopki przeglądarki (21.12.2026)**: dokumenty z aplikacji (wnioski, raporty, karty) drukują się bez daty, tytułu, adresu strony i numeru strony od przeglądarki: @page margin 0, margines 14 mm jako padding na każdej stronie.
 - **Notatka tylko dla mnie + przypomnienie (21.12.2026)**: w «Notatka» i «Wolny wpis» — «Tylko dla mnie» (widzi tylko autor: dziennik, karta, «Teraz»; nikt inny, także admin; nie trafia do raportów, wydruków, eksportów; bez zdjęć i komentarzy) i «Przypomnij mi» (jutro / 3 dni / tydzień / data) — karta w «Teraz» tylko u autora do «Gotowe».
+- **«Notatka» w menu «+» (21.12.2026)**: obok «Wolny wpis» — notatka bez zwierzęcia, dla siebie (domyślnie) lub dla działu, z przypomnieniem.

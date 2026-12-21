@@ -189,7 +189,7 @@ document.addEventListener('click', async e => {
   if (st.gate !== 'app') return;
   // add flow
   if (d.fab) { newAdd({step: 'menu'}); return render(); }
-  if (d.menu) { if (d.menu === 'animal') { st.multi = new Set(); st.wq = ''; f.step = 'who'; f.target = 'animal'; } if (d.menu === 'places') { f.step = 'places'; f.target = 'place'; } if (d.menu === 'free') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept'}); return render(); }
+  if (d.menu) { if (d.menu === 'animal') { st.multi = new Set(); st.wq = ''; f.step = 'who'; f.target = 'animal'; } if (d.menu === 'places') { f.step = 'places'; f.target = 'place'; } if (d.menu === 'free') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept'}); if (d.menu === 'mynote') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept', fv: Object.assign(f.fv || {}, {nt: 1, priv: 1})}); return render(); }
   if (d.step != null && f) {
     if (f.weighPick && f.step === 'who') {
       st.multi = new Set(f.weighPick); delete f.weighPick; f.step = 'form'; return render();

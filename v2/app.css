@@ -471,7 +471,7 @@ button.tgl:hover{background:var(--soft)}
 /* «+» menu: each icon in the colour of its topic (owner, 21.12.2026) — animals like species names (site setting), enclosures like
    «Utrzymanie» (enclosure / environment records), «Wolny wpis» like «Dział»; «Dodaj nowe» pink (no topic colour; green and amber were too close to the enclosures' teal and the animals' orange), the QR scanner violet */
 .dialbtn .dic{--dc:var(--ink);background:color-mix(in srgb,var(--dc) 17%,var(--soft));color:var(--dc)}
-.dialnew .dic{--dc:#be185d}[data-theme=dark] .dialnew .dic{--dc:#f472b6}.dialbtn[data-menu=animal] .dic{--dc:var(--look-sp,var(--look-orange,#c2410c))}.dialbtn[data-menu=places] .dic{--dc:var(--keep)}
+.dialnew .dic{--dc:#be185d}[data-theme=dark] .dialnew .dic{--dc:#f472b6}.dialbtn[data-menu=animal] .dic{--dc:var(--look-sp,var(--look-orange,#c2410c))}.dialbtn[data-menu=places] .dic{--dc:var(--keep)}.dialbtn[data-menu=mynote] .dic{--dc:var(--accent)}
 .dialbtn[data-menu=free] .dic{--dc:var(--dept)}.dialbtn[data-scan] .dic{--dc:var(--obs)}.dialback .dic{--dc:var(--ink)}
 /* «Dodaj nowe»: animal / enclosure as above, species green like the species window, drug like drug names (site setting) */
 .dialbtn[data-addnew=animal] .dic{--dc:var(--look-sp,var(--look-orange,#c2410c))}.dialbtn[data-addnew=place] .dic{--dc:var(--keep)}.dialbtn[data-addnew=species] .dic{--dc:var(--accent)}.dialbtn[data-addnew=drug] .dic{--dc:var(--look-dr,var(--obs))}
