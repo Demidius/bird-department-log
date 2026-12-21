@@ -95,11 +95,19 @@ recCard = function () {
 };
 
 /* ---------- printing ---------- */
+// who files it — for the printed letter (owner, 21.12.2026): my own staff card by default, another colleague's, or typed by hand;
+// first name, last name and unit come from the staff card (profiles.first_name / last_name / unit, migration 20261221_profile_names) and stay editable
+const euWho = id => { const p = D.prof.get(id) || {}; return {who: id, fn: p.first_name || (p.last_name ? '' : p.display_name || ''), ln: p.last_name || '', unit: p.unit || ''}; };
 function euSheet() {
   const p = st.eup; if (!p) return ''; const r = D.rec.find(x => x.id === p.id); if (!r) return '';
+  const opts = staffList().map(x => [x.id, (x.id === me ? L('Ja · ', 'Я · ', 'Me · ') : '') + (x.display_name || x.login)]).concat([['_', L('Inna osoba — wpisz ręcznie', 'Другой человек — вписать вручную', 'Someone else — type it')]]);
+  const inp = (k, t, ph) => `<label class="bl-field"><span>${t}</span><input class="inp" data-eupf="${k}" value="${esc(p[k] || '')}" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
   return `<div class="scrim" data-euclose="1"></div><div class="bl-sheet eush"><div class="grip"></div><div class="head"><h3>${ic('pdf', 20)}${L('Drukuj wniosek', 'Печать заявки', 'Print the request')}</h3><button class="bl-x" data-euclose="1">${ic('x', 18)}</button></div>
   <p class="tip">${esc(kName('euth'))} · ${esc(r.f.place || (suffix(anByName(r.bird)) || r.bird))}</p>
-  <label class="bl-field"><span>${L('Komentarz osoby drukującej (opcjonalnie)', 'Комментарий печатающего (необязательно)', 'Comment of the person printing (optional)')}</span><div class="bl-text"><textarea id="euc" rows="4" placeholder="${L('Np. stan na dziś, uwagi lekarza…', 'Напр. состояние на сегодня, замечания врача…', 'E.g. the state today, the vet’s remarks…')}">${esc(p.c || '')}</textarea></div></label>
+  <div class="bl-field"><span>${L('Wnioskujący', 'Заявитель', 'Requested by')}</span><div class="bl-sel"><select class="inp" data-eupwho="1">${opts.map(([v, t]) => `<option value="${esc(v)}" ${p.who === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div>
+  <div class="frow">${inp('fn', L('Imię', 'Имя', 'First name'))}${inp('ln', L('Nazwisko', 'Фамилия', 'Last name'))}</div>
+  ${inp('unit', L('Dział / stanowisko', 'Отдел / должность', 'Unit / position'), L('np. Kierownik Działu Rehabilitacji', 'напр. Kierownik Działu Rehabilitacji', 'e.g. Kierownik Działu Rehabilitacji'))}
+  <label class="bl-field"><span>${L('Komentarz osoby drukującej (opcjonalnie)', 'Комментарий печатающего (необязательно)', 'Comment of the person printing (optional)')}</span><div class="bl-text"><textarea id="euc" data-eupf="c" rows="4" placeholder="${L('Np. stan na dziś, uwagi lekarza…', 'Напр. состояние на сегодня, замечания врача…', 'E.g. the state today, the vet’s remarks…')}">${esc(p.c || '')}</textarea></div></label>
   <button class="bl-btn solid wide" data-eugo="1" style="background:var(--fab);color:var(--on-fab)">${ic('pdf', 17)}${L('Dalej — podgląd do druku', 'Далее — просмотр для печати', 'Next — print preview')}</button></div>`;
 }
 // The printed request (owner, 21.12.2026), three parts, each from a new page:
@@ -132,7 +140,8 @@ function euHealth(a, now) {
 }
 async function euDoc(o) {
   const r = D.rec.find(x => x.id === o.id), a = anByName(r.bird); if (!a) throw new Error(L('Brak karty zwierzęcia', 'Нет карточки животного', 'No animal card'));
-  const s = spBy(a.species_id), now = Date.now(), c = String(o.c || '').trim(), author = nameOf(r.by);
+  const s = spBy(a.species_id), now = Date.now(), c = String(o.c || '').trim(), unit = String(o.unit || '').trim();
+  const author = [o.fn, o.ln].map(x => String(x || '').trim()).filter(Boolean).join(' ') || nameOf(r.by);
   const [card, hist] = await Promise.all([anDoc({a: a.id, g: [], ph: false}), crsDoc({a: a.id, x0: midnight(now - 59 * DAY), x1: now})]);
   const nr = a.kw ? `${L('pod nr', 'под №', 'under no.')} ${a.kw}` : a.zims ? `${L('pod nr ZIMS', 'под № ZIMS', 'under ZIMS no.')} ${a.zims}` : '';
   const arr = a.arrived ? `${L('z', 'от', 'of')} ${fDateY(new Date(a.arrived).getTime())}${L(' r.', ' г.', '')}` : '';
@@ -140,11 +149,11 @@ async function euDoc(o) {
   const p1 = L(`Proszę o przeprowadzenie eutanazji zwierzęcia przebywającego w ${euWhere(a.department)}: ${sp}${nr || arr ? ' zarejestrowanego ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
     `Прошу провести эвтаназию животного, находящегося в ${euWhere(a.department)}: ${sp}${nr || arr ? ', зарегистрированного ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
     `I request the euthanasia of an animal kept in ${euWhere(a.department)}: ${sp}${nr || arr ? ', registered ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`);
-  const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`, hl = euHealth(a, now), pr = D.prof.get(r.by) || {};
-  const req = [[L('Imię i nazwisko', 'Имя и фамилия', 'Name'), author], [L('Login', 'Логин', 'Login'), pr.login || '—'], [L('Dział', 'Отдел', 'Department'), departmentName(a.department)],
-    [L('Uprawnienia', 'Права', 'Access'), pr.role ? roleName(pr.role) : '—'], [L('Złożono', 'Подана', 'Filed'), fDateY(r.at) + ' ' + fTime(r.at)],
+  const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`, hl = euHealth(a, now);
+  const req = [[L('Imię i nazwisko', 'Имя и фамилия', 'Name'), author], [L('Dział / stanowisko', 'Отдел / должность', 'Unit / position'), unit || departmentName(a.department)],
+    [L('Złożono w aplikacji', 'Подана в приложении', 'Filed in the app'), fDateY(r.at) + ' ' + fTime(r.at) + ' · ' + nameOf(r.by)],
     [L('Planowany termin', 'Запланированный срок', 'Planned date'), fDateY(euMs(euDayOf(r))) + (euState(r).s !== 'open' ? ' · ' + euStateLine(r) : '')]];
-  const letter = `<section class="euletter"><div class="euhead"><div class="eufrom"><b>${esc(author)}</b><br>${esc(L('Dział', 'Отдел', 'Department'))}: ${esc(departmentName(a.department))}<br>${EU_ORG.map(esc).join('<br>')}</div>
+  const letter = `<section class="euletter"><div class="euhead"><div class="eufrom"><b>${esc(author)}</b><br>${unit ? esc(unit) : esc(L('Dział', 'Отдел', 'Department')) + ': ' + esc(departmentName(a.department))}<br>${EU_ORG.map(esc).join('<br>')}</div>
     <div class="eudt">${esc(EU_CITY)}, ${esc(euLongDate(r.at))}</div></div>
     <h1 class="eutitle">${esc(kName('euth'))}</h1>
     <div class="eutext"><p>${p1}</p>
@@ -171,8 +180,8 @@ document.addEventListener('click', async e => {
   e.preventDefault(); e.stopImmediatePropagation(); const d = b.dataset;
   if (d.euday != null) { const f = F(); if (f) { f.fv.day = euDay(+d.euday); render(); } return; }
   if (d.euclose) { st.eup = null; return render(); }
-  if (d.euprint) { st.eup = {id: d.euprint, c: ''}; return render(); }
-  if (d.eugo) { const t = document.getElementById('euc'), p = st.eup; st.eup = null; return repOpen(euDoc, {id: p.id, c: t ? t.value : ''}); }
+  if (d.euprint) { st.eup = Object.assign({id: d.euprint, c: ''}, euWho(me)); return render(); }
+  if (d.eugo) { const t = document.getElementById('euc'), p = st.eup; if (t) p.c = t.value; st.eup = null; return repOpen(euDoc, {id: p.id, c: p.c || '', fn: p.fn, ln: p.ln, unit: p.unit}); }
   const r = D.rec.find(x => x.id === (d.eudone || d.eumove || d.eucancel)); if (!r) return;
   const a = anByName(r.bird);
   if (d.eudone) { if (!a) return toast(L('Brak karty zwierzęcia', 'Нет карточки животного', 'No animal card'));
@@ -186,8 +195,11 @@ document.addEventListener('click', async e => {
   } catch (x) { toast(errText(x)); }
   render();
 }, true);
+document.addEventListener('input', e => { const t = e.target; if (st.eup && t.dataset && t.dataset.eupf) st.eup[t.dataset.eupf] = t.value; });
 document.addEventListener('change', e => {
-  const t = e.target, f = F(); if (!f || !t.dataset || !t.dataset.eudate) return;
+  const t = e.target;
+  if (st.eup && t.dataset && t.dataset.eupwho) { const c = st.eup.c; Object.assign(st.eup, t.value === '_' ? {who: '_', fn: '', ln: '', unit: ''} : euWho(t.value), {c}); return render(); }
+  const f = F(); if (!f || !t.dataset || !t.dataset.eudate) return;
   f.fv.day = t.value && t.value >= euDay(0) ? t.value : euDay(0); setTimeout(render, 0);
 });
 addEventListener('DOMContentLoaded', () => {

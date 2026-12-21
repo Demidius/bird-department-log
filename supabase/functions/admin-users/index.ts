@@ -60,6 +60,9 @@ Deno.serve(async (req: Request) => {
         id: created.user.id,
         login,
         display_name: clean(body.display_name, 80) || login,
+        first_name: clean(body.first_name, 80) || null,
+        last_name: clean(body.last_name, 80) || null,
+        unit: clean(body.unit, 120) || null,
         role,
         departments: departments ?? [],
         active: true,
@@ -81,6 +84,10 @@ Deno.serve(async (req: Request) => {
       if (visible !== undefined) patch.show_in_lists = visible;
       if (departments !== undefined) patch.departments = departments;
       if (body.display_name !== undefined) patch.display_name = clean(body.display_name, 80);
+      // names and unit for documents (migration 20261221_profile_names.sql)
+      if (body.first_name !== undefined) patch.first_name = clean(body.first_name, 80) || null;
+      if (body.last_name !== undefined) patch.last_name = clean(body.last_name, 80) || null;
+      if (body.unit !== undefined) patch.unit = clean(body.unit, 120) || null;
       if (body.role !== undefined) {
         if (!ROLES.includes(String(body.role))) return json({ error: "bad_role" }, 400);
         patch.role = String(body.role);

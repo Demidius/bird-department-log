@@ -892,3 +892,4 @@ body:has(.pc-det .pane-sheet) #toast{bottom:94px}
 .sc-answer:focus-visible{outline:2px solid var(--ink)}
 .bl-task:has([data-score]) .what,.bl-task:has([data-score]) .meta,.plbatch .plv{white-space:normal;overflow-wrap:anywhere}
 .plbatch .plv{max-width:52%}
+.ufrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ufrow>.bl-field{min-width:0}

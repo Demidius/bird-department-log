@@ -244,7 +244,7 @@
           if (db.profiles.some(p => p.login === body.login)) return fail(409, 'login_taken');
           const u = {id: id(), email: body.login + '@' + DOMAIN, password: body.password, confirmed: true, banned: false};
           users.push(u);
-          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, role: body.role, show_in_lists: body.show_in_lists ?? true, departments: body.departments || [], active: true, created_at: now()});
+          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, first_name: body.first_name || null, last_name: body.last_name || null, unit: body.unit || null, role: body.role, show_in_lists: body.show_in_lists ?? true, departments: body.departments || [], active: true, created_at: now()});
           db.account_passwords.push({user_id: u.id, password: body.password, updated_at: now()});
           return {data: {ok: true, id: u.id, password_saved: true}, error: null};
         }
@@ -253,6 +253,7 @@
           if (!p) return fail(404, 'not_found');
           if (body.id === uidNow() && ((body.role && body.role !== 'admin') || body.active === false)) return fail(400, 'self_lock');
           if (body.departments !== undefined) p.departments = clone(body.departments);
+          for (const k of ['first_name', 'last_name', 'unit']) if (body[k] !== undefined) p[k] = String(body[k]).trim() || null; // migration 20261221_profile_names
           if (body.login !== undefined) {
             const login = String(body.login).trim().toLowerCase(), u = users.find(u => u.id === p.id);
             if (!/^[a-z0-9._-]{2,32}$/.test(login)) return fail(400, 'bad_login');

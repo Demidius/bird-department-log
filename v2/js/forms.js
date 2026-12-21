@@ -534,7 +534,9 @@ function userSheet() {
   const u = st.uform; if (!u) return '';
   const p = u.id === 'new' ? null : D.prof.get(u.id), R = [['staff', L('Zapis', 'Запись', 'Write')], ['viewer', L('Tylko odczyt', 'Только чтение', 'Read only')], ['admin', L('Administrator', 'Администратор', 'Administrator')]];
   return `<div class="scrim" data-close="uform"></div><div class="bl-sheet"><div class="grip"></div><div class="head"><h3>${ic('users', 20)}${p ? esc(p.display_name || p.login) : L('Nowy pracownik', 'Новый сотрудник', 'New staff member')}</h3><button class="bl-x" data-close="uform">${ic('x', 18)}</button></div>
-  <label class="bl-field"><span>${L('Imię', 'Имя', 'Name')}</span><input class="inp" data-uin="name" value="${esc(u.name ?? '')}" placeholder="${L('jak widać w dzienniku', 'как будет видно в журнале', 'as shown in the journal')}"></label>
+  <label class="bl-field"><span>${L('Nazwa w dzienniku', 'Имя в журнале', 'Name in the journal')}</span><input class="inp" data-uin="name" value="${esc(u.name ?? '')}" placeholder="${L('jak widać w dzienniku', 'как будет видно в журнале', 'as shown in the journal')}"></label>
+  <div class="ufrow"><label class="bl-field"><span>${L('Imię', 'Имя', 'First name')}</span><input class="inp" data-uin="fn" value="${esc(u.fn ?? '')}" autocomplete="off"></label><label class="bl-field"><span>${L('Nazwisko', 'Фамилия', 'Last name')}</span><input class="inp" data-uin="ln" value="${esc(u.ln ?? '')}" autocomplete="off"></label></div>
+  <label class="bl-field"><span>${L('Dział / stanowisko (do dokumentów)', 'Отдел / должность (для документов)', 'Unit / position (for documents)')}</span><input class="inp" data-uin="unit" value="${esc(u.unit ?? '')}" placeholder="${L('np. Kierownik Działu Rehabilitacji', 'напр. Kierownik Działu Rehabilitacji', 'e.g. Kierownik Działu Rehabilitacji')}" autocomplete="off"></label>
   ${p ? `<div class="bl-field"><span>${L('Login', 'Логин', 'Login')}</span><div class="auto">${esc(p.login)}</div></div>` : `<label class="bl-field"><span>${L('Login', 'Логин', 'Login')}</span><input class="inp" data-uin="login" value="${esc(u.login ?? '')}" autocapitalize="none" placeholder="${L('małe litery, bez spacji', 'латиницей, без пробелов', 'lowercase, no spaces')}"></label>`}
   <label class="bl-field"><span>${p ? L('Nowe hasło (opcjonalnie)', 'Новый пароль (необязательно)', 'New password (optional)') : L('Hasło', 'Пароль', 'Password')}</span><input class="inp" type="password" data-uin="pass" value="${esc(u.pass ?? '')}" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="${L('min. 8 znaków', 'не меньше 8 символов', 'at least 8 characters')}"></label>
   ${fld(L('Dostęp do działów', 'Доступ к отделам', 'Department access'), '<div class="bl-chips">' + departmentButtons('user-department', JOURNAL_DEPARTMENTS, u.departments || [], u.busy) + '</div>')}
@@ -560,13 +562,14 @@ async function saveUser() {
       const body = {action: 'update', id: p.id};
       if (JSON.stringify(u.departments) !== JSON.stringify(p.departments)) body.departments = u.departments;
       if (name !== p.display_name) body.display_name = name;
+      for (const [k, c] of [['fn', 'first_name'], ['ln', 'last_name'], ['unit', 'unit']]) { const v = String(u[k] || '').trim(); if (v !== (p[c] || '')) body[c] = v; }
       if (u.role !== p.role) body.role = u.role;
       if (!!u.active !== (p.active !== false)) body.active = !!u.active;
       if (u.visible !== (p.show_in_lists !== false)) body.show_in_lists = u.visible;
       if (pass) body.password = pass;
       const result = await callAdmin(body);
       if (pass && result.password_changed !== true) throw {appCode: 'password_unconfirmed'};
-    } else await callAdmin({action: 'create', login, password: pass, display_name: name, role: u.role, show_in_lists: u.visible, departments: u.departments || []});
+    } else await callAdmin({action: 'create', login, password: pass, display_name: name, first_name: String(u.fn || '').trim(), last_name: String(u.ln || '').trim(), unit: String(u.unit || '').trim(), role: u.role, show_in_lists: u.visible, departments: u.departments || []});
     u.pass = '';
     if (st.uform === u) st.uform = null;
     toast(p && pass ? L(`Hasło zmienione. Login: ${p.login}`, `Пароль изменён. Логин: ${p.login}`, `Password changed. Login: ${p.login}`) : L('Zapisano', 'Сохранено', 'Saved'));

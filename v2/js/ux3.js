@@ -372,7 +372,7 @@ userSheet = function () {
   const blk = `<div class="acc2"><div class="crow"><span>${L('Login', 'Логин', 'Login')}</span><b>${esc(p.login)}</b></div>
   <div class="crow"><span>${L('Hasło', 'Пароль', 'Password')}</span>${pw ? `<b class="pwv">${show ? esc(pw) : '••••••••'}</b><button type="button" class="pwb" data-upold="1" aria-label="${L('Pokaż hasło', 'Показать пароль', 'Show password')}">${ic('eye', 18)}</button><button type="button" class="pwb" data-upcopy="1">${L('Kopiuj', 'Копировать', 'Copy')}</button>` : `<em class="pwnone">${L('nieznane — ustaw nowe poniżej', 'неизвестен — задай новый ниже', 'unknown — set a new one below')}</em>`}</div></div>`;
   const lin = p.login.includes('@') ? '' : `<label class="bl-field"><span>${L('Login', 'Логин', 'Login')}</span><input class="inp" data-uin="login" value="${esc(u.login ?? p.login)}" autocapitalize="none" spellcheck="false"></label>`;
-  const h2 = h.replace(/<div class="bl-field"><span>[^<]*<\/span><div class="auto">[^<]*<\/div><\/div>/, lin), i = h2.indexOf('<label class="bl-field"><span>' + L('Imię', 'Имя', 'Name')); return i < 0 ? h2 : h2.slice(0, i) + blk + h2.slice(i);
+  const h2 = h.replace(/<div class="bl-field"><span>[^<]*<\/span><div class="auto">[^<]*<\/div><\/div>/, lin), i = h2.lastIndexOf('<label class="bl-field">', h2.indexOf('data-uin="name"')); /* before the journal name field (its label is no longer «Imię», 21.12.2026) */ return i < 0 ? h2 : h2.slice(0, i) + blk + h2.slice(i);
 };
 document.addEventListener('click', e => {
   if (e.target.closest('[data-upold]') && st.uform) { e.preventDefault(); e.stopImmediatePropagation(); st.uform.showOld = !st.uform.showOld; return render(); }
