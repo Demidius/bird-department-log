@@ -53,11 +53,11 @@ with sync_playwright() as pw:
     assert p.locator('[data-menu=mynote]').count() == 1; shot(p, 'mynotes-menu'); click(p, '[data-menu=mynote]', t=250)
     t = p.inner_text('#app'); assert 'Notatka' in t and 'czego dotyczy' not in t.lower() and p.locator('[data-myp][aria-pressed=true]').count() == 1 and p.locator('[data-myopen=topic]').count() == 1, t[:300]
     shot(p, 'mynotes-free'); p.fill('textarea[data-in=note]', 'Kupić rękawiczki'); click(p, '[data-myopen=rem]', t=150); assert p.locator('.mypanel [data-fv=rep]').count() == 1; click(p, '[data-myrem="7"]', t=150); click(p, '[data-save]', t=600)
-    m = p.evaluate("__mock.db.my_notes.find(x => x.note === 'Kupić rękawiczki')"); assert m and m['f']['nt'] == 1 and m['f']['k'] == 'dept' and m['bird'] == '—', m
+    m = p.evaluate("__mock.db.my_notes.find(x => x.note === 'Kupić rękawiczki')"); assert m and not m['f'].get('nt') and m['f']['mnote'] == 1 and m['f']['k'] == 'dept' and m['bird'] == '—', m
     assert p.evaluate("recTitle(D.rec.find(x => x.note === 'Kupić rękawiczki'))") == 'Notatka'
     click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myp="0"]', t=150)
     p.fill('textarea[data-in=note]', 'Zebranie działu w piątek'); click(p, '[data-save]', t=600)
-    d = p.evaluate("__mock.db.records.find(x => x.note === 'Zebranie działu w piątek')"); assert d and d['f']['k'] == 'dept' and d['f']['nt'] == 1 and not d['f'].get('priv'), d
+    d = p.evaluate("__mock.db.records.find(x => x.note === 'Zebranie działu w piątek')"); assert d and d['f']['k'] == 'dept' and d['f']['mnote'] == 1 and not d['f'].get('priv'), d
     # a topic other than «Inne» makes it a department note (until the switch is touched)
     click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); assert p.locator('[data-menu=free]').count() == 0
     click(p, '[data-myopen=topic]', t=150); assert 'czego dotyczy' in p.inner_text('#app').lower(); shot(p, 'mynotes-topic')

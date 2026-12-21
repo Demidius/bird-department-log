@@ -103,7 +103,7 @@ genericForm = function () {
   return f && MY_KINDS(f.kind) && myFormOk(f) ? myCompact(h, false) : h;
 };
 // «Notatka» in the «+» menu (owner, 21.12.2026): the former «Wolny wpis» (kind 'dept', no animal) with its topics
-// (Gospodarka, Deratyzacja, Dostawa, Awaria, Pogoda, Inne) plus «Kto widzi» / «Przypomnij mi». From the menu f.nt = 1: private by
+// (Gospodarka, Deratyzacja, Dostawa, Awaria, Pogoda, Inne) plus «Kto widzi» / «Przypomnij mi». From the menu f.mnote = 1 (not f.nt — that one means «no time»): private by
 // default; picking a topic other than «Inne» switches it to «Wszyscy» until the user touches the switch.
 const _freeFormMy = freeForm;
 freeForm = function () {
@@ -116,7 +116,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fv="kind"]'), f = F();
   if (!b || !f || f.kind !== 'dept') return;
   if (f.myOpen === 'topic') setTimeout(() => { if (F() === f) { f.myOpen = null; render(); } }, 0);
-  if (!f.fv.nt || f.edit || f.myTouched) return;
+  if (!f.fv.mnote || f.edit || f.myTouched) return;
   setTimeout(() => { const g = F(); if (g !== f) return; const k = f.fv.kind; if (k != null && k !== DEPT_OTHER) delete f.fv.priv; else f.fv.priv = 1; render(); }, 0);
 });
 const _saveFormMy = saveForm;

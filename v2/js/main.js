@@ -24,7 +24,7 @@ $('#toast').addEventListener('click', e => { if (e.target.closest('[data-undo]')
 const NAVK = ['scr', 'ani', 'plc', 'sp', 'rec', 'recFeeding', 'nowStatus', 'nowStatusTab'];
 const navOf = () => Object.fromEntries(NAVK.map(k => [k, st[k]]));
 const overlayOpen = () => !!(st.add || st.ed || st.tmenu || st.wmenu || st.feedMenu || st.msheet || st.uform || st.gal || st.splitGroup || st.ph >= 0 || st.lbx || st.cf);
-const addDirty = () => { const f = st.add; return !!(f && f.step !== 'menu' && f.step !== 'kids' && (String(f.note || '').trim() || f.feedDraft?.dirty || Object.values(f.wgItems || {}).some(rows => rows.some(d => d.weight)) || Object.keys(f.fv).some(k => !['cnt', 'wu', 'nt', 'priv'].includes(k) && f.fv[k] != null && f.fv[k] !== '' && !(Array.isArray(f.fv[k]) && !f.fv[k].length)) || (f.files || []).length || (f.mv && (f.mv.to || f.mv.proc.length)))); };
+const addDirty = () => { const f = st.add; return !!(f && f.step !== 'menu' && f.step !== 'kids' && (String(f.note || '').trim() || f.feedDraft?.dirty || Object.values(f.wgItems || {}).some(rows => rows.some(d => d.weight)) || Object.keys(f.fv).some(k => !['cnt', 'wu', 'mnote', 'priv'].includes(k) && f.fv[k] != null && f.fv[k] !== '' && !(Array.isArray(f.fv[k]) && !f.fv[k].length)) || (f.files || []).length || (f.mv && (f.mv.to || f.mv.proc.length)))); };
 function closeTop() {
   if (st.cf) { if (st.cf === 'ask') askDone(false); st.cf = ''; return; }
   if (st.lbx) { st.lbx = ''; return; }
@@ -189,7 +189,7 @@ document.addEventListener('click', async e => {
   if (st.gate !== 'app') return;
   // add flow
   if (d.fab) { newAdd({step: 'menu'}); return render(); }
-  if (d.menu) { if (d.menu === 'animal') { st.multi = new Set(); st.wq = ''; f.step = 'who'; f.target = 'animal'; } if (d.menu === 'places') { f.step = 'places'; f.target = 'place'; } if (d.menu === 'free') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept'}); if (d.menu === 'mynote') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept', fv: Object.assign(f.fv || {}, {nt: 1, priv: 1})}); return render(); }
+  if (d.menu) { if (d.menu === 'animal') { st.multi = new Set(); st.wq = ''; f.step = 'who'; f.target = 'animal'; } if (d.menu === 'places') { f.step = 'places'; f.target = 'place'; } if (d.menu === 'free') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept'}); if (d.menu === 'mynote') Object.assign(f, {step: 'form', kind: 'dept', target: 'dept', fv: Object.assign(f.fv || {}, {mnote: 1, priv: 1})}); return render(); }
   if (d.step != null && f) {
     if (f.weighPick && f.step === 'who') {
       st.multi = new Set(f.weighPick); delete f.weighPick; f.step = 'form'; return render();
