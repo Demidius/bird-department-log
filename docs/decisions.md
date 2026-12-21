@@ -83,3 +83,4 @@
 - **«Notatka» w menu «+» (21.12.2026)**: obok «Wolny wpis» — notatka bez zwierzęcia, dla siebie (domyślnie) lub dla działu, z przypomnieniem.
 - **«Wolny wpis» → «Notatka» z tematami (21.12.2026)**: w menu «+» jedna «Notatka» bez zwierzęcia; tematy dawnego wolnego wpisu (Gospodarka, Deratyzacja, Dostawa, Awaria, Pogoda, Inne). Bez tematu — domyślnie «Tylko dla mnie»; z tematem — «Wszyscy».
 - **Notatka — kompaktowo (21.12.2026)**: pod opisem jeden rząd przycisków «Temat» · «Tylko ja / Wszyscy» · «Przypomnij»; tematy i terminy otwierają się po naciśnięciu.
+- **Prywatna notatka dla kilku osób (21.12.2026)**: autor dodaje dowolnych współpracowników («Dodaj osoby»); widzą ją tylko oni i autor, dostają przypomnienie w «Teraz» i mogą je zamknąć («Gotowe» / «Przypomnij jutro» — dla wszystkich); zmienia i usuwa tylko autor.

@@ -34,7 +34,8 @@ const D = {sp: new Map(), pl: [], an: [], rec: [], ph: [], prof: new Map(), log:
 const role = () => myProfile ? myProfile.role : null;
 const canWrite = () => ['admin', 'staff'].includes(role());
 const isAdmin = () => role() === 'admin';
-const canEditRec = r => isAdmin() || (canWrite() && r.by === me);
+// a private note (mynotes.js, r.mine): only its author, admins included (RLS of my_notes)
+const canEditRec = r => r && r.mine ? r.by === me : isAdmin() || (canWrite() && r.by === me);
 const nameOf = id => { const p = id && D.prof.get(id); return p ? (p.display_name || p.login) : (id ? '—' : 'AI'); };
 
 /* ---------- loading ---------- */

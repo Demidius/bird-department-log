@@ -69,6 +69,24 @@ with sync_playwright() as pw:
     click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myp="0"]', t=150); click(p, '[data-myp="1"]', t=150); click(p, '[data-myopen=topic]', t=150); click(p, '[data-fv=kind][data-i="2"]', t=250)
     assert p.locator('[data-myp][aria-pressed=true]').count() == 1, 'the switch the user touched stays'
     p.evaluate("st.add = null; render()")
+    # participants: the author picks colleagues; they read it, get the reminder, cannot edit
+    p.evaluate("(() => { const x = {id: 'colleague-1', login: 'anna', display_name: 'Anna', role: 'staff', active: true, departments: ['ptaszarnia'], created_at: new Date().toISOString()}; __mock.db.profiles.push(x); D.prof.set(x.id, x); })()")
+    other = p.evaluate("staffList().find(x => x.id !== me)?.id"); assert other
+    click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); assert p.locator('[data-myopen=who]').count() == 1
+    click(p, '[data-myopen=who]', t=200); shot(p, 'mynotes-who'); click(p, f'[data-mysw="{other}"]', t=200)
+    t = p.inner_text('#app'); assert 'Wybrane osoby' in t and 'Widzą tylko: Ty, ' in t, t[:500]
+    p.fill('textarea[data-in=note]', 'Wspólna prywatna'); click(p, '[data-save]', t=600)
+    w = p.evaluate("__mock.db.my_notes.find(x => x.note === 'Wspólna prywatna')"); assert w and w['shared_with'] == [other] and 'sw' not in w['f'], w
+    assert p.evaluate("recDetails(D.rec.find(x => x.note === 'Wspólna prywatna')).some(([a, b]) => a === 'Kto widzi' && b.startsWith('Ty, '))")
+    click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myopen=who]', t=200); click(p, f'[data-mysw="{other}"]', t=150); click(p, '[data-myp="0"]', t=150)
+    p.fill('textarea[data-in=note]', 'Jednak dla wszystkich'); click(p, '[data-save]', t=600)
+    j = p.evaluate("__mock.db.records.find(x => x.note === 'Jednak dla wszystkich')"); assert j and 'sw' not in j['f'], j
+    # a colleague's private note shared with me: visible with a lock, in «Teraz», not editable; «Gotowe» works through the RPC
+    p.evaluate("__mock.db.my_notes.push({id: 'zz2', created_by: 'other-user', shared_with: [me], type: 'obs', bird: '—', event_at: new Date().toISOString(), f: {k: 'dept', priv: 1, rem: '2000-01-01'}, note: 'Dla mnie od kolegi', created_at: new Date().toISOString()})")
+    p.evaluate("LOAD.my_notes().then(render)"); p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(300)
+    r2 = p.evaluate("D.rec.find(x => x.id === 'zz2')"); assert r2 and r2['mine'] and not p.evaluate("canEditRec(D.rec.find(x => x.id === 'zz2'))")
+    assert p.locator('.mynt').count() == 1 and 'Dla mnie od kolegi' in p.locator('.mynt').inner_text() and 'Notatka od' in p.locator('.mynt').inner_text(); shot(p, 'mynotes-shared-now')
+    click(p, '.mynt [data-mydone]', t=500); assert p.locator('.mynt').count() == 0 and p.evaluate("!!__mock.db.my_notes.find(x => x.id === 'zz2').f.done")
     # someone else's private note never reaches me — admin included
     assert p.evaluate("D.prof.get(me).role") == 'admin'
     p.evaluate("__mock.db.my_notes.push({id: 'zz1', created_by: 'other-user', type: 'obs', bird: '—', event_at: new Date().toISOString(), f: {k: 'dept', priv: 1, rem: '2000-01-01'}, note: 'Cudza notatka', created_at: new Date().toISOString()})")

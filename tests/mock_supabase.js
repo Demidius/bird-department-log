@@ -32,7 +32,7 @@
       const scope = row.department || 'ptaszarnia';
       return canRead() && grants.includes(scope) && (grants.length === 1 || !muted.includes(scope));
     }
-    if (table === 'my_notes') return canRead() && row.created_by === uidNow();
+    if (table === 'my_notes') return canRead() && (row.created_by === uidNow() || (row.shared_with || []).includes(uidNow()));
     if (table === 'profiles') return canRead() || row.id === uidNow();
     if (table === 'report_subs') return isAdmin();
     return canRead();
@@ -166,6 +166,13 @@
     from: t => new Q(t),
     rpc: async (name, args) => {
       await new Promise(r => setTimeout(r, 5));
+      if (name === 'my_note_remind') {
+        const r = db.my_notes.find(x => x.id === args.p_id), u = uidNow();
+        if (!r || !(r.created_by === u || (r.shared_with || []).includes(u))) return {data: null, error: err('P0002', 'not found')};
+        const f = {...r.f};
+        if (args.p_done) f.done = Date.now(); else { delete f.done; const d = new Date(Date.now() + 864e5); f.rem = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+        Object.assign(r, {f, updated_at: now()}); return {data: {...r}, error: null};
+      }
       if (name === 'split_collection_group' || name === 'split_collection_group_v2') {
         __mock.calls.push({name, args});
         const denied = () => ({data: null, error: err('42501', 'no permission')});

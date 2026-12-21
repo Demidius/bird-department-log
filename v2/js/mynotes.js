@@ -8,7 +8,10 @@
 // Loads after euth.js (euDay / euMs) and notes.js (isNoteKind), before main.js.
 const MY_KINDS = k => isNoteKind(k) || k === 'dept';
 const myEd = f => !f.edit ? null : typeof f.edit === 'object' ? f.edit : D.rec.find(x => x.id === f.edit);
-const myRec = d => Object.assign(fromRec(d), {mine: 1});
+const myRec = d => Object.assign(fromRec(d), {mine: 1, sw: Array.isArray(d.shared_with) ? d.shared_with : []});
+// participants of a private note (owner, 21.12.2026): f.sw in the form → column shared_with, never inside f
+const mySplit = f => { const o = Object.assign({}, f), sw = Array.isArray(o.sw) ? [...new Set(o.sw)].filter(x => x && x !== me) : null; delete o.sw; return [o, sw]; };
+const myWho = r => [me, ...(r.by === me ? r.sw : [r.by, ...r.sw.filter(x => x !== me)])].filter((x, i, a) => x && a.indexOf(x) === i);
 D.mine = [];
 
 /* ---------- D.rec without private notes while a document is made ---------- */
@@ -38,15 +41,17 @@ const myPut = x => { for (const l of [D.rec, D.mine]) { const i = l.findIndex(y 
 const _addRecordMy = addRecord;
 addRecord = async function (kind, bird, sp, f, note, at, id = uuid(), department) {
   if (!(f && f.priv)) return _addRecordMy.apply(this, arguments);
-  const target = f.place ? plByName(f.place) : anByName(bird);
+  const target = f.place ? plByName(f.place) : anByName(bird), [g, sw] = mySplit(f);
   const row = {id, department: department || target?.department || null, type: 'obs', species_id: sp || null, bird: bird || '—',
-    event_at: new Date(at || Date.now()).toISOString(), f: Object.assign({k: kind}, f, {priv: 1}), note: note || '', created_by: me};
+    event_at: new Date(at || Date.now()).toISOString(), f: Object.assign({k: kind}, g, {priv: 1}), note: note || '', created_by: me, shared_with: sw || []};
   return myPut(myRec(must(await sb.from('my_notes').insert(row).select().single())));
 };
 const _updateRecordMy = updateRecord;
 updateRecord = async function (r, f, note, at) {
   if (!r || !r.mine) return _updateRecordMy.apply(this, arguments);
-  const row = {f: Object.assign({k: r.k}, f, {priv: 1}), note: note ?? r.note, event_at: new Date(at || r.at).toISOString()};
+  const [g, sw] = mySplit(f);
+  const row = {f: Object.assign({k: r.k}, g, {priv: 1}), note: note ?? r.note, event_at: new Date(at || r.at).toISOString()};
+  if (sw) row.shared_with = sw;
   return myPut(myRec(must(await sb.from('my_notes').update(row).eq('id', r.id).select().single())));
 };
 const _dropRecordMy = dropRecord;
@@ -63,16 +68,23 @@ const myRemTxt = s => { const d = euMs(s); return d === today0() ? L('dziś', '�
 const myIsPriv = f => { const src = myEd(f); return src ? !!src.mine : !!f.fv.priv; };
 function myRow(topicEl, repEl) {
   const f = F(), v = f.fv, src = myEd(f), priv = myIsPriv(f), open = f.myOpen || '';
+  if (src && src.mine && v.sw === undefined) v.sw = (src.sw || []).slice();
+  const sw = (v.sw || []).filter(x => x !== me), swNames = sw.map(nameOf).filter(Boolean);
   const k = v.kind, tname = f.kind === 'dept' && k != null && k !== DEPT_OTHER ? OPT.dept()[k] : '';
   const remTxt = v.rem ? myRemTxt(v.rem) : v.rep ? L('co tydzień', 'каждую неделю', 'weekly') : '';
   const btn = (attr, on, icon, txt, exp) => `<button type="button" class="bl-btn myopt${on ? ' on' : ''}" ${attr}${exp == null ? '' : ` aria-expanded="${exp}"`}>${ic(icon, 16, 2.2)}<span>${esc(txt)}</span></button>`;
   const row = `<div class="myrow">`
     + (topicEl ? btn('data-myopen="topic"', !!tname, 'tag', tname || L('Temat', 'Тема', 'Topic'), open === 'topic') : '')
-    + (src ? btn('disabled', priv, priv ? 'lock' : 'unlock', priv ? L('Tylko ja', 'Только я', 'Only me') : L('Wszyscy', 'Все', 'Everyone'))
-      : btn(`data-myp="${priv ? 0 : 1}" aria-pressed="${priv}" title="${priv ? L('Widzisz tylko Ty — także nie trafi do raportów i wydruków', 'Видишь только ты — не попадёт и в отчёты, и в печать', 'Only you see it — not in reports or printouts either') : L('Widzą wszyscy w dziale', 'Видят все в отделе', 'Everyone in the department sees it')}"`, priv, priv ? 'lock' : 'unlock', priv ? L('Tylko ja', 'Только я', 'Only me') : L('Wszyscy', 'Все', 'Everyone')))
+    + (src ? btn('disabled', priv, priv ? 'lock' : 'unlock', priv ? (sw.length ? L('Wybrane osoby', 'Выбранные люди', 'Chosen people') : L('Tylko ja', 'Только я', 'Only me')) : L('Wszyscy', 'Все', 'Everyone'))
+      : btn(`data-myp="${priv ? 0 : 1}" aria-pressed="${priv}" title="${priv ? L('Widzisz tylko Ty — także nie trafi do raportów i wydruków', 'Видишь только ты — не попадёт и в отчёты, и в печать', 'Only you see it — not in reports or printouts either') : L('Widzą wszyscy w dziale', 'Видят все в отделе', 'Everyone in the department sees it')}"`, priv, priv ? 'lock' : 'unlock', priv ? (sw.length ? L('Wybrane osoby', 'Выбранные люди', 'Chosen people') : L('Tylko ja', 'Только я', 'Only me')) : L('Wszyscy', 'Все', 'Everyone')))
+    + (priv && (!src || src.by === me) ? btn('data-myopen="who"', !!sw.length, 'users', sw.length ? (swNames.length > 2 ? swNames.slice(0, 2).join(', ') + ' +' + (swNames.length - 2) : swNames.join(', ')) : L('Dodaj osoby', 'Добавить людей', 'Add people'), open === 'who') : '')
     + btn('data-myopen="rem"', !!remTxt, 'clock', remTxt || L('Przypomnij', 'Напомнить', 'Remind'), open === 'rem') + `</div>`;
   let panel = '';
   if (open === 'topic' && topicEl) panel = topicEl.outerHTML;
+  if (open === 'who' && priv) {
+    const ppl = staffList().filter(p => p.id !== me);
+    panel = `<div class="bl-field"><span>${L('Kto jeszcze widzi tę notatkę', 'Кто ещё видит эту заметку', 'Who else sees this note')}</span><div class="bl-chips mywho">${ppl.map(p => `<button type="button" class="bl-chip phrase" data-mysw="${esc(p.id)}" aria-pressed="${sw.includes(p.id)}">${esc(p.display_name || p.login)}</button>`).join('') || `<p class="tip">${L('Brak innych osób', 'Других людей нет', 'Nobody else')}</p>`}</div></div>`;
+  }
   if (open === 'rem') {
     const chip = (n, t) => `<button type="button" class="bl-chip phrase" data-myrem="${n}" aria-pressed="${n === '' ? !v.rem : v.rem === euDay(+n)}">${t}</button>`;
     const other = v.rem && ![1, 3, 7].some(n => v.rem === euDay(n)) ? v.rem : '';
@@ -80,7 +92,7 @@ function myRow(topicEl, repEl) {
       + `<input type="date" class="inp eudate${other ? ' on' : ''}" data-myremd="1" min="${euDay(1)}" value="${esc(other)}" aria-label="${L('Inna data', 'Другая дата', 'Another date')}"></div></div>` + (repEl ? repEl.outerHTML : '');
   }
   return `<section class="arrcard myopts">` + row + (panel ? `<div class="mypanel">${panel}</div>` : '')
-    + (priv && !src ? `<p class="tip mytip">${ic('lock', 12, 2.4)}${L('Widzisz tylko Ty — nie trafi do raportów ani wydruków', 'Видишь только ты — не попадёт в отчёты и печать', 'Only you see it — not in reports or printouts')}</p>` : '') + `</section>`;
+    + (priv ? `<p class="tip mytip">${ic('lock', 12, 2.4)}${sw.length ? L('Widzą tylko: Ty, ', 'Видят только: ты, ', 'Only: you, ') + esc(swNames.join(', ')) + L(' — nie trafi do raportów ani wydruków', ' — не попадёт в отчёты и печать', ' — not in reports or printouts') : L('Widzisz tylko Ty — nie trafi do raportów ani wydruków', 'Видишь только ты — не попадёт в отчёты и печать', 'Only you see it — not in reports or printouts')}</p>` : '') + `</section>`;
 }
 // rebuilds the form: «Opis» (department note: moved to the top), the row (+ panel) after it; the topic chips and «co tydzień» leave
 // the form for their panels; the topic's own fields stay below
@@ -124,7 +136,7 @@ saveForm = function () {
   const f = F();
   if (f && MY_KINDS(f.kind)) {
     if (f.fv.priv) { if (!String(f.note || '').trim()) { f.err = L('Dodaj opis', 'Добавь описание', 'Add a description'); return render(); } f.files = []; }
-    else delete f.fv.priv;
+    else { delete f.fv.priv; delete f.fv.sw; }
     if (!f.fv.rem) delete f.fv.rem;
     else if (f.edit) { const src = myEd(f); if (src && src.f.rem !== f.fv.rem) delete f.fv.done; }
   }
@@ -132,12 +144,12 @@ saveForm = function () {
 };
 
 /* ---------- «Teraz» ---------- */
-const myDue = () => D.rec.filter(r => r.by === me && r.f && r.f.rem && !r.f.done && euMs(r.f.rem) <= today0()).sort((a, b) => euMs(a.f.rem) - euMs(b.f.rem));
+const myDue = () => D.rec.filter(r => (r.by === me || (r.mine && r.sw.includes(me))) && r.f && r.f.rem && !r.f.done && euMs(r.f.rem) <= today0()).sort((a, b) => euMs(a.f.rem) - euMs(b.f.rem));
 const _taskCardsMy = taskCards;
 taskCards = function () {
   const T = myDue().map(r => { const a = r.f.place || r.k === 'dept' ? null : anByName(r.bird), late = euMs(r.f.rem) < today0();
     return {id: 'm' + r.id, g: kGroup(r.k), i: r.mine ? 'lock' : 'pen', a, bird: r.k === 'dept' ? '' : r.f.place || r.bird, who: r.k === 'dept' ? L('Notatka', 'Заметка', 'Note') : '', sp: r.sp, myn: r, rec: r.id, late, need: true,
-      what: (r.mine ? L('Moja notatka', 'Моя заметка', 'My note') : L('Notatka', 'Заметка', 'Note')) + ' · ' + L('przypomnienie', 'напоминание', 'reminder'),
+      what: (r.mine ? (r.by === me ? L('Moja notatka', 'Моя заметка', 'My note') : L('Notatka od ', 'Заметка от ', 'Note from ') + nameOf(r.by)) : L('Notatka', 'Заметка', 'Note')) + ' · ' + L('przypomnienie', 'напоминание', 'reminder'),
       meta: r.note, meta2: fDay(r.at) + (late ? ' · ' + L('przypomnienie od ', 'напоминание с ', 'reminder since ') + fDay(euMs(r.f.rem)) : ''),
       actions: `<div class="euacts"><button class="bl-btn solid" data-mydone="${esc(r.id)}">${ic('check', 17, 2.4)}${L('Gotowe', 'Готово', 'Done')}</button>`
         + `<button class="bl-btn" data-mymove="${esc(r.id)}">${ic('clock', 17)}${L('Przypomnij jutro', 'Напомнить завтра', 'Remind tomorrow')}</button></div>`}; });
@@ -160,7 +172,7 @@ recHTML = function (r) {
 const _recDetailsMy = recDetails;
 recDetails = function (r) {
   const out = _recDetailsMy.apply(this, arguments);
-  if (r && r.mine) out.push([L('Kto widzi', 'Кто видит', 'Who sees it'), L('Tylko Ty', 'Только ты', 'Only you')]);
+  if (r && r.mine) out.push([L('Kto widzi', 'Кто видит', 'Who sees it'), r.sw.length ? myWho(r).map(x => x === me ? L('Ty', 'Ты', 'You') : nameOf(x)).join(', ') : L('Tylko Ty', 'Только ты', 'Only you')]);
   if (r && r.f && r.f.rem && r.by === me) out.push([L('Przypomnienie', 'Напоминание', 'Reminder'), r.f.done ? L('zrobione ', 'сделано ', 'done ') + fDay(r.f.done) : myRemTxt(r.f.rem)]);
   return out;
 };
@@ -169,22 +181,23 @@ recCard = function () {
   const r = D.rec.find(x => x.id === st.rec); if (!r || !r.mine) return _recCardMy.apply(this, arguments);
   const was = commentsOn; commentsOn = false; let h;
   try { h = _recCardMy.apply(this, arguments); } finally { commentsOn = was; }
-  const box = `<p class="mybanner">${ic('lock', 16, 2.2)}${L('Tylko dla Ciebie — nikt inny tego nie widzi', 'Только для тебя — больше никто этого не видит', 'Only for you — nobody else sees this')}</p>`;
+  const box = `<p class="mybanner">${ic('lock', 16, 2.2)}${r.sw.length ? L('Prywatna — widzą tylko: ', 'Приватная — видят только: ', 'Private — only: ') + esc(myWho(r).map(x => x === me ? L('Ty', 'ты', 'you') : nameOf(x)).join(', ')) : L('Tylko dla Ciebie — nikt inny tego nie widzi', 'Только для тебя — больше никто этого не видит', 'Only for you — nobody else sees this')}</p>`;
   const i = h.indexOf('<div class="scroll">'); if (i < 0) return h;
   const j = h.indexOf('>', i) + 1; return h.slice(0, j) + box + h.slice(j);
 };
 
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-myp],[data-myrem],[data-mydone],[data-mymove],[data-myopen]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-myp],[data-myrem],[data-mydone],[data-mymove],[data-myopen],[data-mysw]'); if (!b) return;
   e.preventDefault(); e.stopPropagation(); const d = b.dataset;
   if (d.myopen) { const f = F(); if (f) { f.myOpen = f.myOpen === d.myopen ? null : d.myopen; render(); } return; }
+  if (d.mysw) { const f = F(); if (f) { const l = new Set(f.fv.sw || []); l.has(d.mysw) ? l.delete(d.mysw) : l.add(d.mysw); f.fv.sw = [...l]; render(); } return; }
   if (d.myp != null) { const f = F(); if (f) { f.myTouched = 1; if (d.myp === '1') f.fv.priv = 1; else delete f.fv.priv; render(); } return; }
   if (d.myrem != null) { const f = F(); if (f) { if (d.myrem === '') delete f.fv.rem; else f.fv.rem = euDay(+d.myrem); f.myOpen = null; render(); } return; }
   const r = D.rec.find(x => x.id === (d.mydone || d.mymove)); if (!r) return;
   const f = Object.assign({}, r.f); delete f.k;
   if (d.mydone) f.done = Date.now(); else f.rem = euDay(1);
-  try { await updateRecord(r, f, r.note, r.at); toast(d.mydone ? L('Zrobione', 'Сделано', 'Done') : L('Przypomnę jutro', 'Напомню завтра', 'I will remind you tomorrow')); } catch (x) { toast(errText(x)); }
+  try { if (r.mine) myPut(myRec(must(await sb.rpc('my_note_remind', {p_id: r.id, p_done: !!d.mydone})))); else await updateRecord(r, f, r.note, r.at); toast(d.mydone ? L('Zrobione', 'Сделано', 'Done') : L('Przypomnę jutro', 'Напомню завтра', 'I will remind you tomorrow')); } catch (x) { toast(errText(x)); }
   render();
 }, true);
 document.addEventListener('change', e => {
@@ -195,7 +208,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.myrow{display:flex;flex-wrap:wrap;gap:6px}.myopt{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;white-space:nowrap}.myopt>span{overflow:hidden;text-overflow:ellipsis}.myopt[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--ink)}'
   + '.myopt.on{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}.myopt[disabled]{opacity:1}'
   + '.arrcard.myopts{display:flex;flex-direction:column;gap:10px}.arrcard.myopts>*{padding:0!important;background:none!important;border-radius:0!important}.mypanel{display:flex;flex-direction:column;gap:10px;padding-top:2px}.mypanel .bl-field{margin:0;padding:0;background:none;box-shadow:none}.mytip{display:flex;align-items:center;gap:5px;margin:0 2px}'
-  + '.bl-chips.myrems{align-items:center;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap!important;overflow:visible!important}.myrems>span:has(.eudate),.myrems>.eudate{flex:0 0 170px}.myrems .eudate{width:100%}.mylock-st{display:flex;align-items:center;gap:6px;margin:0;font-weight:700}'
+  + '.bl-chips.mywho{flex-wrap:wrap}.bl-chips.myrems{align-items:center;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap!important;overflow:visible!important}.myrems>span:has(.eudate),.myrems>.eudate{flex:0 0 170px}.myrems .eudate{width:100%}.mylock-st{display:flex;align-items:center;gap:6px;margin:0;font-weight:700}'
   + '.mylk{display:inline-flex;vertical-align:-1px;margin-left:4px;color:var(--muted,#8a968f);font-style:normal}'
   + '.mybanner{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-card);font-weight:700}'
   + '.bl-task.mynt .euacts{grid-column:1/-1}'
