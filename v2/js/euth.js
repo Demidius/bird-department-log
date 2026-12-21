@@ -125,9 +125,12 @@ const euCut = (html, from, to) => { const i = from ? html.indexOf(from) : 0, j =
 // the card's condition, the last general-condition rating, the course mark, weight over 60 days, treatment going on, injuries / symptoms of 60 days.
 function euHealth(a, now) {
   const x0 = midnight(now - 59 * DAY), out = [];
-  if (a.state) out.push([L('Stan zwierzęcia', 'Состояние животного', 'Animal condition'), a.state + (a.state_at ? ` (${fDateY(new Date(a.state_at).getTime())})` : '')]);
-  const sc = (typeof stScores === 'function' ? stScores(a) : []).sort((p, q) => q.at - p.at)[0];
-  if (sc) out.push([L('Ostatnia ocena', 'Последняя оценка', 'Last rating'), `${scSummary(sc.f)} (${fDateY(sc.at)}${sc.note ? ' — ' + sc.note : ''})`]);
+  // one line (owner, 21.12.2026: «why twice?»): «Stan zwierzęcia» in the card fills itself from the last rating, so the rating is shown
+  // there; the card's text is added only when it was written by hand (no state_rec, ids.js stateFromScore)
+  const sc = (typeof stScores === 'function' ? stScores(a) : []).sort((p, q) => q.at - p.at)[0], scT = sc ? scSummary(sc.f) : '';
+  const own = a.state && !a.state_rec && !(scT && key(scT).includes(key(a.state))) ? a.state + (a.state_at ? ` (${fDateY(new Date(a.state_at).getTime())})` : '') : '';
+  const stl = [sc ? `${scT} (${L('ocena', 'оценка', 'rating')} ${fDateY(sc.at)}${sc.note ? ' — ' + sc.note : ''})` : '', own].filter(Boolean).join('; ');
+  if (stl) out.push([L('Stan zwierzęcia', 'Состояние животного', 'Animal condition'), stl]);
   const cur = typeof crsNow === 'function' ? crsNow(a) : null, cx = cur && crsBy(cur.f.c);
   if (cx) out.push([L('Przebieg', 'Течение', 'Course'), `${cx.n} — ${L('od', 'с', 'since')} ${fDateY(cur.at)}${cur.note ? ': ' + cur.note : ''}`]);
   const wp = (typeof wcPoints === 'function' ? wcPoints(a) : []).filter(p => p.at >= x0), big = wp.length && Math.max(...wp.map(p => p.g)) >= 2000;
