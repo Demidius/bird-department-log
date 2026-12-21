@@ -29,7 +29,7 @@ function lookApply() {
   const v = lookVal(); let el = document.getElementById('lookcss');
   if (!el) { el = document.createElement('style'); el.id = 'lookcss'; document.head.appendChild(el); }
   el.textContent = `:root,[data-theme=light]{--look-orange:#c2410c}[data-theme=dark]{--look-orange:#fb923c}`
-    + `#app .spn,#app .nm-sp{color:${lookCss(v.sp)}}#app .nm-pl{color:${lookCss(v.pl)}}#app .nm-dr{color:${lookCss(v.dr)}}`
+    + `#app{--look-sp:${lookCss(v.sp)};--look-dr:${lookCss(v.dr)}}#app .spn,#app .nm-sp{color:${lookCss(v.sp)}}#app .nm-pl{color:${lookCss(v.pl)}}#app .nm-dr{color:${lookCss(v.dr)}}`
     + `#app .cal-count.recorded{color:${lookCss(v.recNum)}}#app .cal-count.recorded svg{color:${lookCss(v.recIcon)}}`
     + `#app .cal-count.expected{color:${lookCss(v.expIcon)}}`;
 }
