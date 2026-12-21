@@ -123,7 +123,7 @@ with sync_playwright() as pw:
     print("place rec:", [x for x in recs(p) if x[1] == 'env'])
 
     # 6. free note
-    click(p, "[data-fab]"); click(p, "[data-menu=free]"); click(p, '[data-fv=kind][data-i="1"]'); p.fill('[data-in=note]', 'Deratyzacja w budynku'); click(p, "[data-save]", t=500)
+    click(p, "[data-fab]"); click(p, "[data-menu=mynote]"); click(p, '[data-fv=kind][data-i="1"]'); p.fill('[data-in=note]', 'Deratyzacja w budynku'); click(p, "[data-save]", t=500)
     print("dept rec:", [x for x in recs(p) if x[1] == 'dept'])
 
     # 7. arrival of a new animal
@@ -217,7 +217,7 @@ with sync_playwright() as pw:
     print("after button:", p5.locator(".hd .sync.stale").count(), p5.evaluate("D.rec.some(r => r.note === 'Drugi')"), "| toast:", p5.inner_text("#toast"))
     click(p5, "[data-scr=cal]"); print("overflow cal:", overflow(p5)); p5.locator(".hd").screenshot(path=str(out / "n24_sync_cal.png"))
     # 18. weather in a free note: "Weather" swaps the fields; saved with a number temperature; title and details read it
-    click(p5, "[data-fab]"); click(p5, "[data-menu=free]")
+    click(p5, "[data-fab]"); click(p5, "[data-menu=mynote]")
     print("kinds order:", p5.locator("[data-fv=kind]").all_inner_texts())
     click(p5, '[data-fv=kind][data-i="5"]'); print("weather fields:", p5.locator(".tval").count(), "| weekly toggle:", p5.locator('[data-fv=rep]').count())
     click(p5, "[data-save]"); print("empty err:", p5.inner_text("#ferr"))

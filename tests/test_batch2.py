@@ -9,11 +9,11 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**CHROME, args=["--no-sandbox"])
     p = page(b)
     # free note: «Other» shown by default; closing the untouched form asks nothing
-    click(p, "[data-fab]"); click(p, "[data-menu=free]")
+    click(p, "[data-fab]"); click(p, "[data-menu=mynote]")
     print("default other:", p.locator('[data-fv=kind][data-i="4"][aria-pressed=true]').count(), "| back bar:", p.locator(".shfoot .shback").count())
     click(p, '.bl-sheet .head [data-close=add]'); print("closed without question:", p.locator(".cfbox").count() == 0 and p.locator(".bl-sheet").count() == 0)
     # each kind has its own fields; saved without leftovers of another kind; title and details read them
-    click(p, "[data-fab]"); click(p, "[data-menu=free]")
+    click(p, "[data-fab]"); click(p, "[data-menu=mynote]")
     fields = {}
     for i in range(4): click(p, f'[data-fv=kind][data-i="{i}"]'); fields[i] = sorted(set(p.locator('.formbody [data-fv]').evaluate_all("l => l.map(e => e.dataset.fv)")) - {'kind', 'rep'})
     print("fields:", fields)
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     click(p, "[data-scr=logs]"); print("journal title:", p.locator(".scroll [data-rec]").first.locator("b").first.inner_text())
     click(p, ".scroll [data-rec]"); print("card:", p.inner_text(".scroll").replace(chr(10), ' | ')[:200])
     # discard dialog labels after something is entered
-    click(p, "[data-back]"); click(p, "[data-fab]"); click(p, "[data-menu=free]"); click(p, '[data-fv=kind][data-i="0"]'); click(p, '.bl-sheet .head [data-close=add]')
+    click(p, "[data-back]"); click(p, "[data-fab]"); click(p, "[data-menu=mynote]"); click(p, '[data-fv=kind][data-i="0"]'); click(p, '.bl-sheet .head [data-close=add]')
     print("dialog buttons:", p.locator(".cfbox button").all_inner_texts()); click(p, '.cfbox [data-cf=yes]')
     # animal picker: enclosure line, sort switch, favourites
     click(p, "[data-fab]"); click(p, "[data-menu=animal]")

@@ -104,8 +104,8 @@ const saveBtn = (label, attr = 'data-save="1"') => `<p class="err" id="ferr" rol
 function stepMenu() {
   const it = [['animal', 'bird', L('Karta zwierzęcia', 'Карта животного', 'Animal card'), L('wybierz zwierzę, potem co zapisać', 'выбрать животное, потом что записать', 'pick an animal, then what to record')],
     ['places', 'home', L('Woliery', 'Вольеры', 'Enclosures'), L('wpis o wolierze lub całej grupie', 'запись про вольер или всю группу', 'record about an enclosure or the whole group')],
-    ['free', 'pen', L('Wolny wpis', 'Свободная запись', 'Free note'), L('wszystko inne: dział, dostawy, awarie', 'всё прочее: отдел, поставки, поломки', 'everything else: department, deliveries, breakdowns')],
-    ['mynote', 'book', L('Notatka', 'Заметка', 'Note'), L('dla siebie lub działu, bez zwierzęcia', 'для себя или для отдела, без животного', 'for yourself or the department, no animal')]];
+    // «Wolny wpis» became «Notatka» with topics (owner, 21.12.2026)
+    ['mynote', 'pen', L('Notatka', 'Заметка', 'Note'), L('bez zwierzęcia: dla siebie, dostawy, awarie, pogoda', 'без животного: для себя, поставки, поломки, погода', 'no animal: for yourself, deliveries, breakdowns, weather')]];
   return `<div class="scrim" data-close="add"></div><div class="dial">${it.map(([k, i, a, b]) => `<button class="dialbtn" data-menu="${k}"><span class="dic">${ic(i, 22)}</span><span><b>${a}</b><small>${b}</small></span></button>`).join('')}</div><button class="bl-fab dialx" data-close="add" aria-label="×">${ic('x', 24, 2.6)}</button>`;
 }
 function stepWho() {
@@ -224,7 +224,7 @@ function addSheet() {
   if (f.step === 'kids') { g = 'g-breed'; title = `${ic('egg', 20)}${L('Karty potomstwa', 'Карточки потомства', 'Offspring cards')}`; back = ''; body = kidsForm(); }
   if (f.step === 'form') {
     const k = f.kind, displayKind = f.feedOnly ? 'feed' : k;
-    g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? (f.fv && f.fv.nt ? L('Notatka', 'Заметка', 'Note') : L('Wolny wpis', 'Свободная запись', 'Free note')) : k === 'plan' && !f.edit ? L('Zaplanuj', 'Запланировать', 'Plan') : kName(displayKind)}`;
+    g = 'g-' + kGroup(displayKind); title = `${ic(kIcon(displayKind), 20)}${f.edit ? L('Edycja: ', 'Правка: ', 'Edit: ') : ''}${k === 'dept' ? L('Notatka', 'Заметка', 'Note') : k === 'plan' && !f.edit ? L('Zaplanuj', 'Запланировать', 'Plan') : kName(displayKind)}`;
     back = f.edit || k === 'arrive' || k === 'dept' || f.from === 'direct' ? '' : 'what';
     body = (k === 'dept' && !f.edit ? departmentPicker(f) : '') + (k === 'expo' ? moveForm() : k === 'leave' ? leaveForm() : k === 'arrive' && !f.edit ? arriveForm() : ['tstart', 'tdose'].includes(k) ? medForm() : k === 'dept' ? freeForm() : genericForm());
   }

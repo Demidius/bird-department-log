@@ -51,7 +51,7 @@ const KIND: Record<string, [string, string, string]> = {
   incub: ["Wysiadywanie", "Насиживание", "Incubation"], hatch: ["Wyklucie", "Выклев", "Hatching"], fledge: ["Opuszczenie gniazda", "Выход из гнезда", "Fledging"],
   birth: ["Poród", "Роды", "Birth"], expo: ["Przeniesienie", "Перемещение", "Transfer"], diet: ["Dieta", "Диета", "Diet"],
   env: ["Woliera / środowisko", "Вольер / среда", "Enclosure / environment"], enr: ["Trening / wzbogacenie", "Тренинг / обогащение", "Training / enrichment"],
-  leave: ["Wyjście ze stanu", "Выбытие", "Departure"], arrive: ["Przybycie", "Поступление", "Arrival"], dept: ["Wolny wpis", "Свободная запись", "Free note"],
+  leave: ["Wyjście ze stanu", "Выбытие", "Departure"], arrive: ["Przybycie", "Поступление", "Arrival"], dept: ["Notatka", "Заметка", "Note"],
   temp: ["Temperatura", "Температура", "Temperature"], feed: ["Dodatkowe karmienie", "Дополнительное кормление", "Supplemental feeding"],
   hnote: ["Notatka", "Заметка", "Note"], onote: ["Notatka", "Заметка", "Note"], bnote: ["Notatka", "Заметка", "Note"], knote: ["Notatka", "Заметка", "Note"],
   euth: ["Wniosek o eutanazję", "Заявка на эвтаназию", "Euthanasia request"], euth_x: ["Wniosek o eutanazję — zmiana", "Заявка на эвтаназию — изменение", "Euthanasia request — change"],

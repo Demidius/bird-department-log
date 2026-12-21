@@ -74,7 +74,7 @@ const KINDS = {
   enr: ['keep', 'star', () => L('Trening / wzbogacenie', 'Тренинг / обогащение', 'Training / enrichment')],
   leave: ['keep', 'x', () => L('Wyjście ze stanu', 'Выбытие', 'Departure')],
   arrive: ['keep', 'plus', () => L('Przybycie', 'Поступление', 'Arrival')],
-  dept: ['dept', 'pen', () => L('Wolny wpis', 'Свободная запись', 'Free note')]};
+  dept: ['dept', 'pen', () => L('Notatka', 'Заметка', 'Note')]};
 const kGroup = k => (KINDS[k] || KINDS.obs)[0], kIcon = k => (KINDS[k] || KINDS.obs)[1], kName = k => (KINDS[k] || KINDS.obs)[2]();
 // what can be recorded, in fixed order
 const WHAT = {health: ['injury', 'tstart', 'tdose', 'proc'], obs: ['obs', 'watch', 'score'], breed: ['mate', 'lay', 'incub', 'hatch', 'fledge', 'birth'], keep: ['expo', 'diet', 'env', 'enr', 'leave']};

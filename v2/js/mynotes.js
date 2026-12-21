@@ -1,5 +1,5 @@
 // mynotes.js — private notes and note reminders (owner, 21.12.2026).
-// «Notatka» (every category, and in the «+» menu without an animal) and «Wolny wpis» get «Tylko dla mnie»: such a note is stored in public.my_notes, which only its author
+// «Notatka» (every category, and in the «+» menu without an animal — the former «Wolny wpis») gets «Tylko dla mnie»: such a note is stored in public.my_notes, which only its author
 // can read or change (RLS, admins included; migration 20261221_my_notes.sql). The app loads them next to the records with
 // r.mine = 1, so they show in the author's journal, animal card and search like any note (with a lock), and nowhere else:
 // no comments, no photos, never in printed documents, reports or CSV exports (see myNoPriv).
@@ -81,19 +81,23 @@ genericForm = function () {
   if (i < 0) return h;
   return h.slice(0, i) + myBlock() + whenPhoto(priv) + h.slice(i + wp.length);
 };
-// «Notatka» in the «+» menu (owner, 21.12.2026): kind 'dept' with f.nt = 1 — no animal, no «Czego dotyczy», private by default.
-// «Wolny wpis» gets the same «Kto widzi» / «Przypomnij mi».
+// «Notatka» in the «+» menu (owner, 21.12.2026): the former «Wolny wpis» (kind 'dept', no animal) with its topics
+// (Gospodarka, Deratyzacja, Dostawa, Awaria, Pogoda, Inne) plus «Kto widzi» / «Przypomnij mi». From the menu f.nt = 1: private by
+// default; picking a topic other than «Inne» switches it to «Wszyscy» until the user touches the switch.
 const _freeFormMy = freeForm;
 freeForm = function () {
-  const f = F(), src = myEd(f);
-  if (!canWrite() || (src && src.by !== me)) return _freeFormMy.apply(this, arguments);
-  const priv = src ? !!src.mine : !!f.fv.priv;
-  if (f.fv.nt) return `<div class="formbody"><label class="bl-field"><span>${L('Opis', 'Описание', 'Description')}</span>${area('note', f.note, '', 4)}</label>${myBlock()}${whenPhoto(priv)}</div>${saveBtn()}`;
-  const h = _freeFormMy.apply(this, arguments), wp = whenPhoto(), i = h.lastIndexOf(wp);
+  const f = F(), src = myEd(f), h = _freeFormMy.apply(this, arguments);
+  if (!canWrite() || (src && src.by !== me)) return h;
+  const priv = src ? !!src.mine : !!f.fv.priv, wp = whenPhoto(), i = h.lastIndexOf(wp);
   return i < 0 ? h : h.slice(0, i) + myBlock() + whenPhoto(priv) + h.slice(i + wp.length);
 };
 const _recTitleMy = recTitle;
-recTitle = function (r) { return r && r.k === 'dept' && r.f && r.f.nt ? L('Notatka', 'Заметка', 'Note') : _recTitleMy.apply(this, arguments); };
+recTitle = function (r) { return r && r.k === 'dept' && r.f && (r.f.kind == null || r.f.kind === DEPT_OTHER) ? L('Notatka', 'Заметка', 'Note') : _recTitleMy.apply(this, arguments); };
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-fv="kind"]'), f = F();
+  if (!b || !f || f.kind !== 'dept' || !f.fv.nt || f.edit || f.myTouched) return;
+  setTimeout(() => { const g = F(); if (g !== f) return; const k = f.fv.kind; if (k != null && k !== DEPT_OTHER) delete f.fv.priv; else f.fv.priv = 1; render(); }, 0);
+});
 const _saveFormMy = saveForm;
 saveForm = function () {
   const f = F();
@@ -153,7 +157,7 @@ recCard = function () {
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-myp],[data-myrem],[data-mydone],[data-mymove]'); if (!b) return;
   e.preventDefault(); e.stopPropagation(); const d = b.dataset;
-  if (d.myp != null) { const f = F(); if (f) { if (d.myp === '1') f.fv.priv = 1; else delete f.fv.priv; render(); } return; }
+  if (d.myp != null) { const f = F(); if (f) { f.myTouched = 1; if (d.myp === '1') f.fv.priv = 1; else delete f.fv.priv; render(); } return; }
   if (d.myrem != null) { const f = F(); if (f) { if (d.myrem === '') delete f.fv.rem; else f.fv.rem = euDay(+d.myrem); render(); } return; }
   const r = D.rec.find(x => x.id === (d.mydone || d.mymove)); if (!r) return;
   const f = Object.assign({}, r.f); delete f.k;
@@ -172,3 +176,9 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.mybanner{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-card);font-weight:700}'
   + '.bl-task.mynt .euacts{grid-column:1/-1}'
   + '</style>');
+// a private note has no reminder row for colleagues (notify.js): they could not open it
+addEventListener('DOMContentLoaded', () => {
+  if (typeof ntfCardBlock !== 'function') return;
+  const _ntfCardBlockMy = ntfCardBlock;
+  ntfCardBlock = function (k, id) { const r = k === 'rec' && D.rec.find(x => x.id === id); return r && r.mine ? '' : _ntfCardBlockMy.apply(this, arguments); };
+});
