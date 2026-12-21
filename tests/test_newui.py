@@ -123,7 +123,7 @@ with sync_playwright() as pw:
     print("place rec:", [x for x in recs(p) if x[1] == 'env'])
 
     # 6. free note
-    click(p, "[data-fab]"); click(p, "[data-menu=mynote]"); click(p, '[data-fv=kind][data-i="1"]'); p.fill('[data-in=note]', 'Deratyzacja w budynku'); click(p, "[data-save]", t=500)
+    click(p, "[data-fab]"); click(p, "[data-menu=mynote]"); click(p, '[data-myopen=topic]'); click(p, '[data-fv=kind][data-i="1"]'); p.fill('[data-in=note]', 'Deratyzacja w budynku'); click(p, "[data-save]", t=500)
     print("dept rec:", [x for x in recs(p) if x[1] == 'dept'])
 
     # 7. arrival of a new animal
@@ -218,15 +218,15 @@ with sync_playwright() as pw:
     click(p5, "[data-scr=cal]"); print("overflow cal:", overflow(p5)); p5.locator(".hd").screenshot(path=str(out / "n24_sync_cal.png"))
     # 18. weather in a free note: "Weather" swaps the fields; saved with a number temperature; title and details read it
     click(p5, "[data-fab]"); click(p5, "[data-menu=mynote]")
-    print("kinds order:", p5.locator("[data-fv=kind]").all_inner_texts())
-    click(p5, '[data-fv=kind][data-i="5"]'); print("weather fields:", p5.locator(".tval").count(), "| weekly toggle:", p5.locator('[data-fv=rep]').count())
+    click(p5, '[data-myopen=topic]'); print("kinds order:", p5.locator("[data-fv=kind]").all_inner_texts())
+    click(p5, '[data-fv=kind][data-i="5"]'); click(p5, '[data-myopen=rem]'); print("weather fields:", p5.locator(".tval").count(), "| weekly toggle:", p5.locator('[data-fv=rep]').count())
     click(p5, "[data-save]"); print("empty err:", p5.inner_text("#ferr"))
     p5.fill(".tval", "3"); click(p5, "[data-tsign]"); click(p5, '[data-fv=sky][data-i="2"]'); click(p5, '[data-fv=prec][data-i="4"]'); click(p5, '[data-fv=prec][data-i="3"]'); click(p5, '[data-fv=wind][data-i="2"]')
     shot(p5, "n25_weather"); click(p5, "[data-save]", t=600)
     print("weather f:", p5.evaluate("__mock.db.records.filter(r => r.f && r.f.kind === 5).map(r => [r.type, r.bird, r.f])"))
     click(p5, "[data-scr=logs]"); print("journal title:", p5.locator(".scroll [data-rec]").first.inner_text().replace(chr(10), ' | '))
     click(p5, ".scroll [data-rec]"); shot(p5, "n26_weather_card"); print("card:", p5.inner_text(".scroll").replace(chr(10), ' | ')[:260])
-    click(p5, "[data-editrec]"); click(p5, '[data-fv=kind][data-i="1"]'); print("switched, weather fields:", p5.locator(".tval").count()); click(p5, "[data-save]", t=500)
+    click(p5, "[data-editrec]"); click(p5, '[data-myopen=topic]'); click(p5, '[data-fv=kind][data-i="1"]'); print("switched, weather fields:", p5.locator(".tval").count()); click(p5, "[data-save]", t=500)
     print("after switch:", p5.evaluate("__mock.db.records.filter(r => r.f && r.f.k === 'dept').map(r => r.f).pop()"))
     # 19. group without an exact count: arrival with the toggle and an estimate; the card and the list read it; the edit can switch it off
     click(p5, "[data-back]"); click(p5, "[data-scr=more]"); click(p5, "[data-scr=animals]"); click(p5, "[data-arrive]")

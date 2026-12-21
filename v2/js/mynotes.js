@@ -58,44 +58,65 @@ dropRecord = async function (id) {
 
 /* ---------- the form ---------- */
 const myRemTxt = s => { const d = euMs(s); return d === today0() ? L('dziś', 'сегодня', 'today') : d === today0() + DAY ? L('jutro', 'завтра', 'tomorrow') : fDay(d); };
-function myBlock() {
-  const f = F(), v = f.fv, src = myEd(f), lockEd = !!src;
-  const priv = lockEd ? !!src.mine : !!v.priv;
-  const chip = (n, t) => `<button type="button" class="bl-chip phrase" data-myrem="${n}" aria-pressed="${n === '' ? !v.rem : v.rem === euDay(+n)}">${t}</button>`;
-  const other = v.rem && ![1, 3, 7].some(n => v.rem === euDay(n)) ? v.rem : '';
-  return `<div class="bl-field mynote"><span>${L('Kto widzi', 'Кто видит', 'Who sees it')}</span>`
-    + (lockEd ? `<p class="mylock-st">${ic(priv ? 'lock' : 'unlock', 16, 2.2)}${priv ? L('Tylko Ty', 'Только ты', 'Only you') : L('Wszyscy w dziale', 'Все в отделе', 'Everyone in the department')}</p>`
-      : `<div class="seg2 mypriv"><button type="button" data-myp="0" aria-pressed="${!priv}">${ic('unlock', 15, 2.2)}${L('Wszyscy', 'Все', 'Everyone')}</button><button type="button" data-myp="1" aria-pressed="${priv}">${ic('lock', 15, 2.2)}${L('Tylko dla mnie', 'Только для меня', 'Only me')}</button></div>`)
-    + (priv ? `<p class="tip">${L('Nikt poza Tobą jej nie zobaczy — także w raportach i wydrukach. Bez zdjęć i komentarzy.', 'Никто, кроме тебя, её не увидит — и в отчётах, и в печати. Без фото и комментариев.', 'Nobody but you will see it — not in reports or printouts either. No photos or comments.')}</p>` : '')
-    + `</div><div class="bl-field mynote"><span>${L('Przypomnij mi', 'Напомнить мне', 'Remind me')}</span><div class="bl-chips myrems">${chip('', L('Nie', 'Нет', 'No'))}${chip('1', L('Jutro', 'Завтра', 'Tomorrow'))}${chip('3', L('Za 3 dni', 'Через 3 дня', 'In 3 days'))}${chip('7', L('Za tydzień', 'Через неделю', 'In a week'))}`
-    + `<input type="date" class="inp eudate${other ? ' on' : ''}" data-myremd="1" min="${euDay(1)}" value="${esc(other)}" aria-label="${L('Inna data', 'Другая дата', 'Another date')}"></div>`
-    + (v.rem ? `<p class="tip">${L('Pokaże się w «Teraz» tylko u Ciebie od: ', 'Появится в «Сейчас» только у тебя с: ', 'Shows in «Now» only for you from: ')}${esc(myRemTxt(v.rem))}</p>` : '') + `</div>`;
+// Compact (owner, 21.12.2026): «Opis» first, then one row of buttons — «Temat» (department note), «Tylko ja / Wszyscy» (one tap),
+// «Przypomnij» — «Temat» and «Przypomnij» open their options under the row (f.myOpen), a choice closes them.
+const myIsPriv = f => { const src = myEd(f); return src ? !!src.mine : !!f.fv.priv; };
+function myRow(topicEl, repEl) {
+  const f = F(), v = f.fv, src = myEd(f), priv = myIsPriv(f), open = f.myOpen || '';
+  const k = v.kind, tname = f.kind === 'dept' && k != null && k !== DEPT_OTHER ? OPT.dept()[k] : '';
+  const remTxt = v.rem ? myRemTxt(v.rem) : v.rep ? L('co tydzień', 'каждую неделю', 'weekly') : '';
+  const btn = (attr, on, icon, txt, exp) => `<button type="button" class="bl-btn myopt${on ? ' on' : ''}" ${attr}${exp == null ? '' : ` aria-expanded="${exp}"`}>${ic(icon, 16, 2.2)}<span>${esc(txt)}</span></button>`;
+  const row = `<div class="myrow">`
+    + (topicEl ? btn('data-myopen="topic"', !!tname, 'tag', tname || L('Temat', 'Тема', 'Topic'), open === 'topic') : '')
+    + (src ? btn('disabled', priv, priv ? 'lock' : 'unlock', priv ? L('Tylko ja', 'Только я', 'Only me') : L('Wszyscy', 'Все', 'Everyone'))
+      : btn(`data-myp="${priv ? 0 : 1}" aria-pressed="${priv}" title="${priv ? L('Widzisz tylko Ty — także nie trafi do raportów i wydruków', 'Видишь только ты — не попадёт и в отчёты, и в печать', 'Only you see it — not in reports or printouts either') : L('Widzą wszyscy w dziale', 'Видят все в отделе', 'Everyone in the department sees it')}"`, priv, priv ? 'lock' : 'unlock', priv ? L('Tylko ja', 'Только я', 'Only me') : L('Wszyscy', 'Все', 'Everyone')))
+    + btn('data-myopen="rem"', !!remTxt, 'clock', remTxt || L('Przypomnij', 'Напомнить', 'Remind'), open === 'rem') + `</div>`;
+  let panel = '';
+  if (open === 'topic' && topicEl) panel = topicEl.outerHTML;
+  if (open === 'rem') {
+    const chip = (n, t) => `<button type="button" class="bl-chip phrase" data-myrem="${n}" aria-pressed="${n === '' ? !v.rem : v.rem === euDay(+n)}">${t}</button>`;
+    const other = v.rem && ![1, 3, 7].some(n => v.rem === euDay(n)) ? v.rem : '';
+    panel = `<div class="bl-field"><span>${L('Przypomnij mi w «Teraz»', 'Напомнить мне в «Сейчас»', 'Remind me in «Now»')}</span><div class="bl-chips myrems">${chip('', L('Nie', 'Нет', 'No'))}${chip('1', L('Jutro', 'Завтра', 'Tomorrow'))}${chip('3', L('Za 3 dni', 'Через 3 дня', 'In 3 days'))}${chip('7', L('Za tydzień', 'Через неделю', 'In a week'))}`
+      + `<input type="date" class="inp eudate${other ? ' on' : ''}" data-myremd="1" min="${euDay(1)}" value="${esc(other)}" aria-label="${L('Inna data', 'Другая дата', 'Another date')}"></div></div>` + (repEl ? repEl.outerHTML : '');
+  }
+  return `<section class="arrcard myopts">` + row + (panel ? `<div class="mypanel">${panel}</div>` : '')
+    + (priv && !src ? `<p class="tip mytip">${ic('lock', 12, 2.4)}${L('Widzisz tylko Ty — nie trafi do raportów ani wydruków', 'Видишь только ты — не попадёт в отчёты и печать', 'Only you see it — not in reports or printouts')}</p>` : '') + `</section>`;
 }
+// rebuilds the form: «Opis» (department note: moved to the top), the row (+ panel) after it; the topic chips and «co tydzień» leave
+// the form for their panels; the topic's own fields stay below
+function myCompact(h, dept) {
+  const t = document.createElement('template'); t.innerHTML = h;
+  const body = t.content.querySelector('.formbody'); if (!body) return h;
+  const kids = [...body.children], opis = kids.find(e => e.matches('label.bl-field') && e.querySelector('[data-in="note"]'));
+  if (!opis) return h;
+  const topic = dept ? kids.find(e => e.querySelector && e.querySelector('[data-fv="kind"]')) : null, rep = dept ? body.querySelector('[data-fv="rep"]') : null;
+  if (topic) topic.remove(); if (rep) rep.remove();
+  if (dept) body.insertBefore(opis, body.firstChild);
+  opis.insertAdjacentHTML('afterend', myRow(topic, rep));
+  const wp = body.querySelector('[data-fphoto]'); if (myIsPriv(F()) && wp) { const t2 = document.createElement('template'); t2.innerHTML = whenPhoto(true); const old = wp.closest('.bl-row'); if (old && t2.content.firstElementChild) old.replaceWith(t2.content.firstElementChild); }
+  return t.innerHTML;
+}
+const myFormOk = f => f && canWrite() && !(myEd(f) && myEd(f).by !== me);
 const _genericFormMy = genericForm;
 genericForm = function () {
   const f = F(), h = _genericFormMy.apply(this, arguments);
-  if (!f || !MY_KINDS(f.kind) || !canWrite()) return h;
-  const src = myEd(f);
-  if (src && src.by !== me) return h;
-  const priv = src ? !!src.mine : !!f.fv.priv, wp = whenPhoto(), i = h.lastIndexOf(wp);
-  if (i < 0) return h;
-  return h.slice(0, i) + myBlock() + whenPhoto(priv) + h.slice(i + wp.length);
+  return f && MY_KINDS(f.kind) && myFormOk(f) ? myCompact(h, false) : h;
 };
 // «Notatka» in the «+» menu (owner, 21.12.2026): the former «Wolny wpis» (kind 'dept', no animal) with its topics
 // (Gospodarka, Deratyzacja, Dostawa, Awaria, Pogoda, Inne) plus «Kto widzi» / «Przypomnij mi». From the menu f.nt = 1: private by
 // default; picking a topic other than «Inne» switches it to «Wszyscy» until the user touches the switch.
 const _freeFormMy = freeForm;
 freeForm = function () {
-  const f = F(), src = myEd(f), h = _freeFormMy.apply(this, arguments);
-  if (!canWrite() || (src && src.by !== me)) return h;
-  const priv = src ? !!src.mine : !!f.fv.priv, wp = whenPhoto(), i = h.lastIndexOf(wp);
-  return i < 0 ? h : h.slice(0, i) + myBlock() + whenPhoto(priv) + h.slice(i + wp.length);
+  const f = F(), h = _freeFormMy.apply(this, arguments);
+  return myFormOk(f) ? myCompact(h, true) : h;
 };
 const _recTitleMy = recTitle;
 recTitle = function (r) { return r && r.k === 'dept' && r.f && (r.f.kind == null || r.f.kind === DEPT_OTHER) ? L('Notatka', 'Заметка', 'Note') : _recTitleMy.apply(this, arguments); };
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fv="kind"]'), f = F();
-  if (!b || !f || f.kind !== 'dept' || !f.fv.nt || f.edit || f.myTouched) return;
+  if (!b || !f || f.kind !== 'dept') return;
+  if (f.myOpen === 'topic') setTimeout(() => { if (F() === f) { f.myOpen = null; render(); } }, 0);
+  if (!f.fv.nt || f.edit || f.myTouched) return;
   setTimeout(() => { const g = F(); if (g !== f) return; const k = f.fv.kind; if (k != null && k !== DEPT_OTHER) delete f.fv.priv; else f.fv.priv = 1; render(); }, 0);
 });
 const _saveFormMy = saveForm;
@@ -155,10 +176,11 @@ recCard = function () {
 
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-myp],[data-myrem],[data-mydone],[data-mymove]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-myp],[data-myrem],[data-mydone],[data-mymove],[data-myopen]'); if (!b) return;
   e.preventDefault(); e.stopPropagation(); const d = b.dataset;
+  if (d.myopen) { const f = F(); if (f) { f.myOpen = f.myOpen === d.myopen ? null : d.myopen; render(); } return; }
   if (d.myp != null) { const f = F(); if (f) { f.myTouched = 1; if (d.myp === '1') f.fv.priv = 1; else delete f.fv.priv; render(); } return; }
-  if (d.myrem != null) { const f = F(); if (f) { if (d.myrem === '') delete f.fv.rem; else f.fv.rem = euDay(+d.myrem); render(); } return; }
+  if (d.myrem != null) { const f = F(); if (f) { if (d.myrem === '') delete f.fv.rem; else f.fv.rem = euDay(+d.myrem); f.myOpen = null; render(); } return; }
   const r = D.rec.find(x => x.id === (d.mydone || d.mymove)); if (!r) return;
   const f = Object.assign({}, r.f); delete f.k;
   if (d.mydone) f.done = Date.now(); else f.rem = euDay(1);
@@ -167,10 +189,12 @@ document.addEventListener('click', async e => {
 }, true);
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.myremd) return;
-  const f = F(); if (!f) return; if (t.value) f.fv.rem = t.value; else delete f.fv.rem; render();
+  const f = F(); if (!f) return; if (t.value) { f.fv.rem = t.value; f.myOpen = null; } else delete f.fv.rem; render();
 });
 document.head.insertAdjacentHTML('beforeend', '<style>'
-  + '.mypriv{display:flex}.mypriv button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}'
+  + '.myrow{display:flex;flex-wrap:wrap;gap:6px}.myopt{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;white-space:nowrap}.myopt>span{overflow:hidden;text-overflow:ellipsis}.myopt[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--ink)}'
+  + '.myopt.on{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}.myopt[disabled]{opacity:1}'
+  + '.arrcard.myopts{display:flex;flex-direction:column;gap:10px}.arrcard.myopts>*{padding:0!important;background:none!important;border-radius:0!important}.mypanel{display:flex;flex-direction:column;gap:10px;padding-top:2px}.mypanel .bl-field{margin:0;padding:0;background:none;box-shadow:none}.mytip{display:flex;align-items:center;gap:5px;margin:0 2px}'
   + '.bl-chips.myrems{align-items:center;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap!important;overflow:visible!important}.myrems>span:has(.eudate),.myrems>.eudate{flex:0 0 170px}.myrems .eudate{width:100%}.mylock-st{display:flex;align-items:center;gap:6px;margin:0;font-weight:700}'
   + '.mylk{display:inline-flex;vertical-align:-1px;margin-left:4px;color:var(--muted,#8a968f);font-style:normal}'
   + '.mybanner{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-card);font-weight:700}'

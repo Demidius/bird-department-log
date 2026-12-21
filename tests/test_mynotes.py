@@ -9,10 +9,11 @@ with sync_playwright() as pw:
     p.locator('[data-add=an]').first.click(); p.wait_for_timeout(200)
     p.locator('[data-kwcat=health]').click(); p.wait_for_timeout(150)
     p.locator('.kwopen [data-kind=hnote]').click(); p.wait_for_timeout(200)
-    assert p.locator('[data-myp]').count() == 2 and p.locator('[data-myrem]').count() == 4
+    assert p.locator('[data-myp]').count() == 1 and p.locator('[data-myrem]').count() == 0 and p.locator('[data-myopen=rem]').count() == 1
+    click(p, '[data-myopen=rem]', t=150); assert p.locator('[data-myrem]').count() == 4; click(p, '[data-myopen=rem]', t=150); assert p.locator('.mypanel').count() == 0
     assert p.locator('[data-fphoto]').count() >= 1
     click(p, '[data-myp="1"]', t=150); assert p.locator('[data-fphoto]').count() == 0, 'no photos for a private note'
-    click(p, '[data-myrem="3"]', t=150); assert 'tylko u Ciebie' in p.inner_text('#app')
+    click(p, '[data-myopen=rem]', t=150); click(p, '[data-myrem="3"]', t=150); assert p.locator('.mypanel').count() == 0 and p.locator('[data-myopen=rem].on').count() == 1
     shot(p, 'mynotes-form')
     p.fill('textarea[data-in=note]', 'Sekretna notatka 123'); click(p, '[data-save]', t=600)
     r = p.evaluate("D.rec.find(r => r.note === 'Sekretna notatka 123')")
@@ -38,11 +39,11 @@ with sync_playwright() as pw:
     # a shared note with a reminder: in records, the card only for me
     p.evaluate("id => go({scr: 'card', ani: id})", a0); p.wait_for_timeout(300); p.locator('[data-add=an]').first.click(); p.wait_for_timeout(200)
     p.locator('[data-kwcat=obs]').click(); p.wait_for_timeout(150); p.locator('.kwopen [data-kind=onote]').click(); p.wait_for_timeout(200)
-    click(p, '[data-myrem="1"]', t=150); p.fill('textarea[data-in=note]', 'Wspólna z przypomnieniem'); click(p, '[data-save]', t=600)
+    click(p, '[data-myopen=rem]', t=150); click(p, '[data-myrem="1"]', t=150); p.fill('textarea[data-in=note]', 'Wspólna z przypomnieniem'); click(p, '[data-save]', t=600)
     s = p.evaluate("__mock.db.records.find(x => x.note === 'Wspólna z przypomnieniem')"); assert s and s['f']['rem'] == p.evaluate("euDay(1)") and not s['f'].get('priv'), s
     # edit keeps it private (who sees it is fixed), delete removes it from my_notes
     p.evaluate("id => openEdit(D.rec.find(x => x.id === id))", r['id']); p.evaluate("render()"); p.wait_for_timeout(300)
-    assert 'Tylko Ty' in p.inner_text('#app') and p.locator('[data-myp]').count() == 0
+    assert 'Tylko ja' in p.inner_text('#app') and p.locator('[data-myp]').count() == 0 and p.locator('.myopt[disabled]').count() == 1
     p.fill('textarea[data-in=note]', 'Sekretna notatka 456'); click(p, '[data-save]', t=600)
     assert p.evaluate("__mock.db.my_notes[0].note") == 'Sekretna notatka 456' and p.evaluate("__mock.db.my_notes[0].f.priv") == 1
     p.evaluate("id => dropRecord(id)", r['id']); p.wait_for_timeout(200)
@@ -50,8 +51,8 @@ with sync_playwright() as pw:
     # «Notatka» in the «+» menu: no animal, private by default; a department note when switched to «Wszyscy»
     p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(200); click(p, '[data-fab]', t=250)
     assert p.locator('[data-menu=mynote]').count() == 1; shot(p, 'mynotes-menu'); click(p, '[data-menu=mynote]', t=250)
-    t = p.inner_text('#app'); assert 'Notatka' in t and 'czego dotyczy' in t.lower() and p.locator('[data-myp="1"][aria-pressed=true]').count() == 1, t[:300]
-    shot(p, 'mynotes-free'); p.fill('textarea[data-in=note]', 'Kupić rękawiczki'); click(p, '[data-myrem="7"]', t=150); click(p, '[data-save]', t=600)
+    t = p.inner_text('#app'); assert 'Notatka' in t and 'czego dotyczy' not in t.lower() and p.locator('[data-myp][aria-pressed=true]').count() == 1 and p.locator('[data-myopen=topic]').count() == 1, t[:300]
+    shot(p, 'mynotes-free'); p.fill('textarea[data-in=note]', 'Kupić rękawiczki'); click(p, '[data-myopen=rem]', t=150); assert p.locator('.mypanel [data-fv=rep]').count() == 1; click(p, '[data-myrem="7"]', t=150); click(p, '[data-save]', t=600)
     m = p.evaluate("__mock.db.my_notes.find(x => x.note === 'Kupić rękawiczki')"); assert m and m['f']['nt'] == 1 and m['f']['k'] == 'dept' and m['bird'] == '—', m
     assert p.evaluate("recTitle(D.rec.find(x => x.note === 'Kupić rękawiczki'))") == 'Notatka'
     click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myp="0"]', t=150)
@@ -59,12 +60,14 @@ with sync_playwright() as pw:
     d = p.evaluate("__mock.db.records.find(x => x.note === 'Zebranie działu w piątek')"); assert d and d['f']['k'] == 'dept' and d['f']['nt'] == 1 and not d['f'].get('priv'), d
     # a topic other than «Inne» makes it a department note (until the switch is touched)
     click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); assert p.locator('[data-menu=free]').count() == 0
-    click(p, '[data-fv=kind][data-i="3"]', t=250); assert p.locator('[data-myp="0"][aria-pressed=true]').count() == 1
+    click(p, '[data-myopen=topic]', t=150); assert 'czego dotyczy' in p.inner_text('#app').lower(); shot(p, 'mynotes-topic')
+    click(p, '[data-fv=kind][data-i="3"]', t=250); assert p.locator('[data-myp][aria-pressed=false]').count() == 1 and p.locator('.mypanel').count() == 0 and 'Awaria' in p.locator('[data-myopen=topic]').inner_text()
+    shot(p, 'mynotes-awaria')
     p.fill('textarea[data-in=note]', 'Cieknie kran w kuchni'); click(p, '[data-save]', t=600)
     w = p.evaluate("__mock.db.records.find(x => x.note === 'Cieknie kran w kuchni')"); assert w and w['f']['kind'] == 3 and not w['f'].get('priv'), w
     assert p.evaluate("recTitle(D.rec.find(x => x.note === 'Cieknie kran w kuchni'))").startswith('Awaria')
-    click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myp="1"]', t=150); click(p, '[data-fv=kind][data-i="2"]', t=250)
-    assert p.locator('[data-myp="1"][aria-pressed=true]').count() == 1, 'the switch the user touched stays'
+    click(p, '[data-fab]', t=250); click(p, '[data-menu=mynote]', t=250); click(p, '[data-myp="0"]', t=150); click(p, '[data-myp="1"]', t=150); click(p, '[data-myopen=topic]', t=150); click(p, '[data-fv=kind][data-i="2"]', t=250)
+    assert p.locator('[data-myp][aria-pressed=true]').count() == 1, 'the switch the user touched stays'
     p.evaluate("st.add = null; render()")
     # someone else's private note never reaches me — admin included
     assert p.evaluate("D.prof.get(me).role") == 'admin'

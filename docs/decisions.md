@@ -82,3 +82,4 @@
 - **Notatka tylko dla mnie + przypomnienie (21.12.2026)**: w «Notatka» i «Wolny wpis» — «Tylko dla mnie» (widzi tylko autor: dziennik, karta, «Teraz»; nikt inny, także admin; nie trafia do raportów, wydruków, eksportów; bez zdjęć i komentarzy) i «Przypomnij mi» (jutro / 3 dni / tydzień / data) — karta w «Teraz» tylko u autora do «Gotowe».
 - **«Notatka» w menu «+» (21.12.2026)**: obok «Wolny wpis» — notatka bez zwierzęcia, dla siebie (domyślnie) lub dla działu, z przypomnieniem.
 - **«Wolny wpis» → «Notatka» z tematami (21.12.2026)**: w menu «+» jedna «Notatka» bez zwierzęcia; tematy dawnego wolnego wpisu (Gospodarka, Deratyzacja, Dostawa, Awaria, Pogoda, Inne). Bez tematu — domyślnie «Tylko dla mnie»; z tematem — «Wszyscy».
+- **Notatka — kompaktowo (21.12.2026)**: pod opisem jeden rząd przycisków «Temat» · «Tylko ja / Wszyscy» · «Przypomnij»; tematy i terminy otwierają się po naciśnięciu.
