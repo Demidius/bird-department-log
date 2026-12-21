@@ -66,6 +66,7 @@ const myRemTxt = s => { const d = euMs(s); return d === today0() ? L('dziś', '�
 // Compact (owner, 21.12.2026): «Opis» first, then one row of buttons — «Temat» (department note), «Tylko ja / Wszyscy» (one tap),
 // «Przypomnij» — «Temat» and «Przypomnij» open their options under the row (f.myOpen), a choice closes them.
 const myIsPriv = f => { const src = myEd(f); return src ? !!src.mine : !!f.fv.priv; };
+let myRem = {btn: '', panel: ''};
 function myRow(topicEl, repEl) {
   const f = F(), v = f.fv, src = myEd(f), priv = myIsPriv(f), open = f.myOpen || '';
   if (src && src.mine && v.sw === undefined) v.sw = (src.sw || []).slice();
@@ -78,7 +79,9 @@ function myRow(topicEl, repEl) {
     + (src ? btn('disabled', priv, priv ? 'lock' : 'unlock', priv ? (sw.length ? L('Wybrane osoby', 'Выбранные люди', 'Chosen people') : L('Tylko ja', 'Только я', 'Only me')) : L('Wszyscy', 'Все', 'Everyone'))
       : btn(`data-myp="${priv ? 0 : 1}" aria-pressed="${priv}" title="${priv ? L('Widzisz tylko Ty — także nie trafi do raportów i wydruków', 'Видишь только ты — не попадёт и в отчёты, и в печать', 'Only you see it — not in reports or printouts either') : L('Widzą wszyscy w dziale', 'Видят все в отделе', 'Everyone in the department sees it')}"`, priv, priv ? 'lock' : 'unlock', priv ? (sw.length ? L('Wybrane osoby', 'Выбранные люди', 'Chosen people') : L('Tylko ja', 'Только я', 'Only me')) : L('Wszyscy', 'Все', 'Everyone')))
     + (priv && (!src || src.by === me) ? btn('data-myopen="who"', !!sw.length, 'users', sw.length ? (swNames.length > 2 ? swNames.slice(0, 2).join(', ') + ' +' + (swNames.length - 2) : swNames.join(', ')) : L('Dodaj osoby', 'Добавить людей', 'Add people'), open === 'who') : '')
-    + btn('data-myopen="rem"', !!remTxt, 'clock', remTxt || L('Przypomnij', 'Напомнить', 'Remind'), open === 'rem') + `</div>`;
+    + `</div>`;
+  // «Przypomnij» sits in the time row (owner, 21.12.2026): see myCompact
+  myRem = {btn: btn('data-myopen="rem"', !!remTxt, 'clock', remTxt || L('Przypomnij', 'Напомнить', 'Remind'), open === 'rem'), panel: ''};
   let panel = '';
   if (open === 'topic' && topicEl) panel = topicEl.outerHTML;
   if (open === 'who' && priv) {
@@ -88,7 +91,7 @@ function myRow(topicEl, repEl) {
   if (open === 'rem') {
     const chip = (n, t) => `<button type="button" class="bl-chip phrase" data-myrem="${n}" aria-pressed="${n === '' ? !v.rem : v.rem === euDay(+n)}">${t}</button>`;
     const other = v.rem && ![1, 3, 7].some(n => v.rem === euDay(n)) ? v.rem : '';
-    panel = `<div class="bl-field"><span>${L('Przypomnij mi w «Teraz»', 'Напомнить мне в «Сейчас»', 'Remind me in «Now»')}</span><div class="bl-chips myrems">${chip('', L('Nie', 'Нет', 'No'))}${chip('1', L('Jutro', 'Завтра', 'Tomorrow'))}${chip('3', L('Za 3 dni', 'Через 3 дня', 'In 3 days'))}${chip('7', L('Za tydzień', 'Через неделю', 'In a week'))}`
+    myRem.panel = `<div class="bl-field"><span>${L('Przypomnij mi w «Teraz»', 'Напомнить мне в «Сейчас»', 'Remind me in «Now»')}</span><div class="bl-chips myrems">${chip('', L('Nie', 'Нет', 'No'))}${chip('1', L('Jutro', 'Завтра', 'Tomorrow'))}${chip('3', L('Za 3 dni', 'Через 3 дня', 'In 3 days'))}${chip('7', L('Za tydzień', 'Через неделю', 'In a week'))}`
       + `<input type="date" class="inp eudate${other ? ' on' : ''}" data-myremd="1" min="${euDay(1)}" value="${esc(other)}" aria-label="${L('Inna data', 'Другая дата', 'Another date')}"></div></div>` + (repEl ? repEl.outerHTML : '');
   }
   return `<section class="arrcard myopts">` + row + (panel ? `<div class="mypanel">${panel}</div>` : '')
@@ -106,6 +109,13 @@ function myCompact(h, dept) {
   if (dept) body.insertBefore(opis, body.firstChild);
   opis.insertAdjacentHTML('afterend', myRow(topic, rep));
   const wp = body.querySelector('[data-fphoto]'); if (myIsPriv(F()) && wp) { const t2 = document.createElement('template'); t2.innerHTML = whenPhoto(true); const old = wp.closest('.bl-row'); if (old && t2.content.firstElementChild) old.replaceWith(t2.content.firstElementChild); }
+  // the time row gets «Przypomnij»; its options open under it, in the same frame
+  const at = body.querySelector('[data-atpick],[data-showat],[data-in="at"]'), trow = at && at.closest('.bl-row');
+  if (trow && myRem.btn) {
+    trow.classList.add('mytrow'); const cell = [...trow.children].find(e => e.contains(at)) || at; cell.insertAdjacentHTML('afterend', myRem.btn);
+    const sec = document.createElement('section'); sec.className = 'arrcard myopts mytime'; trow.before(sec); sec.append(trow);
+    if (myRem.panel) sec.insertAdjacentHTML('beforeend', `<div class="mypanel">${myRem.panel}</div>`);
+  } else if (myRem.btn) { const row = body.querySelector('.myrow'); if (row) { row.insertAdjacentHTML('beforeend', myRem.btn); if (myRem.panel) row.insertAdjacentHTML('afterend', `<div class="mypanel">${myRem.panel}</div>`); } }
   return t.innerHTML;
 }
 const myFormOk = f => f && canWrite() && !(myEd(f) && myEd(f).by !== me);
@@ -207,7 +217,7 @@ document.addEventListener('change', e => {
 document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.myrow{display:flex;flex-wrap:wrap;gap:6px}.myopt{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;white-space:nowrap}.myopt>span{overflow:hidden;text-overflow:ellipsis}.myopt[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--ink)}'
   + '.myopt.on{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}.myopt[disabled]{opacity:1}'
-  + '.arrcard.myopts{display:flex;flex-direction:column;gap:10px}.arrcard.myopts>*{padding:0!important;background:none!important;border-radius:0!important}.mypanel{display:flex;flex-direction:column;gap:10px;padding-top:2px}.mypanel .bl-field{margin:0;padding:0;background:none;box-shadow:none}.mytip{display:flex;align-items:center;gap:5px;margin:0 2px}'
+  + '.arrcard.myopts{display:flex;flex-direction:column;gap:10px}.bl-row.mytrow{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.mytrow>*{min-width:0;width:auto!important;margin:0!important}.mytrow .atwrap{display:flex}.mytrow .atwrap>.atbtn{flex:1;min-width:0}.arrcard.myopts>*{padding:0!important;background:none!important;border-radius:0!important}.mypanel{display:flex;flex-direction:column;gap:10px;padding-top:2px}.mypanel .bl-field{margin:0;padding:0;background:none;box-shadow:none}.mytip{display:flex;align-items:center;gap:5px;margin:0 2px}'
   + '.bl-chips.mywho{flex-wrap:wrap}.bl-chips.myrems{align-items:center;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap!important;overflow:visible!important}.myrems>span:has(.eudate),.myrems>.eudate{flex:0 0 170px}.myrems .eudate{width:100%}.mylock-st{display:flex;align-items:center;gap:6px;margin:0;font-weight:700}'
   + '.mylk{display:inline-flex;vertical-align:-1px;margin-left:4px;color:var(--muted,#8a968f);font-style:normal}'
   + '.mybanner{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-card);font-weight:700}'
