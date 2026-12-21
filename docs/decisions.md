@@ -78,3 +78,4 @@
 - **Imię, nazwisko, dział w karcie pracownika (21.12.2026)**: profiles.first_name / last_name / unit (migracja 20261221_profile_names, zapis przez admin-users). Przy druku wniosku o eutanazję: wnioskujący — domyślnie ja, inny pracownik albo wpisany ręcznie; imię, nazwisko i dział można poprawić. W wniosku nie ma loginu.
 - **Komputer: prawa kolumna zgodna z lewą (21.12.2026)**: przejście na inny ekran zamyka boczne okna poprzedniego (karta pracownika, menu, druk wniosku…); pusta prawa kolumna pokazuje ptaszka — znak aplikacji.
 - **«Wniosek o eutanazję» na końcu listy (21.12.2026)**: w «Co zapisać? → Zdrowie» to ostatni przycisk.
+- **Druk bez nagłówka i stopki przeglądarki (21.12.2026)**: dokumenty z aplikacji (wnioski, raporty, karty) drukują się bez daty, tytułu, adresu strony i numeru strony od przeglądarki: @page margin 0, margines 14 mm jako padding na każdej stronie.
