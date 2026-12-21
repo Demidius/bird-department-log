@@ -33,7 +33,8 @@ with sync_playwright() as pw:
         shot(p, f'euth-printc-{w}')
         p.fill('#euc', 'Stan bez poprawy od tygodnia'); click(p, '[data-eugo]', t=1200)
         doc = p.locator('.repdoc').inner_text()
-        assert 'Nieuleczalne' in doc and 'Stan bez poprawy' in doc and 'Lekarz weterynarii' in doc, doc[:600]
+        assert 'Nieuleczalne' in doc and 'Stan bez poprawy' in doc and 'Lekarz weterynarii' in doc and 'Proszę o przeprowadzenie eutanazji' in doc and 'Zdarzenia i obserwacje' in doc, doc[:600]
+        assert p.locator('.repdoc .eupb').count() == 2  # letter | card | events, each from a new page
         shot(p, f'euth-doc-{w}'); click(p, '[data-repclose]', t=300)
         if w == 390:
             # cancel

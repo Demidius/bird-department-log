@@ -4,8 +4,7 @@
 // Until it is done or cancelled the request is in «Teraz» every day (from the day it was filed — overdue when its day has passed):
 //   «Wykonano» opens «Wyjście ze stanu» with «Eutanazja» chosen (f.euth = the request id): saving it records the departure and the card goes out;
 //   «Przenieś na jutro» — record euth_x {of, act: 'move', to: tomorrow}; «Anuluj» — euth_x {of, act: 'cancel'} after a question;
-//   «Drukuj wniosek» — a window for the printing person's comment, then the document (report.js preview → print / PDF):
-//   the request, the comment, the animal and its health of the last 60 days (course.js crsDoc), signature lines.
+//   «Drukuj wniosek» — a window for the printing person's comment, then the document (report.js preview → print / PDF): see euDoc.
 // The request also counts as done once the animal has any departure after it (or its card is out).
 // Loads after course.js, notify.js and plans.js, before main.js. The notify Edge Function knows the same rules (kind 'euth').
 BirdLog.icons.euthdoc = BirdLog.icons.euthdoc || '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M7.5 17c1.5-2.2 2.5-2.2 3.2 0s1.8 2.2 3.3 0"/>';
@@ -103,23 +102,44 @@ function euSheet() {
   <label class="bl-field"><span>${L('Komentarz osoby drukującej (opcjonalnie)', 'Комментарий печатающего (необязательно)', 'Comment of the person printing (optional)')}</span><div class="bl-text"><textarea id="euc" rows="4" placeholder="${L('Np. stan na dziś, uwagi lekarza…', 'Напр. состояние на сегодня, замечания врача…', 'E.g. the state today, the vet’s remarks…')}">${esc(p.c || '')}</textarea></div></label>
   <button class="bl-btn solid wide" data-eugo="1" style="background:var(--fab);color:var(--on-fab)">${ic('pdf', 17)}${L('Dalej — podgląd do druku', 'Далее — просмотр для печати', 'Next — print preview')}</button></div>`;
 }
+// The printed request (owner, 21.12.2026), three parts, each from a new page:
+//   1. the letter as the zoo writes it by hand — sender (who filed it, department, the zoo), «Warszawa, <date> r.», title, «Proszę o
+//      przeprowadzenie eutanazji zwierzęcia przebywającego w <department>: <species> (<Latin>) zarejestrowanego pod nr <KW / ZIMS> z <arrival> r.»,
+//      the reason, the printing person's comment, the closing sentence, signature lines;
+//   2. the animal card (anprint.js anDoc without the journal);
+//   3. events and observations of the last 60 days (course.js crsDoc: course marks, condition, weight, treatment, events).
+const EU_ORG = ['Miejski Ogród Zoologiczny', 'im. Antoniny i Jana Żabińskich', 'w Warszawie'], EU_CITY = 'Warszawa';
+const EU_MON = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+const euLongDate = t => { const d = new Date(t); return L(`${d.getDate()} ${EU_MON[d.getMonth()]} ${d.getFullYear()} r.`, d.toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'}), d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})); };
+const euWhere = dep => dep === 'cites' ? 'CITES' : L('Ptaszarni', 'Птичнике', 'the Bird House');
+const euCut = (html, from, to) => { const i = from ? html.indexOf(from) : 0, j = to ? html.indexOf(to, Math.max(i, 0)) : -1; return html.slice(Math.max(i, 0), j < 0 ? undefined : j); };
 async function euDoc(o) {
   const r = D.rec.find(x => x.id === o.id), a = anByName(r.bird); if (!a) throw new Error(L('Brak karty zwierzęcia', 'Нет карточки животного', 'No animal card'));
-  const now = Date.now(), base = await crsDoc({a: a.id, x0: midnight(now - 59 * DAY), x1: now});
-  const ph = (D.ph || []).filter(p => p.owner_type === 'record' && p.owner_id === r.id).length;
-  const who = typeof NTF !== 'undefined' ? [...new Set(NTF.subs.concat(NTF.given || []).filter(s => s.kind === 'task' && s.target === r.id).map(s => s.user_id))].map(nameOf).join(', ') : '';
-  const rows = [[L('Zwierzę', 'Животное', 'Animal'), [anTitle(a), suffix(a)].filter(Boolean).join(' · ') || a.name], [L('Powód', 'Причина', 'Reason'), r.note || '—'], [L('Planowany dzień', 'Запланированный день', 'Planned day'), fDateY(euMs(euDayOf(r)))],
-    [L('Złożył(a)', 'Подал(а)', 'Filed by'), nameOf(r.by) + ' · ' + fDateY(r.at) + ' ' + fTime(r.at)], [L('Status', 'Статус', 'Status'), euStateLine(r)]]
-    .concat(who ? [[L('Powiadamiani', 'Оповещаются', 'Notified'), who]] : []).concat(ph ? [[L('Załączniki', 'Вложения', 'Attachments'), ph + ' ' + L('zdjęć w dzienniku', 'фото в журнале', 'photos in the journal')]] : []);
-  const c = String(o.c || '').trim(), me1 = nameOf(me);
-  const req = `<h2>${L('Wniosek', 'Заявка', 'Request')}</h2><table class="rptab">${repRows(rows)}</table>`
-    + (c ? `<h2>${L('Komentarz osoby drukującej', 'Комментарий печатающего', 'Comment of the person printing')}</h2><p class="eucom">${esc(c).replace(/\n/g, '<br>')}</p><p class="rpmuted">${esc(me1)} · ${esc(fDateY(now))} ${esc(fTime(now))}</p>` : '');
-  const sig = `<div class="eusig">${[L('Wnioskujący', 'Заявитель', 'Requested by'), L('Lekarz weterynarii', 'Ветеринарный врач', 'Veterinarian'), L('Zatwierdził(a)', 'Утвердил(а)', 'Approved by')].map(t => `<div><span></span><small>${esc(t)} · ${L('data, podpis', 'дата, подпись', 'date, signature')}</small></div>`).join('')}</div>`;
-  let html = base.html.replace(/(<p class="rpkind">)[^<]*/, `$1${esc(kName('euth'))} · ${esc(fDateY(now))}`);
-  const i = html.indexOf('<table class="rptab">'); html = i < 0 ? req + html : html.slice(0, i) + req + `<h2>${L('Zwierzę i zdrowie (ostatnie 60 dni)', 'Животное и здоровье (последние 60 дней)', 'The animal and its health (last 60 days)')}</h2>` + html.slice(i);
-  const k = html.lastIndexOf('<p class="rpfoot">');
-  html = k >= 0 ? html.slice(0, k) + sig + html.slice(k) : html + sig;
-  return {title: `${kName('euth')} — ${suffix(a) || a.name} ${fDateY(now)}`.replace(/\s+/g, ' ').trim(), html};
+  const s = spBy(a.species_id), now = Date.now(), c = String(o.c || '').trim(), author = nameOf(r.by);
+  const [card, hist] = await Promise.all([anDoc({a: a.id, g: [], ph: false}), crsDoc({a: a.id, x0: midnight(now - 59 * DAY), x1: now})]);
+  const nr = a.kw ? `${L('pod nr', 'под №', 'under no.')} ${a.kw}` : a.zims ? `${L('pod nr ZIMS', 'под № ZIMS', 'under ZIMS no.')} ${a.zims}` : '';
+  const arr = a.arrived ? `${L('z', 'от', 'of')} ${fDateY(new Date(a.arrived).getTime())}${L(' r.', ' г.', '')}` : '';
+  const sp = s ? `${esc(spName(s))}${s.latin ? ` (<i>${esc(s.latin)}</i>)` : ''}` : esc(a.name);
+  const p1 = L(`Proszę o przeprowadzenie eutanazji zwierzęcia przebywającego w ${euWhere(a.department)}: ${sp}${nr || arr ? ' zarejestrowanego ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
+    `Прошу провести эвтаназию животного, находящегося в ${euWhere(a.department)}: ${sp}${nr || arr ? ', зарегистрированного ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
+    `I request the euthanasia of an animal kept in ${euWhere(a.department)}: ${sp}${nr || arr ? ', registered ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`);
+  const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`;
+  const letter = `<section class="euletter"><div class="euhead"><div class="eufrom"><b>${esc(author)}</b><br>${esc(L('Dział', 'Отдел', 'Department'))}: ${esc(departmentName(a.department))}<br>${EU_ORG.map(esc).join('<br>')}</div>
+    <div class="eudt">${esc(EU_CITY)}, ${esc(euLongDate(r.at))}</div></div>
+    <h1 class="eutitle">${esc(kName('euth'))}</h1>
+    <div class="eutext"><p>${p1}</p>${r.note ? para(r.note) : ''}${c ? para(c) : ''}
+    <p>${L('Proszę o poddanie zwierzęcia eutanazji z przyczyn humanitarnych.', 'Прошу подвергнуть животное эвтаназии по гуманным соображениям.', 'I request the euthanasia of the animal on humane grounds.')}</p>
+    <p class="eumeta">${L('Planowany termin', 'Запланированный срок', 'Planned date')}: ${esc(fDateY(euMs(euDayOf(r))))}${euState(r).s !== 'open' ? ' · ' + esc(euStateLine(r)) : ''}</p></div>
+    <div class="eusign"><span></span><small>${esc(author)}</small></div>
+    <div class="eusig">${[L('Lekarz weterynarii', 'Ветеринарный врач', 'Veterinarian'), L('Zatwierdził(a)', 'Утвердил(а)', 'Approved by')].map(t => `<div><span></span><small>${esc(t)} · ${L('data, podpis', 'дата, подпись', 'date, signature')}</small></div>`).join('')}</div>
+    ${c ? `<p class="rpmuted eupr">${L('Komentarz dodał(a) przy druku', 'Комментарий добавил(а) при печати', 'Comment added when printing by')}: ${esc(nameOf(me))} · ${esc(fDateY(now))} ${esc(fTime(now))}</p>` : ''}</section>`;
+  // page 2: the card without its journal; page 3: course, condition, weight, treatment, events (without crsDoc's head and facts — they are on page 2)
+  const page2 = euCut(card.html, '', `<h2>${L('Dziennik', 'Журнал', 'Journal')}</h2>`);
+  const page3 = `<h1 class="eup3">${L('Zdarzenia i obserwacje', 'События и наблюдения', 'Events and observations')}</h1><p class="rpsum">${esc([s ? spName(s) : '', suffix(a) || a.name].filter(Boolean).join(' · '))} · ${L('ostatnie 60 dni', 'последние 60 дней', 'last 60 days')} (${esc(fDateY(midnight(now - 59 * DAY)))} – ${esc(fDateY(now))})</p>`
+    + euCut(hist.html, '<h2>', '<p class="rpfoot">');
+  const foot = (hist.html.match(/<p class="rpfoot">[\s\S]*$/) || [''])[0];
+  return {title: `${kName('euth')} — ${[s ? spName(s) : '', suffix(a) || a.name].filter(Boolean).join(' ')} ${fDateY(now)}`.replace(/\s+/g, ' ').trim(),
+    html: letter + '<div class="eupb"></div>' + page2 + '<div class="eupb"></div>' + page3 + foot};
 }
 
 /* ---------- clicks ---------- */
@@ -159,5 +179,10 @@ document.head.insertAdjacentHTML('beforeend', '<style>'
   + '.eubox{margin:0 0 12px;padding:12px;border-radius:16px;background:var(--card);box-shadow:var(--shadow-card)}.eubox>b{display:block;font:700 15px/1.3 var(--font-text)}.eubox.late>b{color:var(--health)}'
   + '.eufrom{align-items:center}.eudate{width:auto;min-width:150px;min-height:40px}.eudate.on{border-color:var(--ink)}'
   + '.bl-task .euacts{grid-column:1/-1}'
-  + '.eucom{white-space:normal;margin:4px 0}.eusig{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:28px 0 8px}.eusig span{display:block;height:44px;border-bottom:1px solid #333}.eusig small{display:block;margin-top:4px;font-size:11px;color:#555}'
+  + '.euletter{font-size:14px;line-height:1.55}.euhead{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}.eufrom{line-height:1.45}.eudt{white-space:nowrap}'
+  + '.repdoc h1.eutitle{text-align:center;font:800 16px/1.3 Inter,Arial,sans-serif;margin:56px 0 18px}.eutext p{margin:0 0 12px;text-align:justify}.eumeta{color:#546159;font-size:12.5px}'
+  + '.eusign{margin:36px 0 0 auto;width:220px;text-align:center}.eusign span,.eusig span{display:block;height:40px;border-bottom:1px solid #333}.eusign small,.eusig small{display:block;margin-top:4px;font-size:11px;color:#555}'
+  + '.eusig{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;margin:44px 0 8px}.eupr{margin-top:20px;font-size:11.5px}.repdoc h1.eup3{margin-top:0}'
+  + '.eupb{break-before:page;page-break-before:always;height:0;margin:26px -20px;border-top:2px dashed #c7cfca}'
+  + '@media print{.eupb{border:0;margin:0}body.repp #repprint .repdoc{padding:0 6mm}}'
   + '</style>');
