@@ -153,7 +153,6 @@ async function euDoc(o) {
     `Прошу провести эвтаназию животного, находящегося в ${euWhere(a.department)}: ${sp}${nr || arr ? ', зарегистрированного ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
     `I request the euthanasia of an animal kept in ${euWhere(a.department)}: ${sp}${nr || arr ? ', registered ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`);
   const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`, hl = euHealth(a, now);
-  const req = [[L('Imię i nazwisko', 'Имя и фамилия', 'Name'), author], [L('Dział / stanowisko', 'Отдел / должность', 'Unit / position'), unit || departmentName(a.department)]];
   const letter = `<section class="euletter"><div class="euhead"><div class="eufrom"><b>${esc(author)}</b><br>${unit ? esc(unit) : esc(L('Dział', 'Отдел', 'Department')) + ': ' + esc(departmentName(a.department))}<br>${EU_ORG.map(esc).join('<br>')}</div>
     <div class="eudt">${esc(EU_CITY)}, ${esc(euLongDate(r.at))}</div></div>
     <h1 class="eutitle">${esc(kName('euth'))}</h1>
@@ -162,7 +161,7 @@ async function euDoc(o) {
     <h2 class="eus">${L('Opis stanu zdrowia', 'Описание состояния здоровья', 'Health condition')}</h2>${hl.length ? `<table class="rptab">${repRows(hl)}</table>` : `<p class="rpmuted">${L('Brak danych w karcie z ostatnich 60 dni', 'В карточке нет данных за последние 60 дней', 'No data in the card for the last 60 days')}</p>`}
     ${c ? `<h2 class="eus">${L('Uwagi', 'Замечания', 'Remarks')}</h2>${para(c)}` : ''}
     <p class="euclose">${L('Proszę o poddanie zwierzęcia eutanazji z przyczyn humanitarnych.', 'Прошу подвергнуть животное эвтаназии по гуманным соображениям.', 'I request the euthanasia of the animal on humane grounds.')}</p>
-    <h2 class="eus">${L('Dane wnioskującego', 'Данные заявителя', 'Requester')}</h2><table class="rptab">${repRows(req)}</table></div>
+    </div>
     <div class="eusign"><span></span><small>${esc(author)}</small></div>
     <div class="eusig">${[L('Lekarz weterynarii', 'Ветеринарный врач', 'Veterinarian'), L('Zatwierdził(a)', 'Утвердил(а)', 'Approved by')].map(t => `<div><span></span><small>${esc(t)} · ${L('data, podpis', 'дата, подпись', 'date, signature')}</small></div>`).join('')}</div>
     ${c ? `<p class="rpmuted eupr">${L('Komentarz dodał(a) przy druku', 'Комментарий добавил(а) при печати', 'Comment added when printing by')}: ${esc(nameOf(me))} · ${esc(fDateY(now))} ${esc(fTime(now))}</p>` : ''}</section>`;
