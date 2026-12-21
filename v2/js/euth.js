@@ -153,9 +153,7 @@ async function euDoc(o) {
     `Прошу провести эвтаназию животного, находящегося в ${euWhere(a.department)}: ${sp}${nr || arr ? ', зарегистрированного ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`,
     `I request the euthanasia of an animal kept in ${euWhere(a.department)}: ${sp}${nr || arr ? ', registered ' + [nr, arr].filter(Boolean).join(' ') : ''}${suffix(a) ? ' — ' + esc(suffix(a)) : ''}.`);
   const para = t => `<p>${esc(t).replace(/\n+/g, '</p><p>')}</p>`, hl = euHealth(a, now);
-  const req = [[L('Imię i nazwisko', 'Имя и фамилия', 'Name'), author], [L('Dział / stanowisko', 'Отдел / должность', 'Unit / position'), unit || departmentName(a.department)],
-    [L('Złożono w aplikacji', 'Подана в приложении', 'Filed in the app'), fDateY(r.at) + ' ' + fTime(r.at) + ' · ' + nameOf(r.by)],
-    [L('Planowany termin', 'Запланированный срок', 'Planned date'), fDateY(euMs(euDayOf(r))) + (euState(r).s !== 'open' ? ' · ' + euStateLine(r) : '')]];
+  const req = [[L('Imię i nazwisko', 'Имя и фамилия', 'Name'), author], [L('Dział / stanowisko', 'Отдел / должность', 'Unit / position'), unit || departmentName(a.department)]];
   const letter = `<section class="euletter"><div class="euhead"><div class="eufrom"><b>${esc(author)}</b><br>${unit ? esc(unit) : esc(L('Dział', 'Отдел', 'Department')) + ': ' + esc(departmentName(a.department))}<br>${EU_ORG.map(esc).join('<br>')}</div>
     <div class="eudt">${esc(EU_CITY)}, ${esc(euLongDate(r.at))}</div></div>
     <h1 class="eutitle">${esc(kName('euth'))}</h1>
