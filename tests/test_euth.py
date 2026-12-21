@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         p.locator('[data-add=an]').first.click(); p.wait_for_timeout(200)
         p.locator('[data-kwcat=health]').click(); p.wait_for_timeout(150)
         kinds = p.evaluate("[...document.querySelectorAll('.kwopen [data-kind]')].map(b => b.dataset.kind)")
-        assert kinds.index('euth') == kinds.index('tstart') + 1, kinds
+        assert kinds[-1] == 'euth', kinds
         p.locator('.kwopen [data-kind=euth]').click(); p.wait_for_timeout(250)
         assert p.locator('[data-euday]').count() == 2 and p.locator('[data-eudate]').count() == 1
         shot(p, f'euth-form-{w}'); assert not overflow(p), overflow(p)

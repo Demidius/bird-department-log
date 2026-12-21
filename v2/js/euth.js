@@ -1,4 +1,4 @@
-// euth.js — «Wniosek o eutanazję» (owner, 20.12.2026). A button after «Nowe zlecenie» in «Co zapisać? → Zdrowie».
+// euth.js — «Wniosek o eutanazję» (owner, 20.12.2026). The last button in «Co zapisać? → Zdrowie» (owner, 21.12.2026).
 // The form: «Powód» (required, anyone can write it — the record's note), «Planowany dzień» (today / tomorrow / a date → f.day 'YYYY-MM-DD'),
 // «Kogo powiadomić» (notify.js: daily task reminders for me and the chosen colleagues at the chosen hour), photos / documents.
 // Until it is done or cancelled the request is in «Teraz» every day (from the day it was filed — overdue when its day has passed):
@@ -11,7 +11,9 @@ BirdLog.icons.euthdoc = BirdLog.icons.euthdoc || '<path d="M14 3H6a2 2 0 0 0-2 2
 KINDS.euth = ['health', 'euthdoc', () => L('Wniosek o eutanazję', 'Заявка на эвтаназию', 'Euthanasia request')];
 KINDS.euth_x = ['health', 'euthdoc', () => L('Wniosek o eutanazję — zmiana', 'Заявка на эвтаназию — изменение', 'Euthanasia request — change')];
 if (typeof KW_SYN === 'object') KW_SYN['k:euth'] = 'eutanazja uspienie uspic wniosek decyzja';
-if (!WHAT.health.includes('euth')) WHAT.health.splice(WHAT.health.indexOf('tstart') + 1, 0, 'euth');
+// last in the list (owner, 21.12.2026); moved again on DOMContentLoaded in case a later module adds buttons
+const euLast = () => { const w = WHAT.health, i = w.indexOf('euth'); if (i >= 0) w.splice(i, 1); w.push('euth'); };
+euLast(); addEventListener('DOMContentLoaded', euLast);
 
 const euDay = n => ymd(today0() + n * DAY + DAY / 2);
 const euXs = r => D.rec.filter(x => x.k === 'euth_x' && x.f.of === r.id).sort((a, b) => a.at - b.at);

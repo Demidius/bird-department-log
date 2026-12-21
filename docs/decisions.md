@@ -77,3 +77,4 @@
 - **Печать заявки на эвтаназию (21.12.2026)**: 1-я страница — письмо по образцу отдела (заполняется само), 2-я — карточка животного, 3-я (с новой страницы) — события и наблюдения за 60 дней.
 - **Imię, nazwisko, dział w karcie pracownika (21.12.2026)**: profiles.first_name / last_name / unit (migracja 20261221_profile_names, zapis przez admin-users). Przy druku wniosku o eutanazję: wnioskujący — domyślnie ja, inny pracownik albo wpisany ręcznie; imię, nazwisko i dział można poprawić. W wniosku nie ma loginu.
 - **Komputer: prawa kolumna zgodna z lewą (21.12.2026)**: przejście na inny ekran zamyka boczne okna poprzedniego (karta pracownika, menu, druk wniosku…); pusta prawa kolumna pokazuje ptaszka — znak aplikacji.
+- **«Wniosek o eutanazję» na końcu listy (21.12.2026)**: w «Co zapisać? → Zdrowie» to ostatni przycisk.
