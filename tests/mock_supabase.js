@@ -4,7 +4,7 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {card_tags: [], feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: []};
+  const db = {card_tags: [], feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: [], my_notes: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
@@ -32,6 +32,7 @@
       const scope = row.department || 'ptaszarnia';
       return canRead() && grants.includes(scope) && (grants.length === 1 || !muted.includes(scope));
     }
+    if (table === 'my_notes') return canRead() && row.created_by === uidNow();
     if (table === 'profiles') return canRead() || row.id === uidNow();
     if (table === 'report_subs') return isAdmin();
     return canRead();
@@ -40,6 +41,7 @@
     if (table === 'feedback_tasks') return isAdmin();
     if (table === 'feedback_comments') return canWrite() && row.created_by === uidNow();
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
+    if (table === 'my_notes') return row.created_by === uidNow();
     if (table === 'notify_subs') return row.user_id === uidNow() || (row.created_by === uidNow() && canWrite());
     if (table === 'notify_pause') return row.user_id === uidNow();
     if (table === 'push_devices') return row.user_id === uidNow();
@@ -56,6 +58,7 @@
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
     if (table === 'notify_pause') return row.user_id === uidNow();
     if (table === 'push_devices') return row.user_id === uidNow();
+    if (table === 'my_notes') return row.created_by === uidNow();
     if (table === 'records' || table === 'photos' || table === 'comments') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'change_log' || table === 'app_settings' || table === 'report_subs') return isAdmin();
     return false;

@@ -1,0 +1,57 @@
+# Private notes and note reminders (mynotes.js): «Tylko dla mnie» stores the note in my_notes (only the author reads it), no photos,
+# lock in the journal, no comments, left out of printed documents; «Przypomnij» → a card in «Teraz» for the author until «Gotowe».
+import pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
+with sync_playwright() as pw:
+    b = pw.chromium.launch(**CHROME, args=["--no-sandbox"]); p = page(b, 390, 844)
+    a0 = p.evaluate("D.an.find(a => a.status !== 'out' && !a.grp).id"); p.evaluate("id => go({scr: 'card', ani: id})", a0); p.wait_for_timeout(300)
+    p.locator('[data-add=an]').first.click(); p.wait_for_timeout(200)
+    p.locator('[data-kwcat=health]').click(); p.wait_for_timeout(150)
+    p.locator('.kwopen [data-kind=hnote]').click(); p.wait_for_timeout(200)
+    assert p.locator('[data-myp]').count() == 2 and p.locator('[data-myrem]').count() == 4
+    assert p.locator('[data-fphoto]').count() >= 1
+    click(p, '[data-myp="1"]', t=150); assert p.locator('[data-fphoto]').count() == 0, 'no photos for a private note'
+    click(p, '[data-myrem="3"]', t=150); assert 'tylko u Ciebie' in p.inner_text('#app')
+    shot(p, 'mynotes-form')
+    p.fill('textarea[data-in=note]', 'Sekretna notatka 123'); click(p, '[data-save]', t=600)
+    r = p.evaluate("D.rec.find(r => r.note === 'Sekretna notatka 123')")
+    assert r and r['mine'] and r['k'] == 'hnote' and r['f']['priv'] == 1 and r['f']['rem'] == p.evaluate("euDay(3)"), r
+    assert p.evaluate("__mock.db.my_notes.length") == 1 and not p.evaluate("__mock.db.records.some(x => x.note === 'Sekretna notatka 123')")
+    assert not p.evaluate("__mock.db.change_log.some(x => JSON.stringify(x).includes('Sekretna'))")
+    # not due yet → nothing in «Teraz»; due today → card; «Gotowe» → gone
+    p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(300); assert p.locator('.mynt').count() == 0
+    p.evaluate("id => { const r = D.rec.find(x => x.id === id); const f = Object.assign({}, r.f, {rem: euDay(0)}); delete f.k; return updateRecord(r, f, r.note, r.at); }", r['id']); p.evaluate("render()"); p.wait_for_timeout(300)
+    assert p.locator('.mynt').count() == 1 and 'Sekretna notatka 123' in p.locator('.mynt').inner_text(); shot(p, 'mynotes-now')
+    click(p, '.mynt [data-mymove]', t=500); assert p.locator('.mynt').count() == 0 and p.evaluate("id => D.rec.find(x => x.id === id).f.rem", r['id']) == p.evaluate("euDay(1)")
+    p.evaluate("id => { const r = D.rec.find(x => x.id === id); const f = Object.assign({}, r.f, {rem: euDay(-1)}); delete f.k; return updateRecord(r, f, r.note, r.at); }", r['id']); p.evaluate("render()"); p.wait_for_timeout(300)
+    assert p.locator('.mynt').count() == 1; click(p, '.mynt [data-mydone]', t=500)
+    assert p.locator('.mynt').count() == 0 and p.evaluate("id => !!D.rec.find(x => x.id === id).f.done", r['id'])
+    # journal: lock; record: banner, no comments
+    p.evaluate("go({scr: 'logs'})"); p.wait_for_timeout(300); assert p.locator('.mylk').count() >= 1; shot(p, 'mynotes-log')
+    p.locator('.recbtn:has(.mylk)').first.click(); p.wait_for_timeout(400); shot(p, 'mynotes-rec')
+    t = p.inner_text('#app'); assert 'nikt inny' in t and 'Komentarze' not in t and p.locator('#cin').count() == 0, t[:400]
+    # printed documents leave it out, the app keeps it
+    html = p.evaluate("id => anDoc({a: id, g: [], ph: false}).then(d => JSON.stringify(d))", a0)
+    assert 'Sekretna' not in html and p.evaluate("D.rec.some(x => x.mine)")
+    csv = p.evaluate("typeof expRows === 'function' ? JSON.stringify(expRows()) : ''"); assert 'Sekretna' not in csv
+    # a shared note with a reminder: in records, the card only for me
+    p.evaluate("id => go({scr: 'card', ani: id})", a0); p.wait_for_timeout(300); p.locator('[data-add=an]').first.click(); p.wait_for_timeout(200)
+    p.locator('[data-kwcat=obs]').click(); p.wait_for_timeout(150); p.locator('.kwopen [data-kind=onote]').click(); p.wait_for_timeout(200)
+    click(p, '[data-myrem="1"]', t=150); p.fill('textarea[data-in=note]', 'Wspólna z przypomnieniem'); click(p, '[data-save]', t=600)
+    s = p.evaluate("__mock.db.records.find(x => x.note === 'Wspólna z przypomnieniem')"); assert s and s['f']['rem'] == p.evaluate("euDay(1)") and not s['f'].get('priv'), s
+    # edit keeps it private (who sees it is fixed), delete removes it from my_notes
+    p.evaluate("id => openEdit(D.rec.find(x => x.id === id))", r['id']); p.evaluate("render()"); p.wait_for_timeout(300)
+    assert 'Tylko Ty' in p.inner_text('#app') and p.locator('[data-myp]').count() == 0
+    p.fill('textarea[data-in=note]', 'Sekretna notatka 456'); click(p, '[data-save]', t=600)
+    assert p.evaluate("__mock.db.my_notes[0].note") == 'Sekretna notatka 456' and p.evaluate("__mock.db.my_notes[0].f.priv") == 1
+    p.evaluate("id => dropRecord(id)", r['id']); p.wait_for_timeout(200)
+    assert p.evaluate("__mock.db.my_notes.length") == 0 and not p.evaluate("D.rec.some(x => x.mine)")
+    # someone else's private note never reaches me — admin included
+    assert p.evaluate("D.prof.get(me).role") == 'admin'
+    p.evaluate("__mock.db.my_notes.push({id: 'zz1', created_by: 'other-user', type: 'obs', bird: '—', event_at: new Date().toISOString(), f: {k: 'dept', priv: 1, rem: '2000-01-01'}, note: 'Cudza notatka', created_at: new Date().toISOString()})")
+    p.evaluate("LOAD.my_notes().then(render)"); p.evaluate("go({scr: 'now'})"); p.wait_for_timeout(300)
+    assert not p.evaluate("D.rec.some(x => x.note === 'Cudza notatka')") and 'Cudza' not in p.inner_text('#app')
+    b.close()
+assert not [e for e in errors if 'fetching the script' not in e], errors
+print('OK my notes')

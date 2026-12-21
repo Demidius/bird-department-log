@@ -79,3 +79,4 @@
 - **Komputer: prawa kolumna zgodna z lewą (21.12.2026)**: przejście na inny ekran zamyka boczne okna poprzedniego (karta pracownika, menu, druk wniosku…); pusta prawa kolumna pokazuje ptaszka — znak aplikacji.
 - **«Wniosek o eutanazję» na końcu listy (21.12.2026)**: w «Co zapisać? → Zdrowie» to ostatni przycisk.
 - **Druk bez nagłówka i stopki przeglądarki (21.12.2026)**: dokumenty z aplikacji (wnioski, raporty, karty) drukują się bez daty, tytułu, adresu strony i numeru strony od przeglądarki: @page margin 0, margines 14 mm jako padding na każdej stronie.
+- **Notatka tylko dla mnie + przypomnienie (21.12.2026)**: w «Notatka» i «Wolny wpis» — «Tylko dla mnie» (widzi tylko autor: dziennik, karta, «Teraz»; nikt inny, także admin; nie trafia do raportów, wydruków, eksportów; bez zdjęć i komentarzy) i «Przypomnij mi» (jutro / 3 dni / tydzień / data) — karta w «Teraz» tylko u autora do «Gotowe».
