@@ -34,8 +34,9 @@ const D = {sp: new Map(), pl: [], an: [], rec: [], ph: [], prof: new Map(), log:
 const role = () => myProfile ? myProfile.role : null;
 const canWrite = () => ['admin', 'staff'].includes(role());
 const isAdmin = () => role() === 'admin';
+const inTest = () => !!(myProfile && myProfile.test_mode); // the test department (testmode.js)
 const canEditRec = r => isAdmin() || (canWrite() && r.by === me);
-const nameOf = id => { const p = id && D.prof.get(id); return p ? (p.display_name || p.login) : (id ? '—' : 'AI'); };
+const nameOf = id => { const p = id && D.prof.get(id); return p ? (p.display_name || p.login) : (id ? (inTest() ? 'TEST' : '—') : 'AI'); };
 
 /* ---------- loading ---------- */
 const must = res => { if (res && res.error) throw res.error; return res ? res.data : null; };
@@ -116,6 +117,7 @@ async function putRow(table, list, id, patch, isNew) {
 const putAnimal = (id, patch, isNew) => putRow('collection', D.an, id, patch, isNew);
 const putPlace = (id, patch, isNew) => putRow('enclosures', D.pl, id, patch, isNew);
 async function putSpecies(id, patch, isNew) {
+  if (inTest()) throw {code: '42501'}; // species are shared by every department
   const row = isNew ? must(await sb.from('species').insert(Object.assign({id, created_by: me}, patch)).select().single())
                     : must(await sb.from('species').update(patch).eq('id', id).select().single());
   D.sp.set(row.id, row); return row;

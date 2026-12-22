@@ -1,8 +1,9 @@
 // Department grants belong to accounts. Muting a granted department is a personal preference.
 const JOURNAL_DEPARTMENTS = ['ptaszarnia', 'cites'];
-const departmentName = d => d === 'cites' ? 'CITES' : L('Ptaszarnia', 'Птичник', 'Bird House');
+const departmentName = d => d === 'test' ? L('Testowy', 'Тестовый', 'Test') : d === 'cites' ? 'CITES' : L('Ptaszarnia', 'Птичник', 'Bird House');
 const departmentLabel = () => L('Dział', 'Отдел', 'Department');
-const ownDepartments = () => myProfile?.departments || [];
+// in the test mode the account works only with the department 'test' (the database enforces it: app.active_departments)
+const ownDepartments = () => inTest() ? ['test'] : myProfile?.departments || [];
 let mutedDepartments = [], changingDepartments = false;
 // Hiding every granted department would empty the journal, so that state shows all of them.
 const visibleDepartments = () => { const own = ownDepartments(), shown = own.filter(d => !mutedDepartments.includes(d)); return own.length === 1 || !shown.length ? own : shown; };
@@ -28,12 +29,12 @@ function writeDepartment(inherited, form) {
 }
 async function readDepartmentAccess() {
   const [profile, prefs] = await Promise.all([
-    sb.from('profiles').select('departments, active, role').eq('id', me).maybeSingle(),
+    sb.from('profiles').select('*').eq('id', me).maybeSingle(),
     sb.from('department_preferences').select('muted').eq('user_id', me).maybeSingle()
   ]);
   const p = must(profile), muted = must(prefs)?.muted || [];
-  if (!p || !p.active) return {departments: [], muted: [], active: false, role: null};
-  return {departments: p.departments || [], muted, active: p.active, role: p.role};
+  if (!p || !p.active) return {departments: [], muted: [], active: false, role: null, test: false};
+  return {departments: p.departments || [], muted, active: p.active, role: p.role, test: !!p.test_mode};
 }
 let departmentSignature = '';
 async function checkDepartmentAccess() {
@@ -43,7 +44,7 @@ async function checkDepartmentAccess() {
     st.gate = 'loading'; render(); location.reload(); throw new Error('Department access changed');
   }
   departmentSignature = stamp; mutedDepartments = access.muted;
-  if (myProfile) myProfile.departments = access.departments;
+  if (myProfile) { myProfile.departments = access.departments; myProfile.test_mode = access.test; }
 }
 async function changeDepartmentFilter(d) {
   if (changingDepartments || ownDepartments().length < 2 || !ownDepartments().includes(d)) return;

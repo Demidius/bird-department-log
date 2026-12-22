@@ -19,14 +19,27 @@
   const isAdmin = () => roleOf(uidNow()) === 'admin';
   const err = (code, message) => ({code, message});
   const clone = o => JSON.parse(JSON.stringify(o));
+  // the test department (migration 20261222): profiles.test_mode
+  const inTest = () => !!db.profiles.find(p => p.id === uidNow())?.test_mode;
+  const depOf = (t, r) => t === 'photos' ? (r.owner_type === 'species' ? null : ({bird: db.collection, encl: db.enclosures, record: db.records, drug: db.drugs}[r.owner_type].find(x => x.id === r.owner_id) || {}).department || 'ptaszarnia') : r.department || 'ptaszarnia';
+  const testAllows = (t, r, write) => {
+    if (['my_notes', 'notify_subs'].includes(t)) return !!r.test === inTest();
+    if (['collection', 'enclosures', 'records', 'drugs', 'card_tags', 'change_log'].includes(t)) return (depOf(t, r) === 'test') === inTest();
+    if (t === 'photos') return write && inTest() ? depOf(t, r) === 'test' : depOf(t, r) === null || (depOf(t, r) === 'test') === inTest();
+    if (!inTest()) return true;
+    if (t === 'profiles') return !write && (r.id === uidNow() || !!r.test_mode);
+    if (['account_passwords', 'report_subs', 'feedback_tasks', 'feedback_comments', 'feedback_watches'].includes(t)) return false;
+    return !(write && ['species', 'app_settings', 'notify_pause', 'department_preferences'].includes(t));
+  };
 
-  function visible(table, row) {
+  function visible(table, row) { return testAllows(table, row, false) && visibleRow(table, row); }
+  function visibleRow(table, row) {
     if (table==='feedback_watches') return row.user_id===uidNow();
     if (!uidNow()) return false;
     if (table === 'notify_subs') return (row.user_id === uidNow() || row.created_by === uidNow()) && !!roleOf(uidNow());
     if (table === 'notify_pause') return row.user_id === uidNow() && !!roleOf(uidNow());
     if (table === 'department_preferences' || table === 'push_devices') return row.user_id === uidNow() && !!roleOf(uidNow());
-    const user = db.profiles.find(p => p.id === uidNow()), grants = user?.departments ?? ['ptaszarnia'];
+    const user = db.profiles.find(p => p.id === uidNow()), grants = inTest() ? ['test'] : user?.departments ?? ['ptaszarnia'];
     const muted = db.department_preferences.find(p => p.user_id === uidNow())?.muted || [];
     if (['collection','enclosures','records','drugs','change_log','card_tags'].includes(table)) {
       const scope = row.department || 'ptaszarnia';
@@ -37,7 +50,8 @@
     if (table === 'report_subs') return isAdmin();
     return canRead();
   }
-  function mayUpdate(table, row) {
+  function mayUpdate(table, row) { return testAllows(table, row, true) && mayUpdateRow(table, row); }
+  function mayUpdateRow(table, row) {
     if (table === 'feedback_tasks') return isAdmin();
     if (table === 'feedback_comments') return canWrite() && row.created_by === uidNow();
     if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
@@ -50,7 +64,8 @@
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'card_tags') return canWrite();
     return false;
   }
-  function mayDelete(table, row) {
+  function mayDelete(table, row) { return testAllows(table, row, true) && mayDeleteRow(table, row); }
+  function mayDeleteRow(table, row) {
     if (table==='feedback_watches') return row.user_id===uidNow();
     if (table === 'card_tags') return canWrite();
     if (table === 'feedback_tasks') return isAdmin() || canWrite() && row.created_by === uidNow();
@@ -100,8 +115,15 @@
         if (row) Object.assign(row,this.p); else T.push(clone(this.p));
         return this.out([this.p]);
       }
+      if (this.op === 'insert' && Array.isArray(this.p)) {
+        const made = []; for (const x of this.p) { this.p = x; const r = this.run(); if (r.error) return r; made.push(...(Array.isArray(r.data) ? r.data : [r.data])); } return this.out(made);
+      }
       if (this.op === 'insert') {
         const row = Object.assign({id: id(), created_at: now(), updated_at: now()}, clone(this.p));
+        if (['my_notes', 'notify_subs'].includes(this.t)) row.test = inTest();
+        if (!testAllows(this.t, row, true)) return {data: null, error: err('42501', 'new row violates row-level security policy')};
+        if (this.t === 'photos') row.department = depOf('photos', row);
+        if (this.t === 'card_tags' && 'id' in this.p) return {data: null, error: err('42501', 'permission denied for table card_tags')};
         if (this.t==='feedback_watches') {
           if (!row.task_id && !isAdmin()) return {error:err('42501','admin')};
           row.user_id=uidNow(); T.push(row); return this.out([row]);
@@ -123,7 +145,7 @@
         if (this.t === 'app_settings') { if (!isAdmin()) return {data: null, error: err('42501', 'new row violates row-level security policy')}; if (T.some(r => r.key === row.key)) return {data: null, error: err('23505', 'duplicate key value')}; T.push(row); return this.out([row]); }
         if (this.t === 'profiles' || !canWrite() || row.created_by !== uidNow()) return {data: null, error: err('42501', 'new row violates row-level security policy')};
         if (this.t === 'card_tags' && T.some(r => (r.department || 'ptaszarnia') === (row.department || 'ptaszarnia') && r.name.trim().toLowerCase() === String(row.name || '').trim().toLowerCase())) return {data: null, error: err('23505', 'duplicate key value')};
-        if ((this.t === 'collection' || this.t === 'enclosures') && T.some(r => r.name.trim().toLowerCase() === row.name.trim().toLowerCase())) return {data: null, error: err('23505', 'duplicate key value')};
+        if ((this.t === 'collection' || this.t === 'enclosures') && T.some(r => (r.department === 'test') === (row.department === 'test') && r.name.trim().toLowerCase() === row.name.trim().toLowerCase())) return {data: null, error: err('23505', 'duplicate key value')};
         if (this.t === 'photos' && row.path.split('/')[0] !== uidNow()) return {data: null, error: err('42501', 'rls')};
         if (this.t === 'records' && (!REC_TYPES.includes(row.type) || !String(row.bird || '').trim())) return {data: null, error: err('23514', 'check constraint')};
         if (this.t === 'comments' && !db.records.some(r => r.id === row.record_id)) return {data: null, error: err('23503', 'foreign key')};
@@ -204,7 +226,7 @@
       if (name === 'claim_first_admin') {
         if (!uidNow() || db.profiles.some(p => p.role === 'admin')) return {data: false, error: null};
         const u = users.find(u => u.id === uidNow());
-        db.profiles.push({id: u.id, login: u.email, display_name: (args && args.p_name) || u.email.split('@')[0], role: 'admin', departments: ['ptaszarnia'], active: true, created_at: now()});
+        db.profiles.push({id: u.id, login: u.email, display_name: (args && args.p_name) || u.email.split('@')[0], role: 'admin', departments: ['ptaszarnia'], test_mode: false, active: true, created_at: now()});
         return {data: true, error: null};
       }
       return {data: null, error: err('PGRST202', 'no function')};
@@ -241,13 +263,14 @@
           const r = db.report_subs.find(x => x.id === body.id); if (!r) return fail(404, 'not_found');
           __mock.calls.push({name, body}); return {data: {ok: true, sent: 1, count: db.records.length}, error: null};
         }
+        if (inTest() && !(body.action === 'update' && body.id === uidNow() && Object.keys(body).every(k => ['action', 'id', 'test_mode'].includes(k)))) return fail(403, 'test_mode');
         if (body.action === 'create') {
           if (!/^[a-z0-9._-]{2,32}$/.test(body.login)) return fail(400, 'bad_login');
           if (String(body.password).length < 8) return fail(400, 'short_password');
           if (db.profiles.some(p => p.login === body.login)) return fail(409, 'login_taken');
           const u = {id: id(), email: body.login + '@' + DOMAIN, password: body.password, confirmed: true, banned: false};
           users.push(u);
-          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, first_name: body.first_name || null, last_name: body.last_name || null, unit: body.unit || null, role: body.role, show_in_lists: body.show_in_lists ?? true, departments: body.departments || [], active: true, created_at: now()});
+          db.profiles.push({id: u.id, login: body.login, display_name: body.display_name || body.login, first_name: body.first_name || null, last_name: body.last_name || null, unit: body.unit || null, role: body.role, show_in_lists: body.show_in_lists ?? true, departments: body.departments || [], test_mode: !!body.test_mode, active: true, created_at: now()});
           db.account_passwords.push({user_id: u.id, password: body.password, updated_at: now()});
           return {data: {ok: true, id: u.id, password_saved: true}, error: null};
         }
@@ -255,6 +278,7 @@
           const p = db.profiles.find(p => p.id === body.id);
           if (!p) return fail(404, 'not_found');
           if (body.id === uidNow() && ((body.role && body.role !== 'admin') || body.active === false)) return fail(400, 'self_lock');
+          if (body.test_mode !== undefined) p.test_mode = body.test_mode;
           if (body.departments !== undefined) p.departments = clone(body.departments);
           for (const k of ['first_name', 'last_name', 'unit']) if (body[k] !== undefined) p[k] = String(body[k]).trim() || null; // migration 20261221_profile_names
           if (body.login !== undefined) {
