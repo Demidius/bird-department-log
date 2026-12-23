@@ -25,17 +25,12 @@ fieldHTML = function (x) {
   if (!x || x[0] !== 'watchopts' || !f || !f.fv.watch || ![6, 7].includes(f.fv.wfreq)) return h;
   return h.replace(/<\/div>$/, wdaysField(f.fv.wfreq, 'wwd', 'wmd') + '</div>');
 };
-const _saveFormWd = saveForm;
-saveForm = function () {
-  const f = F();
-  if (f) {
-    const q = f.kind === 'watch' ? [f.fv.freq, 'wd', 'md'] : f.kind === 'injury' && f.fv.watch ? [f.fv.wfreq, 'wwd', 'wmd'] : null;
-    if (q && q[0] === 6 && !(f.fv[q[1]] || []).length) { f.err = L('Wybierz dni tygodnia', 'Выбери дни недели', 'Choose the weekdays'); return render(); }
-    if (q && q[0] === 7 && !(f.fv[q[2]] || []).length) { f.err = L('Wybierz dni miesiąca', 'Выбери дни месяца', 'Choose the days of the month'); return render(); }
-    if (f.kind === 'watch') { if (f.fv.freq !== 6) delete f.fv.wd; if (f.fv.freq !== 7) delete f.fv.md; }
-  }
-  return _saveFormWd.apply(this, arguments);
-};
+hook('saveCheck', ['watch', 'injury'], f => {
+  const q = f.kind === 'watch' ? [f.fv.freq, 'wd', 'md'] : f.fv.watch ? [f.fv.wfreq, 'wwd', 'wmd'] : null;
+  if (q && q[0] === 6 && !(f.fv[q[1]] || []).length) return L('Wybierz dni tygodnia', 'Выбери дни недели', 'Choose the weekdays');
+  if (q && q[0] === 7 && !(f.fv[q[2]] || []).length) return L('Wybierz dni miesiąca', 'Выбери дни месяца', 'Choose the days of the month');
+  if (f.kind === 'watch') { if (f.fv.freq !== 6) delete f.fv.wd; if (f.fv.freq !== 7) delete f.fv.md; }
+});
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-wwd],[data-wmd]'), f = F(); if (!b || !f) return;
   e.preventDefault(); e.stopImmediatePropagation();

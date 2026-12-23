@@ -9,7 +9,7 @@ assert(start >= 0 && end > start);
 
 const day = new Date(); day.setHours(0, 0, 0, 0);
 const now = day.getTime() + 15 * 60 * 60 * 1000;
-const watch = {id: 'watch-1', bird: 'bird', department: 'cites', at: day.getTime() - 1000};
+const watch = {id: 'watch-1', bird: 'bird', department: 'cites', at: day.getTime() - 1000, f: {}};
 const score = (id, offset, extra = {}) => ({id, bird: 'bird', department: 'cites', k: 'score',
   at: day.getTime() + offset, by: 'me', f: {of: watch.id}, ...extra});
 const data = {rec: []};

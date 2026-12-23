@@ -2,12 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import assert from 'node:assert/strict';
-const raw = readFileSync(new URL('../supabase/functions/report/index.ts', import.meta.url), 'utf8');
-const code = stripTypeScriptTypes(raw.replace(/^import .*$/gm, ''));
+const read = name => readFileSync(new URL('../supabase/functions/report/' + name, import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+const raw = read('period.ts') + '\n' + read('index.ts');
+const code = stripTypeScriptTypes(raw);
 const { build, recordsFor, period, attachCards } = new Function('Deno', code +
   '\nreturn { build, recordsFor, period, attachCards };')({ serve() {} });
 
-const sub = { lang: 'pl', freq: 'day', departments: ['cites','ptaszarnia'], kinds: ['health','obs'] };
+const sub = { lang: 'pl', freq: 'day', hour: 0, departments: ['cites','ptaszarnia'], kinds: ['health','obs'] };
 const now = Date.parse('2026-12-14T11:00:00Z');
 const {start,end} = period(sub, now);
 const prof = new Map([['a',{display_name:'A & B'}],['b',{login:'second'}]]);
@@ -63,10 +64,10 @@ assert.match(mixedMail.html,/second/);
 assert.equal(mixedMail.html.match(/\?a=/g).length,1);
 assert.match(build(sub,[],prof,start,end,false).html,/Brak wpisów/);
 for (const freq of ['week','month']) {
-  const {start:s,end:e} = period({freq},now);
+  const {start:s,end:e} = period({freq,hour:0,weekday:0,month_day:14},now);
   const msg = build({...sub,freq},rows,prof,s,e,false);
   assert.match(msg.html,/13\.12\.2026<\/span>01:01/);
-  assert.match(msg.subject,/ - 13\.12\.2026/);
+  assert.match(msg.subject,/ - 14\.12\.2026 00:00/);
 }
 const long = build(sub,Array(401).fill(rows[0]),prof,start,end,false);
 assert.equal(long.count,401);

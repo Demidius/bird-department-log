@@ -22,11 +22,9 @@ const CRS = () => [
 const crsBy = k => CRS().find(x => x.k === k);
 const crsHist = a => D.rec.filter(r => r.k === 'course' && key(r.bird) === key(a.name)).sort((x, y) => x.at - y.at);
 const crsNow = a => { const h = crsHist(a), r = h[h.length - 1]; return r && crsBy(r.f.c) ? r : null; };
-const _recTitleCrs = recTitle;
-recTitle = function (r) {
-  if (r.k !== 'course') return _recTitleCrs(r);
+hook('title', 'course', r => {
   const x = crsBy(r.f.c); return kName('course') + ': ' + (x ? x.n : L('oznaczenie zdjęte', 'отметка снята', 'mark removed'));
-};
+});
 // the hint: worse over 14 days while treated
 function crsHint(a) {
   const cur = crsNow(a); if (cur && crsBy(cur.f.c).alert) return null;

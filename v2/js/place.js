@@ -58,20 +58,19 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ---------- saving ---------- */
-const _saveFormPl = saveForm;
-saveForm = async function () {
-  const f = F(); if (!f || f.target !== 'place' || f.edit || PLACE_ONE.includes(f.kind)) return _saveFormPl();
+hook('saveWith', null, async (f, next) => {
+  if (f.target !== 'place' || f.edit || PLACE_ONE.includes(f.kind)) return next();
   const p = plById(f.plc), list = plOn(f), err = m => { f.err = m; render(); };
   delete f.fv.ani; delete f.fv.noani; delete f.fv.via; delete f.fv.batch;
   if (['score', 'tdose'].includes(f.kind) && !list.length) return err(L('Zaznacz zwierzęta', 'Отметь животных', 'Tick the animals'));
-  if (!plMany(f)) { if (list.length) f.fv.ani = list.map(a => a.name); else f.fv.noani = 1; return _saveFormPl(); } // one record of the place
+  if (!plMany(f)) { if (list.length) f.fv.ani = list.map(a => a.name); else f.fv.noani = 1; return next(); } // one record of the place
   const who = f.kind === 'score' ? list.filter(a => scAnswered(f.pa?.[a.id])) : list;
   if (!who.length) return err(L('Wybierz ocenę', 'Выбери оценку', 'Pick a score'));
   const prev = st.multi;
   st.multi = new Set(who.map(a => a.id)); f.target = 'multi'; f.fv.via = p.name; if (who.length > 1) f.fv.batch = uuid();
-  try { return await _saveFormPl(); }
+  try { return await next(); }
   finally { if (st.add === f) { f.target = 'place'; st.multi = prev; delete f.fv.via; delete f.fv.batch; render(); } }
-};
+});
 
 /* ---------- journals: records saved together show as one row ---------- */
 function batchHTML(rs) {

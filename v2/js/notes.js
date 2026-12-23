@@ -8,9 +8,4 @@ for (const [g, k] of Object.entries(NOTE_KINDS)) {
   if (typeof KW_SYN === 'object') KW_SYN['k:' + k] = 'notatka komentarz notka zapiska';
 }
 const isNoteKind = k => Object.values(NOTE_KINDS).includes(k);
-const _saveFormNt = saveForm;
-saveForm = function () {
-  const f = F();
-  if (f && isNoteKind(f.kind) && !String(f.note || '').trim()) { f.err = L('Dodaj opis', 'Добавь описание', 'Add a description'); return render(); }
-  return _saveFormNt.apply(this, arguments);
-};
+hook('saveCheck', Object.values(NOTE_KINDS), f => String(f.note || '').trim() ? '' : L('Dodaj opis', 'Добавь описание', 'Add a description'));

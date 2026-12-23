@@ -208,9 +208,7 @@ function planForm() {
 }
 const _genericFormPl = genericForm;
 genericForm = function () { const f = F(); return f && f.kind === 'plan' ? planForm() : _genericFormPl(); };
-const _saveFormPlan = saveForm;
-saveForm = async function () {
-  const f = F(); if (!f || f.kind !== 'plan') return _saveFormPlan();
+hook('saveWith', 'plan', async f => {
   const v = f.fv, err = m => { f.err = m; render(); }, list = f.edit ? (v.ani || []).map(anByName).filter(Boolean) : tgt();
   if (v.pk == null) return err(L('Wybierz, co robić', 'Выбери, что делать', 'Choose what to do'));
   if (v.sample) {
@@ -249,26 +247,23 @@ saveForm = async function () {
     st.add = null; st.multi = new Set(); toast(L('Zadanie zapisane', 'Задача сохранена', 'Task saved'));
   } catch (x) { f.busy = 0; f.err = errText(x); }
   render();
-};
-const _recTitlePl = recTitle;
-recTitle = function (r) {
+});
+hook('title', ['plan', 'plan_x', 'exq', 'proc'], r => {
   if (r.k === 'plan') return kName('plan') + ': ' + plName2(r) + ' · ' + plWhen(r.f);
   if (r.k === 'plan_x') { const p = D.rec.find(x => x.id === r.f.plan), n = p ? plName2(p) : kName('plan');
     return r.f.act === 'end' ? L('Zakończono: ', 'Завершено: ', 'Ended: ') + n : r.f.act === 'skip' ? L('Pominięto: ', 'Пропущено: ', 'Skipped: ') + n : L('Przeniesiono: ', 'Перенесено: ', 'Moved: ') + n + (r.f.to ? ' → ' + fDay(pDay(r.f.to)) : ''); }
   if (r.k === 'exq') return L('Jeszcze nie: ', 'Ещё нет: ', 'Not yet: ') + kName(r.f.ev).toLowerCase();
   if (r.k === 'proc' && r.f.pname) return kName('proc') + ': ' + r.f.pname + (r.f.w ? ` · ${r.f.w} ${r.f.wu || 'kg'}` : '');
-  return _recTitlePl(r);
-};
+  return '';
+});
 const _recWhoPl = recWho;
 recWho = function (r) { if (r.k === 'plan' && !r.f.place && (r.f.ani || []).length > 1) return (r.f.ani || []).length + ' ' + L('zwierząt', 'животных', 'animals'); return _recWhoPl(r); };
 
 // the record card of a plan: what / when / who instead of the transfer fields, and the list of animals to mark (as in «Now»)
-const _recDetailsPl = recDetails;
-recDetails = function (r) {
-  if (r.k !== 'plan') return _recDetailsPl(r);
+hook('detailsOnly', 'plan', (r, out) => {
   const an = (r.f.ani || []).map(anByName).filter(Boolean);
-  return [[L('Co', 'Что', 'What'), plName2(r)], [L('Termin', 'Срок', 'When'), plWhen(r.f)]].concat((r.f.by || []).length ? [[L('Kto wykona', 'Кто выполнит', 'Who'), r.f.by.map(nameOf).join(', ')]] : []).concat([ [L('Zwierzęta', 'Животные', 'Animals'), r.f.place ? plPathName(r.f.place) + ' · ' + an.length : String(an.length)]].concat(plEnded(r) ? [[L('Stan', 'Статус', 'Status'), L('zakończone', 'завершено', 'ended')]] : []));
-};
+  out.push(...[[L('Co', 'Что', 'What'), plName2(r)], [L('Termin', 'Срок', 'When'), plWhen(r.f)]].concat((r.f.by || []).length ? [[L('Kto wykona', 'Кто выполнит', 'Who'), r.f.by.map(nameOf).join(', ')]] : []).concat([ [L('Zwierzęta', 'Животные', 'Animals'), r.f.place ? plPathName(r.f.place) + ' · ' + an.length : String(an.length)]].concat(plEnded(r) ? [[L('Stan', 'Статус', 'Status'), L('zakończone', 'завершено', 'ended')]] : [])));
+});
 const _recCardPl = recCard;
 recCard = function () {
   let h = _recCardPl(); const r = D.rec.find(x => x.id === st.rec); if (!r || r.k !== 'plan') return h;
@@ -449,18 +444,6 @@ genericForm = function () {
     ${fld(L('Przypomnij ponownie','Напомнить снова','Remind me on'),`<input type="date" class="inp" min="${tomorrowStool()}" data-in="fv.to" value="${esc(f.fv.to)}">`)}
     <label class="bl-field"><span>${L('Komentarz (opcjonalnie)','Комментарий (необязательно)','Comment (optional)')}</span>${area('note',f.note)}</label></div>${saveBtn(L('Odłóż','Отложить','Snooze'))}`;
 };
-const _stoolSave = saveForm;
-saveForm = async function () {
-  const f = F();
-  if (f?.kind === 'stool_delay' && !(pDay(f.fv.to) > today0())) {
-    f.err = L('Wybierz przyszłą datę','Выбери будущую дату','Choose a future date'); render(); return;
-  }
-  if (f?.kind === 'stool' && atMs() > Date.now()) {
-    f.err = L('Data z przyszłości','Дата из будущего','Date in the future'); render(); return;
-  }
-  return _stoolSave();
-};
-const _stoolTitle = recTitle;
-recTitle = function(r) {
-  return r.k === 'stool_delay' ? kName('stool') + L(' · odłożono do ',' · отложено до ',' · snoozed until ') + fDay(pDay(r.f.to)) : _stoolTitle(r);
-};
+hook('saveCheck', 'stool_delay', f => pDay(f.fv.to) > today0() ? '' : L('Wybierz przyszłą datę','Выбери будущую дату','Choose a future date'));
+hook('saveCheck', 'stool', () => atMs() > Date.now() ? L('Data z przyszłości','Дата из будущего','Date in the future') : '');
+hook('title', 'stool_delay', r => kName('stool') + L(' · odłożono do ',' · отложено до ',' · snoozed until ') + fDay(pDay(r.f.to)));

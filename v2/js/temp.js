@@ -30,18 +30,12 @@ document.addEventListener('click', e => {
   fv.t = s.startsWith('-') ? s.slice(1) : '-' + s; render();
   const i = document.querySelector('.tval'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 });
-const _saveFormT = saveForm;
-saveForm = async function () {
-  const f = F();
-  if (f && f.kind === 'temp') {
-    const v = num(f.fv.t);
-    if (v == null || v < -60 || v > 70) { f.err = L('Wpisz temperaturę (−60…70 °C)', 'Введи температуру (−60…70 °C)', 'Enter the temperature (−60…70 °C)'); return render(); }
-    f.fv.t = v;
-  }
-  return _saveFormT();
-};
-const _recTitleT = recTitle;
-recTitle = r => r.k === 'temp' && typeof r.f.t === 'number' ? `${kName('temp')}: ${tFmt(r.f.t)}` : _recTitleT(r);
+hook('saveCheck', 'temp', f => {
+  const v = num(f.fv.t);
+  if (v == null || v < -60 || v > 70) return L('Wpisz temperaturę (−60…70 °C)', 'Введи температуру (−60…70 °C)', 'Enter the temperature (−60…70 °C)');
+  f.fv.t = v;
+});
+hook('title', 'temp', r => typeof r.f.t === 'number' ? `${kName('temp')}: ${tFmt(r.f.t)}` : '');
 
 /* ---------- chart on the place card ---------- */
 const TPER = [[7, () => L('7 dni', '7 дней', '7 days')], [30, () => L('30 dni', '30 дней', '30 days')], [90, () => L('3 mies.', '3 мес.', '3 mo.')], [0, () => L('Wszystko', 'Всё', 'All')]];

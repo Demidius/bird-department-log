@@ -52,15 +52,10 @@ function euForm() {
 }
 const _genericFormEu = genericForm;
 genericForm = function () { const f = F(); return f && f.kind === 'euth' ? euForm() : _genericFormEu.apply(this, arguments); };
-const _saveFormEu = saveForm;
-saveForm = function () {
-  const f = F();
-  if (f && f.kind === 'euth') {
-    if (!String(f.note || '').trim()) { f.err = L('Wpisz powód', 'Впиши причину', 'Enter the reason'); return render(); }
-    if (!f.edit && !f.fv.day) f.fv.day = euDay(0);
-  }
-  return _saveFormEu.apply(this, arguments);
-};
+hook('saveCheck', 'euth', f => {
+  if (!String(f.note || '').trim()) return L('Wpisz powód', 'Впиши причину', 'Enter the reason');
+  if (!f.edit && !f.fv.day) f.fv.day = euDay(0);
+});
 
 /* ---------- «Teraz» ---------- */
 const _taskCardsEu = taskCards;
@@ -80,14 +75,11 @@ taskHTML = function (x) {
 };
 
 /* ---------- the record ---------- */
-const _recDetailsEu = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsEu.apply(this, arguments);
-  if (r && r.k === 'euth') out.push([L('Status', 'Статус', 'Status'), euStateLine(r)]);
-  if (r && r.k === 'euth_x') out.push([L('Zmiana', 'Изменение', 'Change'), r.f.act === 'cancel' ? L('anulowano', 'отменено', 'cancelled') : L('przeniesiono na ', 'перенесено на ', 'moved to ') + fDay(euMs(r.f.to))]);
-  if (r && r.k === 'leave' && r.f.euth) out.push([L('Wniosek', 'Заявка', 'Request'), kName('euth')]);
-  return out;
-};
+hook('details', ['euth', 'euth_x', 'leave'], (r, out) => {
+  if (r.k === 'euth') out.push([L('Status', 'Статус', 'Status'), euStateLine(r)]);
+  if (r.k === 'euth_x') out.push([L('Zmiana', 'Изменение', 'Change'), r.f.act === 'cancel' ? L('anulowano', 'отменено', 'cancelled') : L('przeniesiono na ', 'перенесено на ', 'moved to ') + fDay(euMs(r.f.to))]);
+  if (r.k === 'leave' && r.f.euth) out.push([L('Wniosek', 'Заявка', 'Request'), kName('euth')]);
+});
 const _recCardEu = recCard;
 recCard = function () {
   const h = _recCardEu.apply(this, arguments), r = D.rec.find(x => x.id === st.rec); if (!r || r.k !== 'euth') return h;

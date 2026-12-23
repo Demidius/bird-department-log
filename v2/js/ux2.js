@@ -165,17 +165,15 @@ calEvents = function () {
 
 /* 10) move earlier than the last place change */
 const plSince = (a, skip) => { let t = a.encl_at ? new Date(a.encl_at).getTime() : 0, how = 'in'; for (const r of D.rec) if (r.k === 'expo' && r.f.to && r.id !== skip && key(r.bird) === key(a.name) && r.at > t) { t = r.at; how = 'mv'; } return {t, how}; };
-const _saveFormMv = saveForm;
-saveForm = function () {
-  const f = F(); if (!f || f.kind !== 'expo') return _saveFormMv();
+hook('saveWith', 'expo', (f, next) => {
   const at = atMs(), skip = f.edit && f.edit.id;
   const late = tgt().map(a => [a, plSince(a, skip)]).filter(([, s]) => s.t && at < s.t);
-  if (!late.length || f.mvWarn === at) { f.mvWarn = null; return _saveFormMv(); }
+  if (!late.length || f.mvWarn === at) { f.mvWarn = null; return next(); }
   f.mvWarn = at; const [a, s] = late[0];
   f.err = L('Data jest wcześniejsza niż ', 'Дата раньше, чем ', 'The date is earlier than ') + (s.how === 'in' ? L('przybycie / ustawienie miejsca', 'прибытие / указание места', 'arrival / place set') : L('ostatnie przeniesienie', 'последнее перемещение', 'the last move'))
     + ' (' + anTitle(a) + ', ' + fDay(s.t) + ' ' + fTime(s.t) + L('), więc woliera w karcie się nie zmieni. Sprawdź datę albo naciśnij «Zapisz» jeszcze raz, żeby zapisać jako historię.', '), поэтому вольер в карточке не изменится. Проверь дату или нажми «Сохранить» ещё раз, чтобы записать как историю.', '), so the enclosure on the card will not change. Check the date or press «Save» again to save it as history.');
   render();
-};
+});
 
 /* 11) date: «Now» button opens the picker */
 const _whenPhotoAt = whenPhoto;

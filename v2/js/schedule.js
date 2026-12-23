@@ -28,22 +28,14 @@ genericForm = function () {
   const tb = timesBlock(f), m = `<label class="bl-field"><span>${descLbl()}</span>`, i = h.indexOf(m);
   return !tb || i < 0 ? h : h.slice(0, i) + tb + h.slice(i);
 };
-const _saveFormS = saveForm;
-saveForm = function () {
-  const f = F();
-  if (f && (f.kind === 'tstart' || f.kind === 'watch')) {
-    const n = SLOTS(f), tm = [];
-    for (let i = 0; i < 3; i++) { const v = String(f.fv['tm' + i] || ''); if (i < n && /^\d{1,2}:\d{2}$/.test(v)) tm.push(v.padStart(5, '0')); delete f.fv['tm' + i]; }
-    if (tm.length) f.fv.times = [...new Set(tm)].sort(); else delete f.fv.times;
-  }
-  return _saveFormS();
-};
-const _recDetailsS = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsS(r);
-  if ((r.k === 'tstart' || r.k === 'watch') && Array.isArray(r.f.times) && r.f.times.length) out.push([timesLbl(r.k, r.f.times.length === 1), r.f.times.join(', ')]);
-  return out;
-};
+hook('saveCheck', ['tstart', 'watch'], f => {
+  const n = SLOTS(f), tm = [];
+  for (let i = 0; i < 3; i++) { const v = String(f.fv['tm' + i] || ''); if (i < n && /^\d{1,2}:\d{2}$/.test(v)) tm.push(v.padStart(5, '0')); delete f.fv['tm' + i]; }
+  if (tm.length) f.fv.times = [...new Set(tm)].sort(); else delete f.fv.times;
+});
+hook('details', ['tstart', 'watch'], (r, out) => {
+  if (Array.isArray(r.f.times) && r.f.times.length) out.push([timesLbl(r.k, r.f.times.length === 1), r.f.times.join(', ')]);
+});
 const slotAt = t => { const [h, m] = t.split(':').map(Number); return today0() + (h * 60 + m) * 60000; };
 const _taskCardsS = taskCards;
 taskCards = function () {

@@ -209,17 +209,11 @@ function scError(f) {
   return '';
 }
 // Validate before place.js changes the target and schedule.js consumes the time fields.
-const _saveScales = saveForm;
-saveForm = async function () {
-  const f = F(); if (!f || f.busy) return;
+hook('saveCheck', null, f => {
   const error = scError(f);
-  if (error) {
-    f.err = error; render();
-    requestAnimationFrame(() => document.querySelector('.formbody [data-scale]:has(option[value=""]:checked),.formbody .sc-field.miss')?.scrollIntoView({block:'center'}));
-    return;
-  }
-  return _saveScales();
-};
+  if (error) requestAnimationFrame(() => document.querySelector('.formbody [data-scale]:has(option[value=""]:checked),.formbody .sc-field.miss')?.scrollIntoView({block:'center'}));
+  return error;
+});
 function scMatches(x,r) {
   if (x.k !== 'score' || x.department !== r.department || key(x.bird) !== key(r.bird) || x.at < r.at) return false;
   return x.f.of ? x.f.of === r.id : !x.f.scales && !r.f.scales;

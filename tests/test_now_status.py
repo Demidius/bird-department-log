@@ -76,8 +76,8 @@ with sync_playwright() as pw:
         assert counter.locator('b').inner_text() == '3'
         counter.click()
         patient = lambda i: p.locator(f'.stack [data-ani="{patient_ids[i]}"]')
-        assert patient(0).locator('.injury-level').inner_text() == 'Uraz / objaw · Średnio'
-        assert patient(1).locator('.injury-level').inner_text() == 'Uraz / objaw · Poważnie'
+        assert patient(0).locator('.injury-level').inner_text() == p.evaluate("kName('injury') + ' · ' + pick('sev', 1)")
+        assert patient(1).locator('.injury-level').inner_text() == p.evaluate("kName('injury') + ' · ' + pick('sev', 2)")
         assert patient(2).locator('.injury-level').count() == 0
         assert p.locator('.stack [data-ani]').count() == 3
         p.locator('[data-now-status-tab=records]').click()

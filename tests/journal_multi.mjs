@@ -13,7 +13,7 @@ const ctx = vm.createContext({D:{rec,an,com:new Map()},st,lang:'pl',DAY:86400000
     const r={id:'rec'+rec.length,k,bird,sp,f,note,at,department:'ptaszarnia',by:'staff',created:time+rec.length*200};
     rec.push(r);return r;
   },
-  L:p=>p,key:x=>x.toLowerCase(),spBy:x=>x,spName:x=>'Species '+x,suffix:a=>a.name,
+  hooksOf:()=>[],scLegacy:()=>false,scValid:()=>true,L:p=>p,key:x=>x.toLowerCase(),spBy:x=>x,spName:x=>'Species '+x,suffix:a=>a.name,
   esc:x=>String(x).replaceAll('<','&lt;').replaceAll('>','&gt;'),ic:()=>'',badge:()=>'',anInit:()=>'B',
   dayKey:()=>1,relDay:()=>'Today',fTime:()=>'14:12',nameOf:()=>'Staff',recTitle:()=>'Observation',
   kGroup:()=> 'obs',kIcon:()=>'',recHTML:()=> 'single',batchHTML:()=> 'plan'});

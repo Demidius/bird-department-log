@@ -49,11 +49,10 @@ document.addEventListener('input', e => {
 });
 document.head.insertAdjacentHTML('beforeend', '<style>.brdplus{display:inline-flex;align-items:center;gap:4px;border-style:dashed}.brdadd{display:flex;flex-direction:column;gap:8px;margin-top:8px}</style>');
 // after saving: the chosen young get the chosen parents on their cards; new cards of the young get them too
-const _saveForm = saveForm;
-saveForm = async function () {
-  const f = F(), k = f && f.kind, fv = f ? Object.assign({}, f.fv) : {};
-  await _saveForm();
-  if (!BREED.includes(k) || (st.add === f && f.err) || (st.add === f && f.step === 'form')) return;
+hook('saveWith', BREED, async (f, next) => {
+  const fv = Object.assign({}, f.fv);
+  await next();
+  if ((st.add === f && f.err) || (st.add === f && f.step === 'form')) return;
   const parIds = (fv.par || []).map(anByName).filter(Boolean).map(a => a.id);
   if (!parIds.length) return;
   let changed = 0;
@@ -64,11 +63,9 @@ saveForm = async function () {
   }
   if (st.add && st.add.step === 'kids' && st.add.kids) st.add.kids.par = parIds;
   if (changed || (st.add && st.add.step === 'kids')) render();
-};
-const _recDetails = recDetails;
-recDetails = function (r) {
-  const out = _recDetails(r), nm = n => { const a = anByName(n); return a ? suffix(a) || a.name : n; };
+});
+hook('details', null, (r, out) => {
+  const nm = n => { const a = anByName(n); return a ? suffix(a) || a.name : n; };
   if (Array.isArray(r.f.par) && r.f.par.length) out.push([L('Rodzice', 'Родители', 'Parents'), r.f.par.map(nm).join(', ')]);
   if (Array.isArray(r.f.kids) && r.f.kids.length) out.push([r.k === 'hatch' ? L('Wykluły się', 'Вылупились', 'Hatched') : L('Urodziły się', 'Родились', 'Born'), r.f.kids.map(nm).join(', ')]);
-  return out;
-};
+});

@@ -94,7 +94,7 @@ function nowStatusScreen() {
     const injuries = new Map(source.filter(r => status.id === 'treatment' && r.k === 'injury').map(r => [statusRecordKey(r), r]));
     body = animals.length ? `<div class="stack">${animals.map(a => {
       const r = injuries.get(statusAnimalKey(a.department, a.name));
-      const severity = r ? `<small class="injury-level ${Number(r.f.sev) === 2 ? 'serious' : 'moderate'}">${esc(kName('injury'))} · ${esc(pick('sev', r.f.sev))}</small>` : '';
+      const severity = r ? `<small class="injury-level ${Number(r.f.sev) === 2 ? 'serious' : 'moderate'}">${esc(kName('injury'))} · ${esc(pick('sev', +r.f.sev))}</small>` : '';
       return `<button class="bl-who flat2" data-ani="${esc(a.id)}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anTitle(a))}</b><small>${esc([suffix(a), a.ring].filter(Boolean).join(' · ') || sexSym(a.sex))}</small>${severity}</span><span class="sx">${ic('chev', 18)}</span></button>`;
     }).join('')}</div>` : '';
     if (!body) body = `<p class="empty">${L('Brak zwierząt', 'Нет животных', 'No animals')}</p>`;
@@ -455,7 +455,13 @@ function recCard() {
   </div>${commentsOn && canWrite() ? `<div class="cbar">${replyTo ? `<div class="rto">${L('Odpowiedź dla', 'Ответ для', 'Reply to')} <b>${esc(nameOf(replyTo.created_by))}</b><button data-reply="">${ic('x', 14, 2.6)}</button></div>` : ''}<div class="cin"><div class="bl-text"><textarea id="cin" rows="1" placeholder="${L('Dodaj komentarz…', 'Добавить комментарий…', 'Add a comment…')}">${esc(st.cin || '')}</textarea>${micBtn('cin')}</div><button class="bl-btn solid send" data-send="1" aria-label="${L('Wyślij', 'Отправить', 'Send')}">${ic('chev', 20, 2.6)}</button></div></div>` : ''}${st.lbx ? `<div class="lbx"><button class="bl-x lbc" data-open="" aria-label="×">${ic('x', 18)}</button><div class="lbimg"><img src="${esc(urls.get(st.lbx) || '')}" alt=""></div></div>` : ''}</div>`;
 }
 function recDetails(r) {
-  const f = r.f, out = [], P = (k, v) => v !== '' && v != null && out.push([k, v]);
+  const out = [], P = (k, v) => v !== '' && v != null && out.push([k, v]), only = hooksOf('detailsOnly', r.k);
+  if (only.length) only.forEach(h => h.fn(r, out, P)); else recDetailsBase(r, out, P);
+  hooksOf('details', r.k).forEach(h => h.fn(r, out, P));
+  return out;
+}
+function recDetailsBase(r, out, P) {
+  const f = r.f;
   if (r.k === 'arrive') { P(L('Skąd', 'Откуда', 'From'), f.from != null ? pick('from', f.from) : ''); P(L('Instytucja', 'Организация', 'Institution'), f.org); P(L('Dokąd', 'Куда', 'To'), plPathName(f.to)); }
   else if (f.from || f.to) { P(L('Skąd', 'Откуда', 'From'), plPathName(f.from)); P(L('Dokąd', 'Куда', 'To'), plPathName(f.to)); }
   if (f.why != null && r.k === 'expo') P(L('Przyczyna', 'Причина', 'Reason'), pick('mvwhy', f.why));
@@ -477,7 +483,6 @@ function recDetails(r) {
   if (f.by && f.by.length) P(L('Kto', 'Кто', 'Who'), f.by.join(', '));
   if (f.seen) P(L('Kto zauważył', 'Кто заметил', 'Noticed by'), f.seen === '_' ? (f.seenx || '—') : nameOf(f.seen));
   if (f.org && r.k !== 'arrive') P(L('Instytucja', 'Организация', 'Institution'), f.org);
-  return out;
 }
 
 /* ---------- missing data, change log, users ---------- */

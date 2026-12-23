@@ -98,13 +98,8 @@ animalCard = function () {
   return h.slice(0, j + 19) + rows + h.slice(j + 19).replace(`<p class="empty">${L('Brak wpisów', 'Записей пока нет', 'No records yet')}</p>`, '');
 };
 
-const _recDetailsBirth = recDetails;
-recDetails = function (r) {
-  const rows = _recDetailsBirth(r);
-  if (r.k === 'mate' || r.k === 'birth') {
-    const father = r.k === 'mate' ? matingParents(r, D.rec.filter(x => x.k === 'mate')).father
+hook('details', ['mate', 'birth'], (r, rows) => {
+  const father = r.k === 'mate' ? matingParents(r, D.rec.filter(x => x.k === 'mate')).father
       : (r.f.par || []).map(anByName).find(a => a && a.sex === 'm');
-    if (father) rows.push([L('Ojciec', 'Отец', 'Father'), father.name]);
-  }
-  return rows;
-};
+  if (father) rows.push([L('Ojciec', 'Отец', 'Father'), father.name]);
+});

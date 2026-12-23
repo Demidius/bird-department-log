@@ -39,6 +39,17 @@ const inTest = () => !!(myProfile && myProfile.test_mode); // the test departmen
 const canEditRec = r => r && r.mine ? r.by === me : isAdmin() || (canWrite() && r.by === me);
 const nameOf = id => { const p = id && D.prof.get(id); return p ? (p.display_name || p.login) : (id ? (inTest() ? 'TEST' : '—') : 'AI'); };
 
+/* ---------- points of extension ---------- */
+// A module registers its part here instead of wrapping the function (23.12.2026). kinds — one kind, a list, or null for every record.
+//   hook('saveCheck', kinds, f => …)         before saving: tidy f.fv; a returned text stops the saving and is shown (the last registered runs first)
+//   hook('saveWith', kinds, (f, next) => …)  around the saving, or instead of it (no next() — nothing else is saved); the last registered is outermost
+//   hook('title', kinds, r => …)             the title of a record; the last registered that returns a text wins, else model.js
+//   hook('details', kinds, (r, out, P) => …) rows of the record card; P(label, value) adds one if there is a value
+//   hook('detailsOnly', kinds, …)            the same, instead of the general rows of views.js
+const HOOKS = {saveCheck: [], saveWith: [], title: [], details: [], detailsOnly: []};
+const hook = (point, kinds, fn) => { HOOKS[point].push({kinds: kinds == null ? null : [].concat(kinds), fn}); };
+const hooksOf = (point, k) => HOOKS[point].filter(h => !h.kinds || h.kinds.includes(k));
+
 /* ---------- loading ---------- */
 const must = res => { if (res && res.error) throw res.error; return res ? res.data : null; };
 async function fetchAll(table, order) {

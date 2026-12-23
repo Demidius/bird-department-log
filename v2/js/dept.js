@@ -32,27 +32,22 @@ freeForm = function () {
   if (i >= 0) h = h.slice(0, i) + set.map(fieldHTML).join('') + h.slice(i);
   return h.replace(/<textarea([^>]*?) placeholder="[^"]*"/, '<textarea$1').replace('<textarea', `<textarea placeholder="${esc(DEPT_PH()[kind])}"`);
 };
-const _saveFormD = saveForm;
-saveForm = function () {
-  const f = F();
-  if (f && f.kind === 'dept') {
-    if (f.fv.kind == null) f.fv.kind = DEPT_OTHER;
-    const own = (DEPT_F()[f.fv.kind] || []).map(x => x[1]);
-    deptKeys().forEach(k => { if (!own.includes(k)) delete f.fv[k]; });
-    if (f.fv.rn != null && String(f.fv.rn).trim() !== '') { const n = num(String(f.fv.rn)); if (n == null || n < 0) { f.err = L('Liczba stacji: liczba ≥ 0', 'Число станций: число ≥ 0', 'Stations: a number ≥ 0'); return render(); } f.fv.rn = n; } else delete f.fv.rn;
-  }
-  return _saveFormD();
-};
+hook('saveCheck', 'dept', f => {
+  if (f.fv.kind == null) f.fv.kind = DEPT_OTHER;
+  const own = (DEPT_F()[f.fv.kind] || []).map(x => x[1]);
+  deptKeys().forEach(k => { if (!own.includes(k)) delete f.fv[k]; });
+  if (f.fv.rn == null || String(f.fv.rn).trim() === '') { delete f.fv.rn; return; }
+  const n = num(String(f.fv.rn));
+  if (n == null || n < 0) return L('Liczba stacji: liczba ≥ 0', 'Число станций: число ≥ 0', 'Stations: a number ≥ 0');
+  f.fv.rn = n;
+});
 const deptVal = (x, v) => x[0] === 'chips' ? pick(x[3], v) : x[0] === 'staff' ? (v || []).map(nameOf).join(', ') : x[0] === 'num' ? v + ' ' + (x[4] || '') : v;
-const _recTitleD = recTitle;
-recTitle = r => {
-  const set = r.k === 'dept' && DEPT_F()[r.f.kind]; if (!set) return _recTitleD(r);
+hook('title', 'dept', r => {
+  const set = DEPT_F()[r.f.kind]; if (!set) return '';
   const x = set[0], v = r.f[x[1]], s = v == null || v === '' ? '' : deptVal(x, v);
   return OPT.dept()[r.f.kind] + (s ? ': ' + s : '');
-};
-const _recDetailsD = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsD(r), set = r.k === 'dept' && DEPT_F()[r.f.kind]; if (!set) return out;
+});
+hook('details', 'dept', (r, out) => {
+  const set = DEPT_F()[r.f.kind]; if (!set) return;
   for (const x of set) { const v = r.f[x[1]]; if (v == null || v === '' || (Array.isArray(v) && !v.length)) continue; const s = deptVal(x, v); if (s) out.push([x[2], s]); }
-  return out;
-};
+});

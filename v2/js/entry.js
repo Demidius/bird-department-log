@@ -91,14 +91,9 @@ window.addEventListener('click', e => {
 }, true);
 
 // «Wypróżnienie»: the new fields in the title and the record card
-const _recTitleEn = recTitle;
-recTitle = function (r) { const t = _recTitleEn(r); return r.k === 'stool' && r.f.scons != null ? t + ': ' + pick('stcons', r.f.scons).toLowerCase() : t; };
-const _recDetailsEn = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsEn(r); if (r.k !== 'stool') return out;
-  const P = (k, v) => v !== '' && v != null && out.push([k, v]);
+hook('title', 'stool', r => r.f.scons != null ? kName('stool') + ': ' + pick('stcons', r.f.scons).toLowerCase() : '');
+hook('details', 'stool', (r, out, P) => {
   P(L('Konsystencja', 'Консистенция', 'Consistency'), r.f.scons != null ? pick('stcons', r.f.scons) : '');
   P(L('Domieszki', 'Примеси', 'Admixtures'), (r.f.smix || []).length ? pick('stmix', r.f.smix) : '');
   P(L('Kolor', 'Цвет', 'Colour'), r.f.scol != null ? pick('stcol', r.f.scol) : '');
-  return out;
-};
+});

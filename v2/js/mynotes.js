@@ -132,8 +132,7 @@ freeForm = function () {
   const f = F(), h = _freeFormMy.apply(this, arguments);
   return myFormOk(f) ? myCompact(h, true) : h;
 };
-const _recTitleMy = recTitle;
-recTitle = function (r) { return r && r.k === 'dept' && r.f && (r.f.kind == null || r.f.kind === DEPT_OTHER) ? L('Notatka', 'Заметка', 'Note') : _recTitleMy.apply(this, arguments); };
+hook('title', 'dept', r => r.f.kind == null || r.f.kind === DEPT_OTHER ? L('Notatka', 'Заметка', 'Note') : '');
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fv="kind"]'), f = F();
   if (!b || !f || f.kind !== 'dept') return;
@@ -141,17 +140,12 @@ document.addEventListener('click', e => {
   if (!f.fv.mnote || f.edit || f.myTouched) return;
   setTimeout(() => { const g = F(); if (g !== f) return; const k = f.fv.kind; if (k != null && k !== DEPT_OTHER) delete f.fv.priv; else f.fv.priv = 1; render(); }, 0);
 });
-const _saveFormMy = saveForm;
-saveForm = function () {
-  const f = F();
-  if (f && MY_KINDS(f.kind)) {
-    if (f.fv.priv) { if (!String(f.note || '').trim()) { f.err = L('Dodaj opis', 'Добавь описание', 'Add a description'); return render(); } f.files = []; }
-    else { delete f.fv.priv; delete f.fv.sw; }
-    if (!f.fv.rem) delete f.fv.rem;
-    else if (f.edit) { const src = myEd(f); if (src && src.f.rem !== f.fv.rem) delete f.fv.done; }
-  }
-  return _saveFormMy.apply(this, arguments);
-};
+hook('saveCheck', [...Object.values(NOTE_KINDS), 'dept'], f => {
+  if (f.fv.priv) { if (!String(f.note || '').trim()) return L('Dodaj opis', 'Добавь описание', 'Add a description'); f.files = []; }
+  else { delete f.fv.priv; delete f.fv.sw; }
+  if (!f.fv.rem) delete f.fv.rem;
+  else if (f.edit) { const src = myEd(f); if (src && src.f.rem !== f.fv.rem) delete f.fv.done; }
+});
 
 /* ---------- «Teraz» ---------- */
 const myDue = () => D.rec.filter(r => (r.by === me || (r.mine && r.sw.includes(me))) && r.f && r.f.rem && !r.f.done && euMs(r.f.rem) <= today0()).sort((a, b) => euMs(a.f.rem) - euMs(b.f.rem));
@@ -179,13 +173,10 @@ recHTML = function (r) {
   const h = _recHTMLMy.apply(this, arguments); if (!r || !r.mine) return h;
   return h.replace('</b>', ` <i class="mylk" title="${L('Tylko dla mnie', 'Только для меня', 'Only me')}">${ic('lock', 12, 2.4)}</i></b>`);
 };
-const _recDetailsMy = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsMy.apply(this, arguments);
-  if (r && r.mine) out.push([L('Kto widzi', 'Кто видит', 'Who sees it'), r.sw.length ? myWho(r).map(x => x === me ? L('Ty', 'Ты', 'You') : nameOf(x)).join(', ') : L('Tylko Ty', 'Только ты', 'Only you')]);
-  if (r && r.f && r.f.rem && r.by === me) out.push([L('Przypomnienie', 'Напоминание', 'Reminder'), r.f.done ? L('zrobione ', 'сделано ', 'done ') + fDay(r.f.done) : myRemTxt(r.f.rem)]);
-  return out;
-};
+hook('details', null, (r, out) => {
+  if (r.mine) out.push([L('Kto widzi', 'Кто видит', 'Who sees it'), r.sw.length ? myWho(r).map(x => x === me ? L('Ty', 'Ты', 'You') : nameOf(x)).join(', ') : L('Tylko Ty', 'Только ты', 'Only you')]);
+  if (r.f.rem && r.by === me) out.push([L('Przypomnienie', 'Напоминание', 'Reminder'), r.f.done ? L('zrobione ', 'сделано ', 'done ') + fDay(r.f.done) : myRemTxt(r.f.rem)]);
+});
 const _recCardMy = recCard;
 recCard = function () {
   const r = D.rec.find(x => x.id === st.rec); if (!r || !r.mine) return _recCardMy.apply(this, arguments);

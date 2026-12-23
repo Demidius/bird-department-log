@@ -21,33 +21,23 @@ freeForm = function () {
 };
 
 /* ---------- saving: number for the temperature, nothing left over from the other kind ---------- */
-const _saveFormW = saveForm;
-saveForm = async function () {
-  const f = F();
-  if (f && f.kind === 'dept') {
-    const fv = f.fv;
-    if (fv.kind === WX) {
-      delete fv.rep;
-      const s = String(fv.t ?? '').trim();
-      if (s && s !== '-') { const n = num(s); if (n == null || n < -60 || n > 70) { f.err = L('Temperatura: −60…70 °C', 'Температура: −60…70 °C', 'Temperature: −60…70 °C'); return render(); } fv.t = n; } else delete fv.t;
-      const any = fv.t != null || fv.sky != null || fv.wind != null || (fv.prec || []).length || (fv.phen || []).length || f.note.trim();
-      for (const k of ['prec', 'phen']) if (Array.isArray(fv[k])) fv[k] = [...fv[k]].sort((a, b) => a - b);
-      if (!any) { f.err = L('Podaj pogodę', 'Укажи погоду', 'Enter the weather'); return render(); }
-    } else WX_KEYS.forEach(k => delete fv[k]);
-  }
-  return _saveFormW();
-};
+hook('saveCheck', 'dept', f => {
+  const fv = f.fv;
+  if (fv.kind !== WX) { WX_KEYS.forEach(k => delete fv[k]); return; }
+  delete fv.rep;
+  const s = String(fv.t ?? '').trim();
+  if (s && s !== '-') { const n = num(s); if (n == null || n < -60 || n > 70) return L('Temperatura: −60…70 °C', 'Температура: −60…70 °C', 'Temperature: −60…70 °C'); fv.t = n; } else delete fv.t;
+  const any = fv.t != null || fv.sky != null || fv.wind != null || (fv.prec || []).length || (fv.phen || []).length || f.note.trim();
+  for (const k of ['prec', 'phen']) if (Array.isArray(fv[k])) fv[k] = [...fv[k]].sort((a, b) => a - b);
+  if (!any) return L('Podaj pogodę', 'Укажи погоду', 'Enter the weather');
+});
 
 /* ---------- how a weather record reads ---------- */
 const wxLine = f => [typeof f.t === 'number' ? tFmt(f.t) : '', pick('wprec', f.prec), pick('wsky', f.sky), pick('wwind', f.wind), pick('wphen', f.phen)].filter(Boolean);
-const _recTitleW = recTitle;
-recTitle = r => { if (r.k === 'dept' && isWx(r.f)) { const l = wxLine(r.f).slice(0, 3); return OPT.dept()[WX] + (l.length ? ': ' + l.join(' · ') : ''); } return _recTitleW(r); };
-const _recDetailsW = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsW(r); if (r.k !== 'dept' || !isWx(r.f)) return out;
-  const f = r.f, P = (k, v) => v !== '' && v != null && out.push([k, v]);
+hook('title', 'dept', r => { if (!isWx(r.f)) return ''; const l = wxLine(r.f).slice(0, 3); return OPT.dept()[WX] + (l.length ? ': ' + l.join(' · ') : ''); });
+hook('details', 'dept', (r, out, P) => {
+  const f = r.f; if (!isWx(f)) return;
   if (typeof f.t === 'number') P(L('Temperatura', 'Температура', 'Temperature'), tFmt(f.t));
   P(L('Niebo', 'Небо', 'Sky'), pick('wsky', f.sky)); P(L('Opady', 'Осадки', 'Precipitation'), pick('wprec', f.prec));
   P(L('Wiatr', 'Ветер', 'Wind'), pick('wwind', f.wind)); P(L('Zjawiska', 'Явления', 'Phenomena'), pick('wphen', f.phen));
-  return out;
-};
+});

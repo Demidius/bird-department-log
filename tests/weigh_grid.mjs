@@ -8,10 +8,10 @@ const between=(name,x,y)=>js(name).split(x)[1].split(y)[0];
 const an=['A','B','C'].map(id=>({id,name:id,species_id:'s',department:'dep'}));
 let seq=0,inserts=0,fail=false;
 const pref=new Map(), st={multi:new Set(['A','B','C'])}, D={an,rec:[],com:new Map()};
-const events={};
+const events={}, hooks={};
 const ctx=vm.createContext({document:{addEventListener(k,fn){events[k]=fn},querySelectorAll:()=>[]},st,D,me:'a',store:pref,
   WHAT:{health:['proc']},KINDS:{},lang:'pl',L:p=>p,LOC:()=>"pl-PL",dayKey:ms=>new Date(ms).toDateString(),esc:String,anLine:a=>a.name,key:x=>x,
-  F:()=>st.add,tgt:()=>an,recTitle:()=>'',fieldHTML(){},genericForm(){},saveForm(){},
+  F:()=>st.add,tgt:()=>an,recTitle:()=>'',fieldHTML(){},genericForm(){},hook:(point,kinds,fn)=>{hooks[point]=fn},
   uuid:()=>String(++seq),render(){},toast(){},canWrite:()=>true,errText:e=>e.message,
   writeDepartment:d=>d,ic:()=>'',badge:()=>'',kGroup:()=>'',kIcon:()=>'',kName:()=>'Ważenie',
   spName:()=> 'Ara',spBy:x=>x,suffix:a=>a.name,anInit:()=>'',nameOf:()=>'',fTime:()=>'07:38',getP:()=>'',
@@ -22,6 +22,7 @@ vm.runInContext([...['ymd','num','must'].map(k=>line('base',k)),line('forms','lo
   js('weigh'),line('weightchart','wcG'),line('weightchart','wcPoints'),
   'function journalRows'+between('views','function journalRows','function logsScreen')].join('\n'),ctx);
 const run=s=>vm.runInContext(s,ctx);
+ctx.saveForm=()=>hooks.saveWith(st.add);
 const draft=()=>{st.add={target:'multi',kind:'weigh',fv:{},note:'',files:[]};ctx.wgInit(st.add);return st.add};
 const f=draft();f.wgUnit='g';
 const row=(date,weight,time='')=>({date:'2025-01-0'+date,weight,time});
@@ -80,7 +81,7 @@ const lib={...await import('../supabase/functions/report/period.ts'),...await im
 const build=Function(...Object.keys(lib),stripTypeScriptTypes(report.split('Deno.serve(')[0].replace(/^import .*$/gm,''))+'\nreturn build')(...Object.values(lib));
 for(const nt of [1,0]){
  const sample={id:'a',bird:'A',k:'weigh',dep:'cites',f:{w:101,wu:'g',nt},at:Date.parse('2025-01-02T11:00Z')};
- const mail=build({departments:['cites'],lang:'pl',freq:'day'},[sample],new Map(),Date.parse('2025-01-01T20:00Z'),Date.parse('2025-01-02T20:00Z'),true);
+ const mail=build({departments:['cites'],kinds:['health'],lang:'pl',freq:'day'},[sample],new Map(),Date.parse('2025-01-01T20:00Z'),Date.parse('2025-01-02T20:00Z'),true);
  for(const body of [mail.html,mail.text])assert.equal(body.includes('12:00'),!nt);
 }
 console.log('Report time checks passed');

@@ -6,11 +6,7 @@ KINDS.weigh = ['health', 'scale', () => L('Ważenie', 'Взвешивание', 
 if (!WHAT.health.includes('weigh')) WHAT.health.splice(WHAT.health.indexOf('proc') + 1, 0, 'weigh');
 const wFmt = f => f.w != null ? `${String(f.w).replace('.', lang === 'en' ? '.' : ',')} ${f.wu || 'kg'}` : '';
 const procOnlyWeigh = r => r.k === 'proc' && Array.isArray(r.f.kind) && r.f.kind.length === 1 && r.f.kind[0] === 0 && r.f.w != null;
-const _recTitleWg = recTitle;
-recTitle = function (r) {
-  if (r.k === 'weigh' || procOnlyWeigh(r)) return kName('weigh') + (r.f.w != null ? ' · ' + wFmt(r.f) : '');
-  return _recTitleWg(r);
-};
+hook('title', ['weigh', 'proc'], r => r.k === 'weigh' || procOnlyWeigh(r) ? kName('weigh') + (r.f.w != null ? ' · ' + wFmt(r.f) : '') : '');
 // the form
 const _fieldHTMLWg = fieldHTML;
 fieldHTML = function (x) {
@@ -191,11 +187,8 @@ function wgRows(f, animals) {
   if (!out.length) throw Error(L('Wpisz masę','Впиши вес','Enter the weight'));
   return out;
 }
-const _saveFormWg = saveForm;
-saveForm = async function () {
-  const f=F();
-  if (!f || f.kind!=='weigh') return _saveFormWg();
-  if (f.busy || !canWrite()) return;
+hook('saveWith', 'weigh', async f => {
+  if (!canWrite()) return;
   let rows;
   try { rows=wgRows(f,tgt()); }
   catch(e) { f.err=e.message || errText(e); return render(); }
@@ -222,4 +215,4 @@ saveForm = async function () {
   toast(msg+(failed?L('. Nie wszystkie pliki dodano.','. Не все файлы загрузились.','. Some files failed to upload.'):''),
     f.edit ? undefined : {recs:rows.map(r=>r.id),patches:[]});
   render();
-};
+});

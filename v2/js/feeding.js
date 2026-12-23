@@ -64,10 +64,7 @@ genericForm = function () {
   return html.replace(marker, () => feedingFields(f) + marker);
 };
 
-const _saveFormFeed = saveForm;
-saveForm = function () {
-  const f = F();
-  if (!feedFormKind(f)) return _saveFormFeed();
+hook('saveCheck', ['feed', 'incub'], f => {
   const draft = feedDraft(f);
   if (!draft.enabled) {
     delete f.fv.feedTimes;
@@ -76,19 +73,16 @@ saveForm = function () {
     const n = +draft.count;
     const times = Array.from({length: Number.isInteger(n) && n >= 1 && n <= FEED_MAX ? n : 0}, (_, i) => draft.times[i]);
     if (!times.length || !times.every(isFeedTime) || new Set(times).size !== times.length) {
-      f.err = L(`Podaj od 1 do ${FEED_MAX} karmień i inną godzinę dla każdego.`, `Укажи от 1 до ${FEED_MAX} кормлений и отдельное время для каждого.`, `Enter 1 to ${FEED_MAX} feedings and a distinct time for each.`);
-      return render();
+      return L(`Podaj od 1 do ${FEED_MAX} karmień i inną godzinę dla każdego.`, `Укажи от 1 до ${FEED_MAX} кормлений и отдельное время для каждого.`, `Enter 1 to ${FEED_MAX} feedings and a distinct time for each.`);
     }
     const duration = draft.mode === 'days' ? Number(draft.days) : draft.mode;
     if (draft.mode === 'days' && (!feedDayCount(duration) || !Number.isFinite(feedDayBoundary(atMs(), duration)))) {
-      f.err = L('Podaj liczbę dni karmienia.', 'Укажи целое количество дней кормления.', 'Enter a whole number of feeding days.');
-      return render();
+      return L('Podaj liczbę dni karmienia.', 'Укажи целое количество дней кормления.', 'Enter a whole number of feeding days.');
     }
     f.fv.feedTimes = times.sort();
     f.fv.feedDuration = duration;
   }
-  return _saveFormFeed();
-};
+});
 
 document.addEventListener('input', e => {
   const f = F(), d = e.target.dataset;
@@ -187,7 +181,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshFeedingTasks();
 });
 
-const _recDetailsFeed = recDetails;
 function feedingDetails(r) {
   const times = feedTimes(r);
   if (!times.length) return [];
@@ -201,11 +194,10 @@ function feedingDetails(r) {
   }
   return details;
 }
-recDetails = function (r) {
-  const details = _recDetailsFeed(r).concat(feedingDetails(r));
+hook('details', null, (r, details) => {
+  details.push(...feedingDetails(r));
   if (r.k === 'feed_given' && isFeedTime(r.f.feedTime)) details.push([L('Planowana godzina', 'Время по расписанию', 'Scheduled time'), r.f.feedTime]);
-  return details;
-};
+});
 const feedCanStop = r => canWrite() && ['feed', 'incub'].includes(r.k) && feedTimes(r).length &&
   feedingPlans(Date.now()).some(plan => plan.id === r.id);
 const feedStopLabel = () => L('Zakończ dodatkowe karmienie', 'Завершить дополнительное кормление', 'End supplemental feeding');

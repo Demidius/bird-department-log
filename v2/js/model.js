@@ -157,6 +157,7 @@ function recWho(r) {
   const a = anByName(r.bird); return a ? anLine(a) : (r.bird + (r.sp ? ' · ' + spName(spBy(r.sp)) : ''));
 }
 function recTitle(r) {
+  for (const h of hooksOf('title', r.k).reverse()) { const t = h.fn(r); if (t) return t; }
   const f = r.f, n = kName(r.k);
   switch (r.k) {
     case 'tdose': return L('Podano', 'Подано', 'Given') + (f.drug ? ': ' + [f.drug, f.dose, medRouteLabel(f.route)].filter(Boolean).join(' ') : '');

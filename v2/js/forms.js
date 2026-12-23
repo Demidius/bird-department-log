@@ -249,6 +249,11 @@ function buildF(base) {
 }
 const fullNote = (a, f) => [f.note.trim(), a ? String(getP(f, `pa.${a.id}.note`) || '').trim() : ''].filter(Boolean).join('\n');
 async function saveForm() {
+  const f = F(); if (!f || f.busy) return;
+  for (const h of hooksOf('saveCheck', f.kind).reverse()) { const e = h.fn(f); if (e) { f.err = e; return render(); } }
+  return hooksOf('saveWith', f.kind).reduce((next, h) => () => h.fn(f, next), saveRecord)();
+}
+async function saveRecord() {
   const f = F(), k = f.kind, at = atMs(), made = [], patches = [], fresh = [];
   const err = m => { f.err = m; render(); };
   if (at > Date.now() + DAY) return err(L('Data z przyszłości', 'Дата из будущего', 'Date in the future'));

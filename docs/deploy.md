@@ -3,10 +3,10 @@
 ## Тесты (перед каждой публикацией кода)
 ```
 pip install playwright && python -m playwright install chromium   # или CHROME=/usr/bin/google-chrome
-python3 tests/test_modules.py                                     # структура модулей, без браузера
-for t in tests/test_*.py; do python3 "$t" /tmp/shots || echo "FAIL $t"; done
+python3 tests/run_all.py --quick                                  # структура, поля, код без браузера (секунды)
+python3 tests/run_all.py                                          # все; --only слово — часть; код выхода 1 = есть упавшие
 ```
-Подробности и список тестов — `tests/README.md`. Смотреть скриншоты: ширины 320–1440px и тёмная тема. Новая функция → новый тест по образцу.
+Те же тесты запускаются на GitHub при каждом push (`.github/workflows/tests.yml`, вкладка Actions). После правки модулей — `python3 tools/codemap.py`. Подробности — `tests/README.md`. Смотреть скриншоты: ширины 320–1440px и тёмная тема. Новая функция → новый тест по образцу.
 Строка `ERRORS: ['An unknown error occurred when fetching the script.']` — service worker в тестах, не ошибка.
 
 ## Публикация

@@ -82,19 +82,14 @@ const fedClean = v => { const o = {};
   if (o.fqty) o.fqu = ['g', 'kg', 'szt'].includes(v.fqu) ? v.fqu : 'g';
   if (Array.isArray(v.fsup) && v.fsup.length) o.fsup = v.fsup.slice();
   return o; };
-const _saveFormFed = saveForm;
-saveForm = async function () {
-  const f = F(); if (!f || f.kind !== 'fed') {
-    if (f && f.kind === 'plan') { FED_X = f.fv.pk === 3 ? fedClean(f.fv) : null; try { return await _saveFormFed(); } finally { FED_X = null; } }
-    return _saveFormFed();
-  }
+hook('saveWith', 'plan', async (f, next) => { FED_X = f.fv.pk === 3 ? fedClean(f.fv) : null; try { return await next(); } finally { FED_X = null; } });
+hook('saveCheck', 'fed', f => {
   const v = f.fv;
-  if (v.ate == null) { f.err = L('Wybierz, ile zjadł', 'Выбери, сколько съел', 'Choose how much was eaten'); return render(); }
+  if (v.ate == null) return L('Wybierz, ile zjadł', 'Выбери, сколько съел', 'Choose how much was eaten');
   const food = fedClean(v); for (const k of FED_PLAN) delete v[k]; Object.assign(v, food); delete v.fdo;
   if (v.ate === 4) delete v.frej;
   if (!v.regurg) delete v.regurg;
-  return _saveFormFed();
-};
+});
 // a feeding plan stores the food fields too (plans.js builds its own f — they are added here)
 let FED_X = null;
 const _addRecordFed = addRecord;
@@ -115,24 +110,20 @@ document.addEventListener('change', e => { if (e.target.dataset && e.target.data
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fqu]'); if (!b || !F()) return; e.preventDefault(); e.stopImmediatePropagation(); F().fv.fqu = b.dataset.fqu; render(); }, true);
 
 /* ---------- how it is shown ---------- */
-const _recTitleFed = recTitle;
-recTitle = function (r) {
-  if (r.k !== 'fed') return _recTitleFed(r);
+hook('title', 'fed', r => {
   const t = [[fedFood(r.f.food), fedQty(r.f)].filter(Boolean).join(' '), fedPct(r.f) ? L('zjadł ', 'съел ', 'ate ') + fedPct(r.f) : ''].filter(Boolean).join(' · ');
   return kName('fed') + (t ? ': ' + t : '');
-};
-const _recDetailsFed = recDetails;
-recDetails = function (r) {
-  const out = _recDetailsFed(r), f = r.f;
+});
+hook('details', ['plan', 'fed'], (r, out) => {
+  const f = r.f;
   if (r.k === 'plan' && f.pk === 3) { const l = fedLine(f); if (l) out.push([L('Pokarm', 'Корм', 'Food'), l]); if (pick('fdsup', f.fsup)) out.push([L('Suplementy', 'Подкормка', 'Supplements'), pick('fdsup', f.fsup)]); if (pick('fdhow', f.fhow)) out.push([L('Jak podano', 'Как давать', 'How given'), pick('fdhow', f.fhow)]); }
-  if (r.k !== 'fed') return out;
+  if (r.k !== 'fed') return;
   const P = (k, v) => v && out.push([k, v]);
   P(L('Ile zjadł', 'Сколько съел', 'Eaten'), fedPct(f)); P(L('Możliwa przyczyna', 'Возможная причина', 'Possible reason'), pick('fdrej', f.frej));
   if (f.regurg) P(L('Zwrócił pokarm', 'Срыгнул', 'Regurgitated'), L('tak', 'да', 'yes'));
   P(L('Aktywność', 'Активность', 'Activity'), pick('fdact', f.fact)); P(L('Stan ogólny', 'Общее состояние', 'General state'), pick('fdcond', f.fcond));
   P(L('Pokarm', 'Корм', 'Food'), fedLine(f)); P(L('Suplementy', 'Подкормка', 'Supplements'), pick('fdsup', f.fsup)); P(L('Jak podano', 'Как давать', 'How given'), pick('fdhow', f.fhow));
-  return out;
-};
+});
 // animal card: the last feeding under the facts (opens the record)
 const _animalCardFed = animalCard;
 animalCard = function () {
