@@ -28,7 +28,7 @@ jobs:
       - name: Browser
         run: |
           python3 -m venv /tmp/venv
-          /tmp/venv/bin/pip install -q playwright==1.63.0
+          /tmp/venv/bin/pip install -q playwright==1.63.0 openpyxl
           /tmp/venv/bin/python -m playwright install --with-deps chromium
       - name: All tests
         run: /tmp/venv/bin/python tests/run_all.py --jobs 4

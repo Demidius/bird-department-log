@@ -27,10 +27,12 @@ with sync_playwright() as pw:
         assert day(17).locator('.cal-count').count() == 0
         assert day(15).locator('.cal-count.recorded').get_attribute('aria-label') == 'Wpisy: 13'
         assert day(16).locator('.cal-count.expected').get_attribute('aria-label') == 'Spodziewane zdarzenia: 1'
-        assert day(15).evaluate("""b => [...b.querySelectorAll('.cal-count')].every(e => {
+        # how far a count sticks out of its day, px (left, right, bottom)
+        out = day(15).evaluate("""b => [...b.querySelectorAll('.cal-count')].map(e => {
             const cell = b.getBoundingClientRect(), count = e.getBoundingClientRect();
-            return count.left >= cell.left && count.right <= cell.right && count.bottom <= cell.bottom;
+            return [cell.left - count.left, count.right - cell.right, count.bottom - cell.bottom].map(x => Math.round(x * 10) / 10);
         })""")
+        assert all(x <= 0 for l in out for x in l), (width, out, p.evaluate("[document.fonts.check('12px Inter'), getComputedStyle(document.querySelector('.cal-count')).fontFamily]"))
         # one row of marks, except the narrow month on computers (calpc.js), where marks go one under another to fit
         assert day(15).evaluate("""b => {
             const [recorded, expected] = b.querySelectorAll('.cal-count');
