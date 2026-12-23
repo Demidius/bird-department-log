@@ -278,7 +278,7 @@ async function changes(w: World, db: Row, subs: Row[], events: Row[]): Promise<M
   for (const ev of events) {
     if (ev.tbl === "records") {
       let r = w.byId.get(ev.row_id);
-      if (!r) { const { data } = await db.from("records").select("*").eq("id", ev.row_id).maybeSingle(); if (!data) continue; r = toRec(data); }
+      if (!r) { const { data } = await db.from("records").select("*").eq("id", ev.row_id).maybeSingle(); if (!data || (data.department === "test") !== !!subs[0]?.test) continue; r = toRec(data); }
       const rr = r, url = `./v2/?n=rec:${rr.id}`, author = who(w, ev.actor || rr.by);
       if (ev.kind === "rec") {
         for (const s of subs) {
@@ -376,7 +376,7 @@ Deno.serve(async (req: Request) => {
     const users = [...new Set([...subs, ...alerts].map((s: Row) => s.user_id))];
     const [{ data: devices }, prof, recs, an, pl, sp] = await Promise.all([
       db.from("push_devices").select("*").in("user_id", users).eq("enabled", true),
-      all(() => db.from("profiles").select("id, login, display_name, active, role, departments").order("id")),
+      all(() => db.from("profiles").select("id, login, display_name, active, role, departments, test_mode").order("id")),
       all(() => db.from("records").select("id, type, bird, department, event_at, created_at, f, note, species_id, created_by").or(`event_at.gte.${new Date(now - 400 * DAY).toISOString()},f->>pk.eq.4,f->>k.in.(stool,stool_delay,plan_x)`).order("event_at").order("id")),
       all(() => db.from("collection").select("id, name, status, department, encl, encl_at, shared_history_ids").order("id")),
       all(() => db.from("enclosures").select("id, name, department, active").order("id")),
@@ -384,11 +384,11 @@ Deno.serve(async (req: Request) => {
     ]);
     const profMap = new Map<string, Row>(prof.map((p: Row) => [p.id, p]));
     // only active accounts, and only what their departments let them see
-    const sees = (u: string, dep: string) => { const p = profMap.get(u); return !!p?.active && (p.departments || ["ptaszarnia"]).includes(dep || "ptaszarnia"); };
-    const R = recs.map(toRec);
-    const w: World = { recs: R, byId: new Map(R.map((r) => [r.id, r])), an, pl, sp: new Map(sp.map((s: Row) => [s.id, s])), prof: profMap, now, t0: midnight(now) };
-    const tasks = liveTasks(w);
-    const visible = (m: Msg) => {
+    const sees = (u: string, dep: string) => { const p = profMap.get(u); if (p?.test_mode || dep === "test") return !!p?.active && !!p.test_mode && dep === "test"; return !!p?.active && (p.departments || ["ptaszarnia"]).includes(dep || "ptaszarnia"); };
+    // the test department (migration 20261222) is a world of its own: names may repeat there, and an account hears only about its current mode
+    const world = (test: boolean): World => { const own = (x: Row) => (x.department === "test") === test, R = recs.filter(own).map(toRec);
+      return { recs: R, byId: new Map(R.map((r) => [r.id, r])), an: an.filter(own), pl: pl.filter(own), sp: new Map(sp.map((s: Row) => [s.id, s])), prof: profMap, now, t0: midnight(now) }; };
+    const visible = (w: World) => (m: Msg) => {
       const q = new URL(m.url, "https://x/").searchParams.get("n") || "", [k, id] = q.split(":");
       if (k === "rec") { const r = w.byId.get(id); return !r || sees(m.user, r.dep); }
       if (k === "an") { const a = w.an.find((x) => x.id === id); return !a || sees(m.user, a.department); }
@@ -398,7 +398,12 @@ Deno.serve(async (req: Request) => {
     // «Urlop od powiadomień» (notify_pause): nothing to an account while its pause lasts
     const { data: pauses } = await db.from("notify_pause").select("user_id, until").gt("until", new Date(now).toISOString());
     const paused = new Set((pauses || []).map((x: Row) => x.user_id));
-    const msgs = [...feedbackMessages(alerts, profMap, now), ...reminders(w, subs, tasks), ...(events?.length ? await changes(w, db, subs, events) : [])].filter(visible).filter((m) => !paused.has(m.user));
+    const msgs: Msg[] = feedbackMessages(alerts, profMap, now).filter((m) => !profMap.get(m.user)?.test_mode);
+    for (const test of [false, true]) {
+      const w = world(test), own = subs.filter((s: Row) => !!s.test === test && !!profMap.get(s.user_id)?.test_mode === test);
+      if (own.length) msgs.push(...[...reminders(w, own, liveTasks(w)), ...(events?.length ? await changes(w, db, own, events) : [])].filter(visible(w)));
+    }
+    for (let i = msgs.length - 1; i >= 0; i--) if (paused.has(msgs[i].user) || !profMap.get(msgs[i].user)?.active) msgs.splice(i, 1);
     // already sent (a minute can be retried)
     const sentKeys = msgs.map((m) => m.key!).filter(Boolean), done = new Set<string>();
     for (let i = 0; i < sentKeys.length; i += 200) { const { data } = await db.from("notify_sent").select("key").in("key", sentKeys.slice(i, i + 200)); (data || []).forEach((x: Row) => done.add(x.key)); }

@@ -29,10 +29,16 @@ Deno.serve(async (req: Request) => {
     const { data: who, error: whoErr } = await admin.auth.getUser(jwt);
     if (whoErr || !who?.user) return json({ error: "unauthorized" }, 401);
     const callerId = who.user.id;
-    const { data: caller } = await admin.from("profiles").select("role, active").eq("id", callerId).maybeSingle();
+    const { data: caller } = await admin.from("profiles").select("role, active, test_mode").eq("id", callerId).maybeSingle();
     if (!caller || !caller.active || caller.role !== "admin") return json({ error: "forbidden" }, 403);
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+
+    // test department (migration 20261222): the mode of an account; an admin who is in it can only switch their own account back
+    const testMode = body.test_mode;
+    if (testMode !== undefined && typeof testMode !== "boolean") return json({ error: "bad_test_mode" }, 400);
+    if (caller.test_mode && !(body.action === "update" && body.id === callerId && typeof testMode === "boolean" &&
+        Object.keys(body).every((k) => ["action", "id", "test_mode"].includes(k)))) return json({ error: "test_mode" }, 403);
 
     const visible = body.show_in_lists;
     if (visible !== undefined && typeof visible !== "boolean") return json({ error: "bad_visibility" }, 400);
@@ -67,6 +73,7 @@ Deno.serve(async (req: Request) => {
         departments: departments ?? [],
         active: true,
         show_in_lists: visible ?? true,
+        test_mode: testMode ?? false,
       });
       if (profErr) {
         await admin.auth.admin.deleteUser(created.user.id);
@@ -83,6 +90,7 @@ Deno.serve(async (req: Request) => {
       const patch: Record<string, unknown> = {};
       if (visible !== undefined) patch.show_in_lists = visible;
       if (departments !== undefined) patch.departments = departments;
+      if (testMode !== undefined) patch.test_mode = testMode;
       if (body.display_name !== undefined) patch.display_name = clean(body.display_name, 80);
       // names and unit for documents (migration 20261221_profile_names.sql)
       if (body.first_name !== undefined) patch.first_name = clean(body.first_name, 80) || null;

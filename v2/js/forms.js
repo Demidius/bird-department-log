@@ -567,10 +567,11 @@ async function saveUser() {
       if (u.role !== p.role) body.role = u.role;
       if (!!u.active !== (p.active !== false)) body.active = !!u.active;
       if (u.visible !== (p.show_in_lists !== false)) body.show_in_lists = u.visible;
+      if (!!u.test !== !!p.test_mode) body.test_mode = !!u.test;
       if (pass) body.password = pass;
       const result = await callAdmin(body);
       if (pass && result.password_changed !== true) throw {appCode: 'password_unconfirmed'};
-    } else await callAdmin({action: 'create', login, password: pass, display_name: name, first_name: String(u.fn || '').trim(), last_name: String(u.ln || '').trim(), unit: String(u.unit || '').trim(), role: u.role, show_in_lists: u.visible, departments: u.departments || []});
+    } else await callAdmin({action: 'create', login, password: pass, display_name: name, first_name: String(u.fn || '').trim(), last_name: String(u.ln || '').trim(), unit: String(u.unit || '').trim(), role: u.role, show_in_lists: u.visible, departments: u.departments || [], ...(u.test ? {test_mode: true} : {})});
     u.pass = '';
     if (st.uform === u) st.uform = null;
     toast(p && pass ? L(`Hasło zmienione. Login: ${p.login}`, `Пароль изменён. Логин: ${p.login}`, `Password changed. Login: ${p.login}`) : L('Zapisano', 'Сохранено', 'Saved'));

@@ -18,10 +18,14 @@ BOOT = """
   var P = window.__PROTO || {};
   try { Object.defineProperty(navigator, 'onLine', {get: function () { return !(window.__PROTO || {}).off; }}); } catch (x) {}
   var db = __mock.db, me = __mock.users[0].id;
-  db.profiles.push({id: me, login: 'demid', display_name: 'Demid', role: 'admin', active: true, departments: ['ptaszarnia', 'cites'], created_at: new Date().toISOString()});
+  // switching the test mode reloads the app: the made-up database survives it in the page around the phone (until «Сначала» — another P.run)
+  var saved = null; try { saved = JSON.parse(window.parent.__PROTO_DB || 'null'); } catch (x) {}
+  if (saved && saved.run === P.run) { Object.assign(db, saved.db); __mock.users[0].id = me = saved.me; P.empty = true; window.__PROTO_RESTORED = 1; saved.files.forEach(function (f) { __mock.files.set(f[0], f[1]); }); } else saved = null;
+  addEventListener('pagehide', function () { try { window.parent.__PROTO_DB = JSON.stringify({run: P.run, me: me, db: db, files: Array.from(__mock.files).filter(function (f) { return String(f[1]).indexOf('blob:'); })}); } catch (x) {} });
+  if (!saved) db.profiles.push({id: me, login: 'demid', display_name: 'Demid', role: 'admin', active: true, departments: ['ptaszarnia', 'cites'], test_mode: false, created_at: new Date().toISOString()});
   // prototype only: the account sees both departments, and CITES has a sample building so the department choice can be tried
   var citesB = crypto.randomUUID();
-  db.enclosures.push({id: citesB, name: 'CITES (przykład)', kind: 'building', department: 'cites', active: true, names: []},
+  if (!saved) db.enclosures.push({id: citesB, name: 'CITES (przykład)', kind: 'building', department: 'cites', active: true, names: []},
     {id: crypto.randomUUID(), name: 'Terrarium 1 (przykład)', kind: 'aviary', parent_id: citesB, department: 'cites', active: true, names: []});
   if (!P.empty) {
     (""" + SEED_JS + """)(""" + json.dumps(json.loads((T / 'seed_v2.json').read_text()), ensure_ascii=False) + """);
@@ -163,6 +167,7 @@ window.__PROTO = {lang: 'pl', theme: 'light', empty: false, off: false};
 const fr = document.getElementById('app'), phone = document.getElementById('phone');
 // srcdoc, not a blob: URL — it is covered by the page's own policy and needs no extra frame permission
 function load() {
+  window.__PROTO.run = Date.now();
   const css = document.getElementById('design-css').textContent, dj = document.getElementById('design-js').textContent;
   let doc = APP.replace('__CFG__', JSON.stringify(window.__PROTO)); const i = doc.lastIndexOf('</body>');
   doc = doc.slice(0, i) + '<style>' + css + '</style><script>' + dj.replace(/<\\/script/gi, '<\\\\/script') + '<\\/script>' + doc.slice(i);

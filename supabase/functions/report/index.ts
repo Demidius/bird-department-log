@@ -354,8 +354,8 @@ Deno.serve(async (req: Request) => {
       const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       const { data: u } = jwt ? await db.auth.getUser(jwt) : { data: null };
       if (!u?.user) return json({ error: "unauthorized" }, 401);
-      const { data: me } = await db.from("profiles").select("role, active").eq("id", u.user.id).maybeSingle();
-      if (!me || !me.active || me.role !== "admin") return json({ error: "forbidden" }, 403);
+      const { data: me } = await db.from("profiles").select("role, active, test_mode").eq("id", u.user.id).maybeSingle();
+      if (!me || !me.active || me.test_mode || me.role !== "admin") return json({ error: "forbidden" }, 403);
       const { data: sub } = await db.from("report_subs").select("*").eq("id", String(body.id || "")).maybeSingle();
       if (!sub) return json({ error: "not_found" }, 404);
       const send = await mailer(true);
