@@ -1592,7 +1592,9 @@ alter table public.species add constraint species_note_check CHECK ((char_length
 
 -- ===== Indexes =====
 
+CREATE INDEX app_settings_updated_by_idx ON public.app_settings USING btree (updated_by);
 CREATE INDEX bird_events_bird_id_idx ON public.bird_events USING btree (bird_id);
+CREATE INDEX card_tags_created_by_idx ON public.card_tags USING btree (created_by);
 CREATE UNIQUE INDEX card_tags_name ON public.card_tags USING btree (department, lower(btrim(name)));
 CREATE INDEX change_log_actor_idx ON public.change_log USING btree (actor);
 CREATE INDEX change_log_at_idx ON public.change_log USING btree (at DESC);
@@ -1604,8 +1606,10 @@ CREATE UNIQUE INDEX collection_name_real ON public.collection USING btree (lower
 CREATE UNIQUE INDEX collection_name_test ON public.collection USING btree (lower(btrim(name))) WHERE (department = 'test'::text);
 CREATE INDEX collection_species_idx ON public.collection USING btree (species_id);
 CREATE INDEX collection_zims ON public.collection USING btree (lower(zims)) WHERE (zims <> ''::text);
+CREATE INDEX comments_created_by_idx ON public.comments USING btree (created_by);
 CREATE INDEX comments_parent_idx ON public.comments USING btree (parent_id);
 CREATE INDEX comments_record_idx ON public.comments USING btree (record_id);
+CREATE INDEX drugs_created_by_idx ON public.drugs USING btree (created_by);
 CREATE INDEX drugs_department_idx ON public.drugs USING btree (department);
 CREATE UNIQUE INDEX drugs_department_name ON public.drugs USING btree (department, lower(btrim(name)));
 CREATE INDEX enclosures_created_by_idx ON public.enclosures USING btree (created_by);
@@ -1613,6 +1617,9 @@ CREATE INDEX enclosures_department_idx ON public.enclosures USING btree (departm
 CREATE UNIQUE INDEX enclosures_name_real ON public.enclosures USING btree (lower(btrim(name))) WHERE (department <> 'test'::text);
 CREATE UNIQUE INDEX enclosures_name_test ON public.enclosures USING btree (lower(btrim(name))) WHERE (department = 'test'::text);
 CREATE INDEX enclosures_parent_idx ON public.enclosures USING btree (parent_id);
+CREATE INDEX feedback_alerts_user_idx ON public.feedback_alerts USING btree (user_id);
+CREATE INDEX feedback_comments_created_by_idx ON public.feedback_comments USING btree (created_by);
+CREATE INDEX feedback_tasks_created_by_idx ON public.feedback_tasks USING btree (created_by);
 CREATE INDEX feedback_thread ON public.feedback_comments USING btree (task_id, created_at);
 CREATE INDEX feedback_watch_task ON public.feedback_watches USING btree (task_id);
 CREATE INDEX my_notes_owner ON public.my_notes USING btree (created_by, event_at);
@@ -1628,6 +1635,7 @@ CREATE INDEX records_created_by_idx ON public.records USING btree (created_by);
 CREATE INDEX records_department_idx ON public.records USING btree (department);
 CREATE INDEX records_event_at_idx ON public.records USING btree (event_at DESC);
 CREATE INDEX records_species_idx ON public.records USING btree (species_id);
+CREATE INDEX report_subs_created_by_idx ON public.report_subs USING btree (created_by);
 CREATE INDEX species_created_by_idx ON public.species USING btree (created_by);
 CREATE UNIQUE INDEX species_latin_uniq ON public.species USING btree (lower(btrim(latin))) WHERE (btrim(latin) <> ''::text);
 
