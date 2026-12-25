@@ -68,27 +68,29 @@ function rspSection(s, p) {
 }
 
 /* ---------- form ---------- */
-const rspStamp = f => JSON.stringify([f.part, f.one, f.from, f.to, f.times, f.q, f.food, f.amount, [...f.who], f.lead]);
+const rspStamp = f => JSON.stringify([f.part, f.one, f.from, f.to, f.times, f.food, f.amount, [...f.who], f.lead]);
 function rspOpen(sid, x) {
   const day = ymd(Date.now());
-  st.rsp = x ? {sid, id: x.id, part: x.participant_id || '', one: x.day_to === x.day_from, from: x.day_from, to: x.day_to || '', times: x.times.slice(), q: '', food: x.food_id || '', amount: x.amount == null ? '' : String(x.amount).replace('.', lang === 'en' ? '.' : ','), who: new Set(x.remind), lead: x.lead}
-    : {sid, part: '', one: false, from: day, to: '', times: [], q: '', food: '', amount: '', who: new Set([me]), lead: 0};
+  st.rsp = x ? {sid, id: x.id, part: x.participant_id || '', one: x.day_to === x.day_from, from: x.day_from, to: x.day_to || '', times: x.times.slice(), food: x.food_id || '', amount: x.amount == null ? '' : String(x.amount).replace('.', lang === 'en' ? '.' : ','), who: new Set(x.remind), lead: x.lead}
+    : {sid, part: '', one: false, from: day, to: '', times: [], food: '', amount: '', who: new Set([me]), lead: 0};
   st.rsp.was = rspStamp(st.rsp);
 }
-// several times at once: «7 10:30 1400»
-function rspAddTimes(f) {
-  const L0 = f.q.split(/[\s,;]+/).filter(Boolean), T = L0.map(rsTime); if (T.some(t => !t)) return false;
-  f.times = [...new Set(f.times.concat(T))].sort(); f.q = ''; return true;
-}
+// times (owner, 25.12.2026: a proper picker, no typing): a tap on an hour adds HH:00 or takes that hour away; below, every chosen time is
+// a field with the device's own clock for the minutes; «Inna godzina» — one more, e.g. two feedings in one hour
+const rspClean = f => { f.times = [...new Set(f.times.filter(Boolean))].sort(); };
+const rspHas = (f, h) => f.times.some(t => t && +t.slice(0, 2) === h);
+const rspHours = f => `<div class="rshours" role="group" aria-label="${L('Godziny', 'Часы', 'Hours')}">${Array.from({length: 24}, (_, h) => `<button data-rsp="hour" data-v="${h}" aria-pressed="${rspHas(f, h)}">${h}</button>`).join('')}</div>`;
+const rspTimes = f => `<div class="rstimes">${f.times.map((t, i) => `<span class="rstm"><input type="time" id="rspt${i}" data-rspt="${i}" value="${t}" aria-label="${L('Godzina karmienia', 'Время кормления', 'Feeding time')} ${i + 1}"><button data-rsp="tdel" data-v="${i}" aria-label="${L('Usuń', 'Убрать', 'Remove')} ${t}">${ic('x', 14, 2.6)}</button></span>`).join('')}<button class="rstadd" data-rsp="tadd">${ic('plus', 15)}${L('Inna godzina', 'Другое время', 'Another time')}</button></div>`;
 function rspSheet() {
   const f = st.rsp, s = f && rsBy(f.sid); if (!s) return '';
+  if (!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.rspt)) { const e = f.times.includes(''); rspClean(f); if (e && f.blank) f.times.push(''); }
   const P = rsParts(s.id), F = rsFoods(s.id), ppl = typeof ntfPeople === 'function' ? ntfPeople(s.department) : [], chip = (c, v, on, t) => `<button class="bl-chip phrase" data-rsp="${c}" data-v="${esc(v)}" aria-pressed="${on}">${t}</button>`;
   const date = (id, k, v, x = '') => `<input class="inp" type="date" id="${id}" data-rspin="${k}" value="${esc(v)}" ${x}>`, warn = f.who.has(me) && typeof ntfHere === 'function' && !ntfHere();
   return `<div class="scrim" data-rsp="close"></div><div class="bl-sheet full g-obs rssheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic('clock', 20)}${L('Godziny karmienia', 'Время кормления', 'Feeding times')}</h3><button class="bl-x" data-rsp="close" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody" data-noframe>
   ${P.length > 1 ? `<section class="arrcard">${fld(L('Kogo karmimy', 'Кого кормим', 'Whom to feed'), `<div class="bl-chips rschips">${chip('part', '', !f.part, L('Wszystkie', 'Всех', 'All'))}${P.map(p => chip('part', p.id, f.part === p.id, esc(rsPName(p)))).join('')}</div>`)}</section>` : ''}
   <section class="arrcard">${fld(L('Kiedy', 'Когда', 'When'), `<div class="bl-seg two"><button data-rsp="one" data-v="1" aria-pressed="${f.one}">${L('Jeden dzień', 'Один день', 'One day')}</button><button data-rsp="one" data-v="" aria-pressed="${!f.one}">${L('Okres', 'Период', 'Period')}</button></div>`)}
   ${f.one ? fld(L('Dzień', 'День', 'Day'), date('rspfrom', 'from', f.from)) : `<div class="frow">${fld(L('Od', 'С', 'From'), date('rspfrom', 'from', f.from))}${fld(L('Do', 'По', 'To'), date('rspto', 'to', f.to, `min="${esc(f.from)}"`))}</div><p class="tip">${L('Bez daty „Do” — aż do końca badania', 'Без даты «По» — до конца исследования', 'No “To” date: until the study ends')}</p>`}</section>
-  <section class="arrcard">${fld(L('Godziny', 'Время', 'Times'), `${f.times.length ? `<div class="bl-chips">${f.times.map(t => `<button class="bl-chip phrase rstime" data-rsp="tdel" data-v="${t}" aria-label="${L('Usuń', 'Убрать', 'Remove')} ${t}">${t}${ic('x', 13, 2.6)}</button>`).join('')}</div>` : ''}<div class="rsmixin"><input class="inp" id="rspq" data-rspin="q" value="${esc(f.q)}" inputmode="text" enterkeyhint="done" autocomplete="off" placeholder="${L('np. 7 10:30 14', 'напр. 7 10:30 14', 'e.g. 7 10:30 14')}"><button class="bl-btn" data-rsp="tadd">${ic('plus', 16)}${L('Dodaj', 'Добавить', 'Add')}</button></div>`)}<p class="tip">${L('Można wpisać kilka naraz, przez spację', 'Можно вписать сразу несколько через пробел', 'Several at once, separated by spaces')}</p></section>
+  <section class="arrcard"><div class="bl-field"><span>${L('Godziny', 'Время', 'Times')}</span>${rspHours(f)}</div>${rspTimes(f)}<p class="tip">${L('Dotknij godzin karmienia. Minuty zmienisz, dotykając wybranej godziny poniżej.', 'Нажми часы кормления. Минуты можно поменять, нажав на выбранное время ниже.', 'Tap the feeding hours. Tap a chosen time below to change the minutes.')}</p></section>
   <section class="arrcard">${F.length ? fld(`${L('Karma', 'Корм', 'Food')} <i class="opt">${L('(opcjonalnie)', '(необязательно)', '(optional)')}</i>`, `<div class="bl-chips rschips">${F.map(x => chip('food', x.id, f.food === x.id, esc(x.name))).join('')}</div>`) : ''}${fld(`${L('Porcja', 'Порция', 'Portion')}, ${s.unit} <i class="opt">${L('(opcjonalnie)', '(необязательно)', '(optional)')}</i>`, `<input class="inp" id="rspam" data-rspin="amount" inputmode="decimal" value="${esc(f.amount)}" autocomplete="off">`)}</section>
   <section class="arrcard">${fld(L('Komu przypomnieć', 'Кому напомнить', 'Remind whom'), `<div class="bl-chips">${chip('who', me, f.who.has(me), L('Ja', 'Я', 'Me'))}${ppl.map(p => chip('who', p.id, f.who.has(p.id), esc(nameOf(p.id)))).join('')}</div>`)}
   ${f.who.size ? fld(L('Przypomnienie', 'Напоминание', 'Reminder'), `<div class="bl-seg three">${[0, 15, 30].map(n => `<button data-rsp="lead" data-v="${n}" aria-pressed="${f.lead === n}">${n ? `${n} ${L('min przed', 'мин до', 'min before')}` : L('O czasie', 'Вовремя', 'On time')}</button>`).join('')}</div>`) : ''}
@@ -100,7 +102,7 @@ function rspSheet() {
 async function rspSave() {
   const f = st.rsp, s = f && rsBy(f.sid); if (!s || f.busy || !canWrite()) return;
   const bad = m => { f.err = m; render(); }, am = rsVal(f.amount);
-  if (f.q.trim() && !rspAddTimes(f)) return bad(L('Sprawdź godzinę', 'Проверь время', 'Check the time'));
+  f.blank = 0; rspClean(f);
   if (!f.times.length) return bad(L('Dodaj godzinę karmienia', 'Добавь время кормления', 'Add a feeding time'));
   if (f.times.length > 24) return bad(L('Najwyżej 24 godziny w jednym planie', 'Не больше 24 времён в одном расписании', 'At most 24 times in one schedule'));
   if (!f.from) return bad(L('Podaj dzień', 'Укажи день', 'Enter the day'));
@@ -127,7 +129,8 @@ addEventListener('DOMContentLoaded', () => {
 });
 addEventListener('popstate', e => { if (st.cf || !st.rsp) return; e.stopImmediatePropagation(); history.pushState({v2: 1, nav: navOf()}, ''); rspClose(); }, true);
 document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rspin; if (!k || !st.rsp) return; st.rsp[k] = e.target.value; if (k === 'from') later(render); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'rspq' && st.rsp) { e.preventDefault(); st.rsp.err = rspAddTimes(st.rsp) ? '' : L('Sprawdź godzinę', 'Проверь время', 'Check the time'); render(); const i = document.getElementById('rspq'); if (i) i.focus(); } });
+// the clock writes into the form without redrawing it (the field keeps the focus); only the marks on the hours follow
+document.addEventListener('input', e => { const i = e.target.dataset && e.target.dataset.rspt, f = st.rsp; if (i == null || !f) return; f.times[i] = e.target.value; document.querySelectorAll('.rshours [data-v]').forEach(b => b.setAttribute('aria-pressed', rspHas(f, +b.dataset.v))); });
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-rsp]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   const c = b.dataset.rsp, v = b.dataset.v, f = st.rsp; if (c === 'close') return rspClose(); if (!canWrite()) return;
@@ -137,8 +140,9 @@ document.addEventListener('click', async e => {
   if (!f || f.busy) return; f.err = '';
   if (c === 'part') f.part = v; else if (c === 'one') f.one = !!v; else if (c === 'food') f.food = f.food === v ? '' : v; else if (c === 'lead') f.lead = +v;
   else if (c === 'who') f.who.has(v) ? f.who.delete(v) : f.who.add(v);
-  else if (c === 'tdel') f.times = f.times.filter(t => t !== v);
-  else if (c === 'tadd') { if (!f.q.trim() || !rspAddTimes(f)) f.err = L('Sprawdź godzinę', 'Проверь время', 'Check the time'); }
+  else if (c === 'hour') { f.blank = 0; if (rspHas(f, +v)) f.times = f.times.filter(t => !t || +t.slice(0, 2) !== +v); else f.times.push(v.padStart(2, '0') + ':00'); }
+  else if (c === 'tdel') { if (!f.times[v]) f.blank = 0; f.times.splice(v, 1); }
+  else if (c === 'tadd') { rspClean(f); f.times.push(''); f.blank = 1; if (document.activeElement) document.activeElement.blur(); render(); const i = document.getElementById('rspt' + (f.times.length - 1)); if (i) { i.focus(); try { i.showPicker(); } catch (x) { /* the field is focused anyway */ } } return; }
   else if (c === 'save') return rspSave();
   else if (c === 'del') { if (!await askConfirm(L('Usunąć te godziny z planu?', 'Удалить это время из расписания?', 'Remove these times from the schedule?'), L('Przypomnienia przestaną przychodzić. Zapisane karmienia zostaną.', 'Напоминания перестанут приходить. Записанные кормления останутся.', 'The reminders stop. Saved feedings stay.'), L('Usuń', 'Удалить', 'Delete'), true)) return render();
     try { must(await sb.from('study_plans').delete().eq('id', f.id)); D.rsp = D.rsp.filter(x => x.id !== f.id); st.rsp = null; toast(L('Usunięto', 'Удалено', 'Deleted')); } catch (x) { f.err = errText(x); } }
@@ -148,5 +152,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rsplan{border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-card);overflow:hidden}
 .rsslots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;background:var(--bg)}.rsslots>span{margin-right:4px;font:700 12.5px/1.2 var(--font-text);color:var(--muted)}.rsslots i{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;background:var(--card);font:700 13px/1.2 var(--font-text);font-style:normal;font-variant-numeric:tabular-nums}.rsslots i.ok{background:var(--keep-soft);color:var(--keep)}.rsslots i.due{background:var(--health-soft);color:var(--health)}
 .rspl{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;cursor:pointer}.rspl:first-child{border-top:0}.rspl:disabled{cursor:default}.rspl>span{flex:1;min-width:0}.rspl b{display:block;font:700 15px/1.35 var(--font-text);font-variant-numeric:tabular-nums}.rspl small{display:block;margin-top:2px;font:500 12.5px/1.35 var(--font-text);color:var(--muted)}.rspl .rsbell{display:flex;align-items:center;gap:5px}.rspl>.bl-ico{color:var(--muted)}
-.rstime{font-variant-numeric:tabular-nums}.bl-task .when.rslate{color:var(--health)}
+.rshours{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.rshours button{min-height:44px;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);font:700 16px/1 var(--font-text);font-variant-numeric:tabular-nums;cursor:pointer}.rshours button[aria-pressed=true]{border-color:var(--g);background:var(--g);color:var(--on-group)}
+.rstimes{display:flex;flex-wrap:wrap;gap:8px}.rstm{display:inline-flex;align-items:center;border:1.5px solid var(--g);border-radius:12px;background:var(--card);overflow:hidden}.rstm input{min-height:44px;padding:0 0 0 12px;border:0;background:none;color:var(--ink);font:700 17px/1 var(--font-text);font-variant-numeric:tabular-nums;cursor:pointer}.rstm button{width:40px;min-height:44px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:pointer}.rstadd{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 14px;border:1.5px dashed var(--ctl-line);border-radius:12px;background:none;color:var(--ink);font:700 14px/1 var(--font-text);cursor:pointer}
+@media (min-width:700px){.rshours{grid-template-columns:repeat(12,minmax(0,1fr))}}.bl-task .when.rslate{color:var(--health)}
 </style>`);

@@ -16,14 +16,16 @@ with sync_playwright() as pw:
       for (const t of ['studies', 'study_foods', 'study_animals', 'study_entries', 'study_plans']) await LOAD[t](); go({scr: 'rscard', rsId: S}); }"""); p.wait_for_timeout(300)
     sid = p.evaluate("D.rs[0].id"); assert 'Ustaw godziny' in p.inner_text('.cardscr')
     rsp(p, 'new'); rsp(p, 'save'); assert p.inner_text('#ferr')
-    p.fill('#rspq', '25'); rsp(p, 'tadd'); assert 'godzinę' in p.inner_text('#ferr')
-    p.fill('#rspq', '7 1030, 14:00'); p.press('#rspq', 'Enter'); p.wait_for_timeout(200); assert p.evaluate("st.rsp.times") == ['07:00', '10:30', '14:00']
-    p.fill('#rspq', '18'); rsp(p, 'food', p.evaluate("D.rsf[0].id")); p.fill('#rspam', '8,5'); assert not overflow(p), overflow(p); shot(p, 'p1_form')
+    # a tap on an hour adds it, a second tap takes it away; minutes — in the time's own field; one more time in the same hour
+    for h in ['14', '7', '9', '10', '9']: rsp(p, 'hour', h, 80)
+    assert p.evaluate("st.rsp.times") == ['07:00', '10:00', '14:00']; p.fill('#rspt1', '10:30'); assert p.locator('.rshours [aria-pressed=true]').count() == 3
+    rsp(p, 'tadd'); p.fill('#rspt3', '14:40'); assert p.evaluate("st.rsp.times") == ['07:00', '10:30', '14:00', '14:40']; rsp(p, 'tdel', '3'); rsp(p, 'tadd')  # an empty field is left out
+    rsp(p, 'hour', '18'); rsp(p, 'food', p.evaluate("D.rsf[0].id")); p.fill('#rspam', '8,5'); assert not overflow(p), overflow(p); shot(p, 'p1_form')
     p.evaluate("history.back()"); p.wait_for_timeout(250); assert p.locator('.cfbox').count() == 1; click(p, '.cfbox [data-cf=no]')
     rsp(p, 'save', t=500); x = p.evaluate("__mock.db.study_plans[0]"); assert x['times'] == ['07:00', '10:30', '14:00', '18:00'] and x['amount'] == 8.5 and x['day_to'] is None and x['participant_id'] is None and x['remind'] == [p.evaluate("me")], x
     assert p.locator('.rsslots i').count() == 4; assert not overflow(p), overflow(p); shot(p, 'p2_card')
     # one more time for one animal on one day: the times add up
-    rsp(p, 'new'); rsp(p, 'part', p.evaluate("D.rsa[0].id")); rsp(p, 'one', '1'); p.fill('#rspq', '12'); rsp(p, 'save', t=500)
+    rsp(p, 'new'); rsp(p, 'part', p.evaluate("D.rsa[0].id")); rsp(p, 'one', '1'); rsp(p, 'hour', '12'); rsp(p, 'save', t=500)
     S = lambda i: p.evaluate("i => rspSlots(D.rsa[i], ymd(Date.now())).map(o => o.t + (o.done ? '+' : ''))", i)
     assert S(0) == ['07:00', '10:30', '12:00', '14:00', '18:00'] and S(1) == ['07:00', '10:30', '14:00', '18:00']
     assert p.evaluate("rspSlots(D.rsa[0], ymd(Date.now() + DAY)).map(o => o.t)") == ['07:00', '10:30', '14:00', '18:00']

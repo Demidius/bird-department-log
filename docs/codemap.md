@@ -719,7 +719,7 @@ research.js — «Badania» (owner's request, 25.12.2026): studies of several ty
 
 studyplan.js — «Plan karmienia» of a study (owner's request, 25.12.2026; see research.js): feeding times for one day or a period, with a push reminder.
 
-Объявляет: `RSP_NEAR`, `rspOf`, `rspAt`, `rspSlots`, `rspToday`, `rspPortion`, `rspAgo`, `rspSeen`, `rspDays`, `rspSection`, `rspStamp`, `rspOpen`, `rspAddTimes`, `rspSheet`, `rspSave`, `rspClose`
+Объявляет: `RSP_NEAR`, `rspOf`, `rspAt`, `rspSlots`, `rspToday`, `rspPortion`, `rspAgo`, `rspSeen`, `rspDays`, `rspSection`, `rspStamp`, `rspOpen`, `rspClean`, `rspHas`, `rspHours`, `rspTimes`, `rspSheet`, `rspSave`, `rspClose`
 
 Оборачивает: `taskCards`, `taskHTML`
 
