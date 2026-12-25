@@ -608,12 +608,11 @@ CREATE OR REPLACE FUNCTION app.drop_owner_photos()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-                                                    begin
-                                                      delete from public.photos p
-                                                         where p.owner_id = old.id
-                                                              and p.owner_type = case tg_table_name when 'records' then 'record' when 'collection' then 'bird' when 'enclosures' then 'encl' when 'drugs' then 'drug' else 'species' end;
-                                                                return old;
-                                                                end $function$
+begin
+  delete from public.photos p where p.owner_id = old.id
+    and p.owner_type = case tg_table_name when 'records' then 'record' when 'collection' then 'bird' when 'enclosures' then 'encl' when 'drugs' then 'drug' when 'study_foods' then 'study_food' else 'species' end;
+  return old;
+end $function$
 ;
 CREATE OR REPLACE FUNCTION app.enclosure_no_cycle()
  RETURNS trigger
@@ -769,6 +768,7 @@ begin
  when 'encl' then select department into strict new.department from public.enclosures where id=new.owner_id;
  when 'record' then select department into strict new.department from public.records where id=new.owner_id;
  when 'drug' then select department into strict new.department from public.drugs where id=new.owner_id;
+ when 'study_food' then select department into strict new.department from public.study_foods where id=new.owner_id;
  when 'species' then perform 1 from public.species where id=new.owner_id; if not found then raise check_violation; end if; new.department:=null;
  else raise check_violation; end case;
  return new;
@@ -886,6 +886,28 @@ begin
         end if;
     end case;
   end loop;
+  return new;
+end $function$
+;
+CREATE OR REPLACE FUNCTION app.study_scope()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare d text;
+begin
+  if tg_op = 'UPDATE' then
+    if new.created_by is distinct from old.created_by and new.created_by is not null then new.created_by := old.created_by; end if;
+    if tg_table_name = 'studies' then new.department := old.department; new.updated_at := now(); return new; end if;
+    new.study_id := old.study_id; new.department := old.department; return new;
+  end if;
+  if tg_table_name = 'studies' then return new; end if;
+  select department into d from public.studies where id = new.study_id;
+  if d is null then raise insufficient_privilege; end if;
+  new.department := d;
+  if tg_table_name = 'study_animals' then
+    if not exists (select 1 from public.collection c where c.id = new.animal_id and c.department = d) then raise check_violation; end if;
+  end if;
   return new;
 end $function$
 ;
@@ -1443,6 +1465,70 @@ create table public.species (
   updated_at timestamp with time zone default now() not null,
   info jsonb default '{}'::jsonb not null
 );
+create table public.studies (
+  id uuid default gen_random_uuid() not null,
+  department text not null,
+  kind text default 'feeding'::text not null,
+  name text not null,
+  note text default ''::text not null,
+  unit text default 'ml'::text not null,
+  status text default 'active'::text not null,
+  ended date,
+  created_by uuid default auth.uid(),
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null
+);
+create table public.study_animals (
+  id uuid default gen_random_uuid() not null,
+  study_id uuid not null,
+  department text not null,
+  animal_id uuid,
+  animal_name text default ''::text not null,
+  day1 date not null,
+  day1_no integer default 1 not null,
+  created_by uuid default auth.uid(),
+  created_at timestamp with time zone default now() not null
+);
+create table public.study_entries (
+  id uuid default gen_random_uuid() not null,
+  study_id uuid not null,
+  department text not null,
+  participant_id uuid not null,
+  food_id uuid,
+  at timestamp with time zone not null,
+  given numeric,
+  weight_g numeric,
+  slot text,
+  created_by uuid default auth.uid(),
+  created_at timestamp with time zone default now() not null
+);
+create table public.study_foods (
+  id uuid default gen_random_uuid() not null,
+  study_id uuid not null,
+  department text not null,
+  name text not null,
+  dry_g numeric,
+  water_ml numeric,
+  note text default ''::text not null,
+  sort integer default 0 not null,
+  created_by uuid default auth.uid(),
+  created_at timestamp with time zone default now() not null
+);
+create table public.study_plans (
+  id uuid default gen_random_uuid() not null,
+  study_id uuid not null,
+  department text not null,
+  participant_id uuid,
+  day_from date not null,
+  day_to date,
+  times text[] not null,
+  food_id uuid,
+  amount numeric,
+  remind uuid[] default '{}'::uuid[] not null,
+  lead integer default 0 not null,
+  created_by uuid default auth.uid(),
+  created_at timestamp with time zone default now() not null
+);
 
 -- ===== Primary keys =====
 
@@ -1473,6 +1559,11 @@ alter table public.push_devices add constraint push_devices_pkey PRIMARY KEY (id
 alter table public.records add constraint records_pkey PRIMARY KEY (id);
 alter table public.report_subs add constraint report_subs_pkey PRIMARY KEY (id);
 alter table public.species add constraint species_pkey PRIMARY KEY (id);
+alter table public.studies add constraint studies_pkey PRIMARY KEY (id);
+alter table public.study_animals add constraint study_animals_pkey PRIMARY KEY (id);
+alter table public.study_entries add constraint study_entries_pkey PRIMARY KEY (id);
+alter table public.study_foods add constraint study_foods_pkey PRIMARY KEY (id);
+alter table public.study_plans add constraint study_plans_pkey PRIMARY KEY (id);
 
 -- ===== Unique =====
 
@@ -1480,6 +1571,9 @@ alter table public.birds add constraint birds_tag_key UNIQUE (tag);
 alter table public.feedback_watches add constraint feedback_watches_user_id_task_id_key UNIQUE NULLS NOT DISTINCT (user_id, task_id);
 alter table public.photos add constraint photos_path_key UNIQUE (path);
 alter table public.profiles add constraint profiles_login_key UNIQUE (login);
+alter table public.study_animals add constraint study_animals_study_id_animal_id_key UNIQUE (study_id, animal_id);
+alter table public.study_animals add constraint study_animals_study_id_id_key UNIQUE (study_id, id);
+alter table public.study_foods add constraint study_foods_study_id_id_key UNIQUE (study_id, id);
 
 -- ===== Checks =====
 
@@ -1541,9 +1635,9 @@ alter table public.enclosures add constraint enclosures_names_array CHECK (((jso
 alter table public.enclosures add constraint enclosures_not_own_parent CHECK ((parent_id IS DISTINCT FROM id));
 alter table public.enclosures add constraint enclosures_note_check CHECK ((char_length(note) <= 4000));
 alter table public.enclosures add constraint enclosures_size_check CHECK ((char_length(size) <= 120));
-alter table public.feedback_comments add constraint feedback_comments_body_check CHECK ((((length(body) >= 1) AND (length(body) <= 2000)) AND (body ~ '[^[:space:]]'::text)));
+alter table public.feedback_comments add constraint feedback_comments_body_check CHECK (((length(body) >= 1) AND (length(body) <= 2000) AND (body ~ '[^[:space:]]'::text)));
 alter table public.feedback_comments add constraint feedback_comments_pictures_check CHECK (app.valid_feedback_images(pictures));
-alter table public.feedback_tasks add constraint feedback_tasks_body_check CHECK ((((length(body) >= 1) AND (length(body) <= 4000)) AND (body ~ '[^[:space:]]'::text)));
+alter table public.feedback_tasks add constraint feedback_tasks_body_check CHECK (((length(body) >= 1) AND (length(body) <= 4000) AND (body ~ '[^[:space:]]'::text)));
 alter table public.feedback_tasks add constraint feedback_tasks_kind_check CHECK ((kind = ANY (ARRAY['idea'::text, 'bug'::text, 'question'::text])));
 alter table public.feedback_tasks add constraint feedback_tasks_pictures_check CHECK (app.valid_feedback_images(pictures));
 alter table public.feedback_tasks add constraint feedback_tasks_status_check CHECK ((status = ANY (ARRAY['new'::text, 'working'::text, 'done'::text, 'rejected'::text])));
@@ -1556,12 +1650,12 @@ alter table public.notify_subs add constraint notify_subs_check CHECK (((kind = 
 alter table public.notify_subs add constraint notify_subs_kind_check CHECK ((kind = ANY (ARRAY['task'::text, 'an'::text, 'pl'::text, 'sp'::text, 'rec'::text, 'once'::text])));
 alter table public.notify_subs add constraint notify_subs_opts_check CHECK ((pg_column_size(opts) <= 2000));
 alter table public.photos add constraint photos_department_check CHECK ((department = ANY (ARRAY['ptaszarnia'::text, 'cites'::text, 'test'::text])));
-alter table public.photos add constraint photos_owner_type_check CHECK ((owner_type = ANY (ARRAY['record'::text, 'bird'::text, 'species'::text, 'encl'::text, 'drug'::text])));
+alter table public.photos add constraint photos_owner_type_check CHECK ((owner_type = ANY (ARRAY['record'::text, 'bird'::text, 'species'::text, 'encl'::text, 'drug'::text, 'study_food'::text])));
 alter table public.photos add constraint photos_path_check CHECK ((path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'::text));
 alter table public.photos add constraint photos_pos_check CHECK (((pos IS NULL) OR ((jsonb_typeof(pos) = 'object'::text) AND (pg_column_size(pos) <= 200))));
 alter table public.profiles add constraint profiles_departments_check CHECK (((departments <@ ARRAY['ptaszarnia'::text, 'cites'::text]) AND (array_position(departments, NULL::text) IS NULL)));
 alter table public.profiles add constraint profiles_display_name_check CHECK ((char_length(display_name) <= 80));
-alter table public.profiles add constraint profiles_login_check CHECK ((((char_length(login) >= 2) AND (char_length(login) <= 120)) AND (login = lower(login)) AND (login !~ '\s'::text)));
+alter table public.profiles add constraint profiles_login_check CHECK (((char_length(login) >= 2) AND (char_length(login) <= 120) AND (login = lower(login)) AND (login !~ '\s'::text)));
 alter table public.profiles add constraint profiles_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'staff'::text, 'viewer'::text])));
 alter table public.push_devices add constraint push_devices_endpoint_check CHECK (((endpoint IS NULL) OR ((endpoint ~ '^https://'::text) AND (length(endpoint) <= 1000))));
 alter table public.push_devices add constraint push_devices_keys_check CHECK (((keys IS NULL) OR (pg_column_size(keys) <= 500)));
@@ -1589,6 +1683,27 @@ alter table public.species add constraint species_name_en_check CHECK ((char_len
 alter table public.species add constraint species_name_pl_check CHECK ((char_length(name_pl) <= 160));
 alter table public.species add constraint species_name_ru_check CHECK ((char_length(name_ru) <= 160));
 alter table public.species add constraint species_note_check CHECK ((char_length(note) <= 4000));
+alter table public.studies add constraint studies_department_check CHECK ((department = ANY (ARRAY['ptaszarnia'::text, 'cites'::text, 'test'::text])));
+alter table public.studies add constraint studies_kind_check CHECK ((kind = 'feeding'::text));
+alter table public.studies add constraint studies_name_check CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 200)));
+alter table public.studies add constraint studies_note_check CHECK ((char_length(note) <= 4000));
+alter table public.studies add constraint studies_status_check CHECK ((status = ANY (ARRAY['active'::text, 'done'::text])));
+alter table public.studies add constraint studies_unit_check CHECK ((unit = ANY (ARRAY['ml'::text, 'g'::text])));
+alter table public.study_animals add constraint study_animals_animal_name_check CHECK ((char_length(animal_name) <= 400));
+alter table public.study_animals add constraint study_animals_day1_no_check CHECK (((day1_no >= 0) AND (day1_no <= 9999)));
+alter table public.study_entries add constraint study_entries_check CHECK (((given IS NOT NULL) OR (weight_g IS NOT NULL)));
+alter table public.study_entries add constraint study_entries_given_check CHECK (((given >= (0)::numeric) AND (given <= (100000)::numeric)));
+alter table public.study_entries add constraint study_entries_slot_check CHECK ((slot ~ '^\d{4}-\d\d-\d\d ([01]\d|2[0-3]):[0-5]\d$'::text));
+alter table public.study_entries add constraint study_entries_weight_g_check CHECK (((weight_g > (0)::numeric) AND (weight_g <= (1000000)::numeric)));
+alter table public.study_foods add constraint study_foods_dry_g_check CHECK (((dry_g >= (0)::numeric) AND (dry_g <= (100000)::numeric)));
+alter table public.study_foods add constraint study_foods_name_check CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 200)));
+alter table public.study_foods add constraint study_foods_note_check CHECK ((char_length(note) <= 4000));
+alter table public.study_foods add constraint study_foods_water_ml_check CHECK (((water_ml >= (0)::numeric) AND (water_ml <= (100000)::numeric)));
+alter table public.study_plans add constraint study_plans_amount_check CHECK (((amount >= (0)::numeric) AND (amount <= (100000)::numeric)));
+alter table public.study_plans add constraint study_plans_check CHECK ((day_to >= day_from));
+alter table public.study_plans add constraint study_plans_lead_check CHECK ((lead = ANY (ARRAY[0, 15, 30])));
+alter table public.study_plans add constraint study_plans_remind_check CHECK ((cardinality(remind) <= 50));
+alter table public.study_plans add constraint study_plans_times_check CHECK ((((cardinality(times) >= 1) AND (cardinality(times) <= 24)) AND (array_position(times, NULL::text) IS NULL) AND (array_to_string(times, ','::text) ~ '^([01]\d|2[0-3]):[0-5]\d(,([01]\d|2[0-3]):[0-5]\d)*$'::text)));
 
 -- ===== Indexes =====
 
@@ -1638,6 +1753,16 @@ CREATE INDEX records_species_idx ON public.records USING btree (species_id);
 CREATE INDEX report_subs_created_by_idx ON public.report_subs USING btree (created_by);
 CREATE INDEX species_created_by_idx ON public.species USING btree (created_by);
 CREATE UNIQUE INDEX species_latin_uniq ON public.species USING btree (lower(btrim(latin))) WHERE (btrim(latin) <> ''::text);
+CREATE INDEX studies_created_by_idx ON public.studies USING btree (created_by);
+CREATE INDEX study_animals_animal_idx ON public.study_animals USING btree (animal_id);
+CREATE INDEX study_animals_created_by_idx ON public.study_animals USING btree (created_by);
+CREATE INDEX study_entries_created_by_idx ON public.study_entries USING btree (created_by);
+CREATE INDEX study_entries_food_idx ON public.study_entries USING btree (study_id, food_id);
+CREATE INDEX study_entries_participant_idx ON public.study_entries USING btree (study_id, participant_id, at);
+CREATE INDEX study_foods_created_by_idx ON public.study_foods USING btree (created_by);
+CREATE INDEX study_plans_created_by_idx ON public.study_plans USING btree (created_by);
+CREATE INDEX study_plans_food_idx ON public.study_plans USING btree (study_id, food_id);
+CREATE INDEX study_plans_study_idx ON public.study_plans USING btree (study_id, participant_id);
 
 -- ===== Triggers =====
 
@@ -1683,6 +1808,13 @@ CREATE TRIGGER species_drop_photos AFTER DELETE ON public.species FOR EACH ROW E
 CREATE TRIGGER species_locks BEFORE UPDATE ON public.species FOR EACH ROW EXECUTE FUNCTION app.species_locks();
 CREATE TRIGGER species_log AFTER INSERT OR DELETE OR UPDATE ON public.species FOR EACH ROW EXECUTE FUNCTION app.log_change();
 CREATE TRIGGER species_touch BEFORE UPDATE ON public.species FOR EACH ROW EXECUTE FUNCTION app.touch();
+CREATE TRIGGER studies_log AFTER INSERT OR DELETE OR UPDATE ON public.studies FOR EACH ROW EXECUTE FUNCTION app.log_change();
+CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.studies FOR EACH ROW EXECUTE FUNCTION app.study_scope();
+CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_animals FOR EACH ROW EXECUTE FUNCTION app.study_scope();
+CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_entries FOR EACH ROW EXECUTE FUNCTION app.study_scope();
+CREATE TRIGGER study_foods_drop_photos AFTER DELETE ON public.study_foods FOR EACH ROW EXECUTE FUNCTION app.drop_owner_photos();
+CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_foods FOR EACH ROW EXECUTE FUNCTION app.study_scope();
+CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_plans FOR EACH ROW EXECUTE FUNCTION app.study_scope();
 
 -- ===== Foreign keys =====
 
@@ -1718,6 +1850,20 @@ alter table public.records add constraint records_created_by_fkey FOREIGN KEY (c
 alter table public.records add constraint records_species_id_fkey FOREIGN KEY (species_id) REFERENCES species(id) ON DELETE SET NULL;
 alter table public.report_subs add constraint report_subs_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.species add constraint species_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.studies add constraint studies_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.study_animals add constraint study_animals_animal_id_fkey FOREIGN KEY (animal_id) REFERENCES collection(id) ON DELETE SET NULL;
+alter table public.study_animals add constraint study_animals_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.study_animals add constraint study_animals_study_id_fkey FOREIGN KEY (study_id) REFERENCES studies(id) ON DELETE CASCADE;
+alter table public.study_entries add constraint study_entries_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.study_entries add constraint study_entries_study_id_fkey FOREIGN KEY (study_id) REFERENCES studies(id) ON DELETE CASCADE;
+alter table public.study_entries add constraint study_entries_study_id_food_id_fkey FOREIGN KEY (study_id, food_id) REFERENCES study_foods(study_id, id);
+alter table public.study_entries add constraint study_entries_study_id_participant_id_fkey FOREIGN KEY (study_id, participant_id) REFERENCES study_animals(study_id, id);
+alter table public.study_foods add constraint study_foods_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.study_foods add constraint study_foods_study_id_fkey FOREIGN KEY (study_id) REFERENCES studies(id) ON DELETE CASCADE;
+alter table public.study_plans add constraint study_plans_created_by_fkey FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.study_plans add constraint study_plans_study_id_fkey FOREIGN KEY (study_id) REFERENCES studies(id) ON DELETE CASCADE;
+alter table public.study_plans add constraint study_plans_study_id_food_id_fkey FOREIGN KEY (study_id, food_id) REFERENCES study_foods(study_id, id) ON DELETE SET NULL (food_id);
+alter table public.study_plans add constraint study_plans_study_id_participant_id_fkey FOREIGN KEY (study_id, participant_id) REFERENCES study_animals(study_id, id) ON DELETE CASCADE;
 
 -- ===== Row level security =====
 
@@ -1748,6 +1894,11 @@ alter table public.push_devices enable row level security;
 alter table public.records enable row level security;
 alter table public.report_subs enable row level security;
 alter table public.species enable row level security;
+alter table public.studies enable row level security;
+alter table public.study_animals enable row level security;
+alter table public.study_entries enable row level security;
+alter table public.study_foods enable row level security;
+alter table public.study_plans enable row level security;
 
 -- ===== Policies =====
 
@@ -2007,6 +2158,66 @@ create policy test_read_only_insert on public.species as restrictive for insert 
   with check ((NOT ( SELECT app.in_test() AS in_test)));
 create policy test_read_only_update on public.species as restrictive for update to authenticated
   using ((NOT ( SELECT app.in_test() AS in_test)));
+create policy department_access on public.studies as restrictive for all to authenticated
+  using ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])))
+  with check ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])));
+create policy studies_delete on public.studies as permissive for delete to authenticated
+  using ((( SELECT app.is_admin() AS is_admin) OR (( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid)))));
+create policy studies_insert on public.studies as permissive for insert to authenticated
+  with check ((( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid))));
+create policy studies_read on public.studies as permissive for select to authenticated
+  using (( SELECT app.can_read() AS can_read));
+create policy studies_update on public.studies as permissive for update to authenticated
+  using (( SELECT app.can_write() AS can_write))
+  with check (( SELECT app.can_write() AS can_write));
+create policy department_access on public.study_animals as restrictive for all to authenticated
+  using ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])))
+  with check ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])));
+create policy study_animals_delete on public.study_animals as permissive for delete to authenticated
+  using (( SELECT app.can_write() AS can_write));
+create policy study_animals_insert on public.study_animals as permissive for insert to authenticated
+  with check ((( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid))));
+create policy study_animals_read on public.study_animals as permissive for select to authenticated
+  using (( SELECT app.can_read() AS can_read));
+create policy study_animals_update on public.study_animals as permissive for update to authenticated
+  using (( SELECT app.can_write() AS can_write))
+  with check (( SELECT app.can_write() AS can_write));
+create policy department_access on public.study_entries as restrictive for all to authenticated
+  using ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])))
+  with check ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])));
+create policy study_entries_delete on public.study_entries as permissive for delete to authenticated
+  using ((( SELECT app.is_admin() AS is_admin) OR (( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid)))));
+create policy study_entries_insert on public.study_entries as permissive for insert to authenticated
+  with check ((( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid))));
+create policy study_entries_read on public.study_entries as permissive for select to authenticated
+  using (( SELECT app.can_read() AS can_read));
+create policy study_entries_update on public.study_entries as permissive for update to authenticated
+  using ((( SELECT app.is_admin() AS is_admin) OR (( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid)))))
+  with check ((( SELECT app.is_admin() AS is_admin) OR (( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid)))));
+create policy department_access on public.study_foods as restrictive for all to authenticated
+  using ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])))
+  with check ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])));
+create policy study_foods_delete on public.study_foods as permissive for delete to authenticated
+  using (( SELECT app.can_write() AS can_write));
+create policy study_foods_insert on public.study_foods as permissive for insert to authenticated
+  with check ((( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid))));
+create policy study_foods_read on public.study_foods as permissive for select to authenticated
+  using (( SELECT app.can_read() AS can_read));
+create policy study_foods_update on public.study_foods as permissive for update to authenticated
+  using (( SELECT app.can_write() AS can_write))
+  with check (( SELECT app.can_write() AS can_write));
+create policy department_access on public.study_plans as restrictive for all to authenticated
+  using ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])))
+  with check ((department = ANY (( SELECT app.active_departments() AS active_departments)::text[])));
+create policy study_plans_delete on public.study_plans as permissive for delete to authenticated
+  using (( SELECT app.can_write() AS can_write));
+create policy study_plans_insert on public.study_plans as permissive for insert to authenticated
+  with check ((( SELECT app.can_write() AS can_write) AND (created_by = ( SELECT auth.uid() AS uid))));
+create policy study_plans_read on public.study_plans as permissive for select to authenticated
+  using (( SELECT app.can_read() AS can_read));
+create policy study_plans_update on public.study_plans as permissive for update to authenticated
+  using (( SELECT app.can_write() AS can_write))
+  with check (( SELECT app.can_write() AS can_write));
 create policy backup_one_legacy_photo on storage.objects as permissive for select to authenticated
   using (((bucket_id = 'bird-photos'::text) AND (id = 'aab6dc27-43c6-4d80-9049-c071f3ae37d0'::uuid) AND (version = '617bb181-fa08-4f3a-b23c-69831897ebc6'::text) AND (( SELECT auth.uid() AS uid) = '81ebd92c-514d-4f61-a826-87c5456f7762'::uuid) AND ( SELECT app.can_read() AS can_read) AND ('ptaszarnia'::text = ANY (( SELECT app.active_departments() AS active_departments)::text[]))));
 create policy department_cleanup_photos on storage.objects as permissive for delete to authenticated
@@ -2111,6 +2322,16 @@ grant delete, insert, maintain, references, select, trigger, truncate, update on
 grant maintain, references, trigger, truncate on public.species to anon;
 grant delete, insert, maintain, references, select, trigger, truncate, update on public.species to authenticated;
 grant maintain, references, select, trigger, truncate on public.species to service_role;
+grant delete, insert, select, update on public.studies to authenticated;
+grant maintain, references, select, trigger, truncate on public.studies to service_role;
+grant delete, insert, select, update on public.study_animals to authenticated;
+grant maintain, references, select, trigger, truncate on public.study_animals to service_role;
+grant delete, insert, select, update on public.study_entries to authenticated;
+grant maintain, references, select, trigger, truncate on public.study_entries to service_role;
+grant delete, insert, select, update on public.study_foods to authenticated;
+grant maintain, references, select, trigger, truncate on public.study_foods to service_role;
+grant delete, insert, select, update on public.study_plans to authenticated;
+grant maintain, references, select, trigger, truncate on public.study_plans to service_role;
 grant insert (id, bird_id, type, event_at, note, details, quantity, photo_path) on public.bird_events to authenticated;
 grant insert (id, tag, name, place, note, photo_path) on public.birds to authenticated;
 grant insert (department, name, color, sort, created_by) on public.card_tags to authenticated;
@@ -2146,6 +2367,7 @@ grant execute on function app.photo_scope() to public;
 grant execute on function app.row_locks() to public;
 grant execute on function app.settings_stamp() to public;
 grant execute on function app.species_locks() to public;
+grant execute on function app.study_scope() to public;
 grant execute on function app.touch() to public;
 grant execute on function app.valid_feedback_images(text[]) to authenticated;
 grant execute on function claim_first_admin(text) to authenticated;
@@ -2173,6 +2395,11 @@ alter publication supabase_realtime add table public.photos;
 alter publication supabase_realtime add table public.profiles;
 alter publication supabase_realtime add table public.records;
 alter publication supabase_realtime add table public.species;
+alter publication supabase_realtime add table public.studies;
+alter publication supabase_realtime add table public.study_animals;
+alter publication supabase_realtime add table public.study_entries;
+alter publication supabase_realtime add table public.study_foods;
+alter publication supabase_realtime add table public.study_plans;
 
 -- ===== Storage buckets =====
 

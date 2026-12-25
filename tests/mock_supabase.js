@@ -4,11 +4,12 @@
   const DOMAIN = 'zoo-log.invalid';
   const now = () => new Date().toISOString();
   const id = () => crypto.randomUUID();
-  const db = {card_tags: [], feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: [], my_notes: []};
+  const db = {card_tags: [], feedback_watches: [], notify_pause: [], feedback_tasks: [], feedback_comments: [], profiles: [], species: [], collection: [], records: [], photos: [], enclosures: [], change_log: [], comments: [], drugs: [], account_passwords: [], app_settings: [], department_preferences: [], notify_subs: [], push_devices: [], report_subs: [], my_notes: [], studies: [], study_foods: [], study_animals: [], study_entries: [], study_plans: []};
   const REC_TYPES = ['expo', 'obs', 'tstart', 'tdose', 'tend', 'lay', 'incub', 'hatch', 'fledge', 'birth'];
   const files = new Map();
   const users = [{id: id(), email: 'tester@example.com', password: 'secret123', confirmed: true, banned: false}];
   window.__mock = {db, users, files, calls: []};
+  const STUDY = ['studies', 'study_foods', 'study_animals', 'study_entries', 'study_plans']; // migration 20261225
   let session = null;
   const listeners = [];
   const emit = ev => listeners.forEach(cb => cb(ev, session));
@@ -21,10 +22,10 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   // the test department (migration 20261222): profiles.test_mode
   const inTest = () => !!db.profiles.find(p => p.id === uidNow())?.test_mode;
-  const depOf = (t, r) => t === 'photos' ? (r.owner_type === 'species' ? null : ({bird: db.collection, encl: db.enclosures, record: db.records, drug: db.drugs}[r.owner_type].find(x => x.id === r.owner_id) || {}).department || 'ptaszarnia') : r.department || 'ptaszarnia';
+  const depOf = (t, r) => t === 'photos' ? (r.owner_type === 'species' ? null : ({bird: db.collection, encl: db.enclosures, record: db.records, drug: db.drugs, study_food: db.study_foods}[r.owner_type].find(x => x.id === r.owner_id) || {}).department || 'ptaszarnia') : r.department || 'ptaszarnia';
   const testAllows = (t, r, write) => {
     if (['my_notes', 'notify_subs'].includes(t)) return !!r.test === inTest();
-    if (['collection', 'enclosures', 'records', 'drugs', 'card_tags', 'change_log'].includes(t)) return (depOf(t, r) === 'test') === inTest();
+    if (['collection', 'enclosures', 'records', 'drugs', 'card_tags', 'change_log', ...STUDY].includes(t)) return (depOf(t, r) === 'test') === inTest();
     if (t === 'photos') return write && inTest() ? depOf(t, r) === 'test' : depOf(t, r) === null || (depOf(t, r) === 'test') === inTest();
     if (!inTest()) return true;
     if (t === 'profiles') return !write && (r.id === uidNow() || !!r.test_mode);
@@ -41,7 +42,7 @@
     if (table === 'department_preferences' || table === 'push_devices') return row.user_id === uidNow() && !!roleOf(uidNow());
     const user = db.profiles.find(p => p.id === uidNow()), grants = inTest() ? ['test'] : user?.departments ?? ['ptaszarnia'];
     const muted = db.department_preferences.find(p => p.user_id === uidNow())?.muted || [];
-    if (['collection','enclosures','records','drugs','change_log','card_tags'].includes(table)) {
+    if (['collection','enclosures','records','drugs','change_log','card_tags',...STUDY].includes(table)) {
       const scope = row.department || 'ptaszarnia';
       return canRead() && grants.includes(scope) && (grants.length === 1 || !muted.includes(scope));
     }
@@ -54,7 +55,8 @@
   function mayUpdateRow(table, row) {
     if (table === 'feedback_tasks') return isAdmin();
     if (table === 'feedback_comments') return canWrite() && row.created_by === uidNow();
-    if (table === 'records') return isAdmin() || (canWrite() && row.created_by === uidNow());
+    if (table === 'records' || table === 'study_entries') return isAdmin() || (canWrite() && row.created_by === uidNow());
+    if (STUDY.includes(table)) return canWrite();
     if (table === 'my_notes') return row.created_by === uidNow();
     if (table === 'notify_subs') return row.user_id === uidNow() || (row.created_by === uidNow() && canWrite());
     if (table === 'notify_pause') return row.user_id === uidNow();
@@ -67,14 +69,14 @@
   function mayDelete(table, row) { return testAllows(table, row, true) && mayDeleteRow(table, row); }
   function mayDeleteRow(table, row) {
     if (table==='feedback_watches') return row.user_id===uidNow();
-    if (table === 'card_tags') return canWrite();
+    if (table === 'card_tags' || table === 'study_foods' || table === 'study_animals' || table === 'study_plans') return canWrite();
     if (table === 'feedback_tasks') return isAdmin() || canWrite() && row.created_by === uidNow();
     if (table === 'feedback_comments') return (canWrite() && row.created_by === uidNow()) || isAdmin();
     if (table === 'notify_subs') return row.user_id === uidNow() || row.created_by === uidNow();
     if (table === 'notify_pause') return row.user_id === uidNow();
     if (table === 'push_devices') return row.user_id === uidNow();
     if (table === 'my_notes') return row.created_by === uidNow();
-    if (table === 'records' || table === 'photos' || table === 'comments') return isAdmin() || (canWrite() && row.created_by === uidNow());
+    if (table === 'studies' || table === 'study_entries' || table === 'records' || table === 'photos' || table === 'comments') return isAdmin() || (canWrite() && row.created_by === uidNow());
     if (table === 'species' || table === 'collection' || table === 'enclosures' || table === 'drugs' || table === 'change_log' || table === 'app_settings' || table === 'report_subs') return isAdmin();
     return false;
   }
@@ -171,11 +173,13 @@
       }
       if (this.op === 'delete') {
         const rows = T.filter(r => visible(this.t, r) && this.match(r) && mayDelete(this.t, r));
+        if (['study_foods', 'study_animals'].includes(this.t) && rows.some(r => db.study_entries.some(e => e.food_id === r.id || e.participant_id === r.id))) return {data: null, error: err('23503', 'foreign key')};
         for (const r of rows) {
           T.splice(T.indexOf(r), 1);
           if (this.t === 'feedback_tasks') db.feedback_comments = db.feedback_comments.filter(c => c.task_id !== r.id);
           if (this.t === 'card_tags') db.collection.forEach(a => { if (Array.isArray(a.tags)) a.tags = a.tags.filter(x => x !== r.id); }); // trigger card_tag_gone
-          const ot = {records: 'record', collection: 'bird', species: 'species', enclosures: 'encl', drugs: 'drug'}[this.t];
+          if (this.t === 'studies') for (const k of STUDY.slice(1)) { if (k === 'study_foods') db.photos = db.photos.filter(p => !db[k].some(x => x.study_id === r.id && x.id === p.owner_id)); db[k] = db[k].filter(x => x.study_id !== r.id); }
+          const ot = {study_foods: 'study_food', records: 'record', collection: 'bird', species: 'species', enclosures: 'encl', drugs: 'drug'}[this.t];
           if (ot) db.photos = db.photos.filter(p => !(p.owner_type === ot && p.owner_id === r.id));
         }
         if (this.t !== 'photos') window.__mock.db.photos = db.photos;

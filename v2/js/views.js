@@ -495,7 +495,7 @@ function gapsScreen() {
 const devText = e => { const x = e && e.extra && typeof e.extra === 'object' ? e.extra : {}; return String(x[lang] || x.pl || e.summary || ''); };
 function clogScreen() {
   const tab = st.cltab || 'all', list = D.log.filter(e => tab === 'all' || e.kind === tab).slice(0, 200);
-  const ENT = {records: L('wpis', 'запись', 'record'), collection: L('zwierzę', 'животное', 'animal'), species: L('gatunek', 'вид', 'species'), enclosures: L('miejsce', 'место', 'place'), photos: L('zdjęcie', 'фото', 'photo'), profiles: L('konto', 'аккаунт', 'account'), app: L('aplikacja', 'приложение', 'app')};
+  const ENT = {studies: L('badanie', 'исследование', 'study'), records: L('wpis', 'запись', 'record'), collection: L('zwierzę', 'животное', 'animal'), species: L('gatunek', 'вид', 'species'), enclosures: L('miejsce', 'место', 'place'), photos: L('zdjęcie', 'фото', 'photo'), profiles: L('konto', 'аккаунт', 'account'), app: L('aplikacja', 'приложение', 'app')};
   const ACT = {insert: L('dodał(a)', 'добавил(а)', 'added'), update: L('zmienił(a)', 'изменил(а)', 'changed'), delete: L('usunął(ęła)', 'удалил(а)', 'deleted'), note: ''};
   return `${head(L('Dziennik zmian', 'Журнал изменений', 'Change log'))}<div class="chiprow"><div class="bl-chips nowrap">${[['all', L('Wszystko', 'Все', 'All')], ['user', L('Ludzie', 'Люди', 'People')], ['ai', 'AI'], ['dev', L('Rozwój', 'Разработка', 'Development')]].map(([k, l]) => `<button class="bl-chip" data-cltab="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div></div>
   <div class="scroll"><div class="stack">${list.map(e => { const who = e.kind === 'ai' ? 'AI' : e.kind === 'dev' ? 'v' + (e.ver || '') : nameOf(e.actor); const at = new Date(e.at).getTime();

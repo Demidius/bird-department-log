@@ -74,7 +74,8 @@ function wgMonth(month,selected,today) {
     <button data-shift="1" aria-label="${L('Następny miesiąc','Следующий месяц','Next month')}" ${month>=today.slice(0,7)?'disabled':''}>›</button></div>
     <div class="wg-dates">${weekdays.map(x=>`<span>${esc(x)}</span>`).join('')}${'<i></i>'.repeat(first)}${buttons.join('')}</div>`;
 }
-function wgPicker(f,day,kind,trigger) {
+// live / attr: research.js uses the same calendar in its own form
+function wgPicker(f,day,kind,trigger,live=()=>F()===f,attr='wg') {
   const dlg=document.createElement('dialog'), today=ymd(Date.now()), isDate=kind==='date';
   dlg.className='wg-picker'; dlg.setAttribute('aria-labelledby','wg-title');
   dlg.innerHTML=`<div class="wg-content"></div><div class="wg-actions">
@@ -98,16 +99,16 @@ function wgPicker(f,day,kind,trigger) {
       content.querySelector('[data-shift="'+b.dataset.shift+'"]').focus();
       return;
     }
-    if (F()===f) {
+    if (live()) {
       if (isDate) day.date=b.dataset.date;
       else day.time=b.hasAttribute('data-reset')?'':content.querySelector('input').value;
       f.err='';
     }
     dlg.close();
-    if (F()===f) {
+    if (live()) {
       render();
       const {owner,index}=trigger.dataset;
-      const next=[...document.querySelectorAll('[data-wg="'+kind+'"]')].find(x=>x.dataset.owner===owner && x.dataset.index===index);
+      const next=[...document.querySelectorAll('[data-'+attr+'="'+kind+'"]')].find(x=>x.dataset.owner===owner && x.dataset.index===index);
       next?.focus({preventScroll:true});
     }
   });

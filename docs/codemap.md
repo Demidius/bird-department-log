@@ -7,18 +7,18 @@
 
 Функция → где объявлена → какие модули её оборачивают (в порядке загрузки; последний работает снаружи).
 
+- `moreScreen` — views → qrcard, settings, exports, notify, ntfpause, reports, appname, feedback, tags, research, testmode
 - `animalCard` — views → groups, ux3, qrcard, settings, expect, anprint, fedform, qrcopy, rxstart, tags
 - `genericForm` — forms → breed, temp, schedule, feeding, plans, weigh, fedform, euth, mynotes, watchdays
-- `moreScreen` — views → qrcard, settings, exports, notify, ntfpause, reports, appname, feedback, tags, testmode
 - `recCard` — views → ux, ux3, notify, ux4, plans, planntf, tasks, euth, mynotes
 - `speciesCard` — views → polish, refs, ux, pc, ux3, report, frame, expect, spdesc
-- `nowScreen` — views → ux3, qrcard, exports, notify, reports, feedback, tags
+- `nowScreen` — views → ux3, qrcard, exports, notify, reports, feedback, tags, research
+- `taskHTML` — views → schedule, ux2, notify, ux4, plans, euth, mynotes, studyplan
 - `stepWhat` — forms → temp, ux2, place, plans, tasks, kindmenu, entry
-- `taskHTML` — views → schedule, ux2, notify, ux4, plans, euth, mynotes
 - `calEvents` — model → ux, ux2, ux3, expect, plans, calicons
 - `render` — main → avatars, departments, sync, feedback, frames, testmode
+- `taskCards` — views → schedule, ux3, plans, euth, mynotes, studyplan
 - `addRecord` — base → notify, planntf, fedform, ids, mynotes
-- `taskCards` — views → schedule, ux3, plans, euth, mynotes
 - `animalRows` — views → picker, tags, ids, course
 - `currentScreen` — main → drugs, pc, ux3, calpc
 - `medForm` — forms → schedule, ux, ux3, rxstart
@@ -39,6 +39,7 @@
 - `loginScreen` — views → ux, appname
 - `logsScreen` — views → report, jsort
 - `openEd` — forms → ux3, addnew
+- `photoBlock` — views → weightchart, research
 - `placeCard` — views → temp, ux2
 - `placeTree` — views → ux, ux2
 - `recHTML` — views → polish, mynotes
@@ -71,7 +72,6 @@
 - `ntfScreen` — notify → ntfpause
 - `ntfShow` — notify → appname
 - `perAnimal` — forms → place
-- `photoBlock` — views → weightchart
 - `photosFor` — views → drugs
 - `plEntry` — plans → planfeed
 - `speciesEdit` — forms → ux3
@@ -706,6 +706,22 @@ jsort.js — the journal's order within a day (owner, 20.12.2026): «Czas» (new
 Объявляет: `jsSubject`, `jsRow`, `jsortOn`, `jsFit`, `jsStick`, `jsScrollPane`, `jsStickInit`
 
 Оборачивает: `journalDays`, `logsScreen`
+
+### research.js
+
+research.js — «Badania» (owner's request, 25.12.2026): studies of several types, each with its own data, charts and report.
+
+Объявляет: `RS_TYPES`, `rsOn`, `rsLoad`, `rsBy`, `rsFoods`, `rsParts`, `rsPart`, `rsOfAnimal`, `rsPName`, `rsMs`, `rsNoOf`, `rsDateOf`, `rsT`, `rsEntries`, `rsNum`, `rsQ`, `rsG`, `rsD`, `rsDayW`, `rsMix`, `rsCanEdit`, `rsDays`, `rsWeights`, `RSC`, `rsStep`, `rsScale`, `rsChart`, `rsDayText`, `rsLegend`, `studiesScreen`, `rsCur`, `rsPhotos`, `rsPic`, `rsFoodCard`, `rsAnimalPart`, `rsCard`, `rsFoldKey`, `rsBlock`, `rsNewFood`, `rsOpenForm`, `rsStamp`, `rsLife`, `rsOne`, `rsYoung`, `rsHit`, `rsFormSheet`, `rsTime`, `rsVal`, `rsPut`, `rsDbErr`, `rsSaveForm`, `rsRow`, `rsNow`, `rsOpenEntry`, `rsEntrySheet`, `rsEntryRows`, `rsSaveEntry`, `rsDoc`, `rsViewer`, `rsDirty`, `rsClose`
+
+Оборачивает: `photoBlock`, `nowScreen`, `moreScreen`
+
+### studyplan.js
+
+studyplan.js — «Plan karmienia» of a study (owner's request, 25.12.2026; see research.js): feeding times for one day or a period, with a push reminder.
+
+Объявляет: `RSP_NEAR`, `rspOf`, `rspAt`, `rspSlots`, `rspToday`, `rspPortion`, `rspAgo`, `rspSeen`, `rspDays`, `rspSection`, `rspStamp`, `rspOpen`, `rspAddTimes`, `rspSheet`, `rspSave`, `rspClose`
+
+Оборачивает: `taskCards`, `taskHTML`
 
 ### demo.js
 

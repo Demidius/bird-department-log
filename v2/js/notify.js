@@ -291,7 +291,7 @@ addEventListener('DOMContentLoaded', () => {
 });
 // opened from a notification: ?n=<kind>:<id> (also when the app was already open — message from the service worker)
 let NTF_OPEN = null, ntfWait = 0;
-const ntfLink = u => { try { const q = new URL(u, location.href).searchParams.get('n'); return q && /^(an|pl|sp|rec|task|ntf|feedback):([0-9a-f-]{36})?$/i.test(q) ? q.split(':') : null; } catch (x) { return null; } };
+const ntfLink = u => { try { const q = new URL(u, location.href).searchParams.get('n'); return q && /^(an|pl|sp|rec|task|ntf|feedback|rs):([0-9a-f-]{36})?$/i.test(q) ? q.split(':') : null; } catch (x) { return null; } };
 try { NTF_OPEN = ntfLink(location.href); if (NTF_OPEN) history.replaceState(history.state, '', location.pathname + location.hash); } catch (x) {}
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const l = e.data && e.data.ntfOpen && ntfLink(e.data.ntfOpen); if (l && st.gate === 'app') ntfOpen(l[0], l[1]); else if (l) NTF_OPEN = l; });
 addEventListener('popstate', e => { if (!st.nsheet) return; e.stopImmediatePropagation(); st.nsheet = null; history.pushState({v2: 1, nav: navOf()}, ''); render(); });

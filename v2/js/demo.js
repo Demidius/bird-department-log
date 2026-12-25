@@ -7,7 +7,7 @@ async function demoClear() {
   if (!inTest()) throw new Error('test mode only');
   const paths = D.ph.filter(p => p.department === DEMO_DEP).map(p => p.path);
   for (let i = 0; i < paths.length; i += 100) await sb.storage.from(BUCKET).remove(paths.slice(i, i + 100).flatMap(p => [p, thumbOf(p)]));
-  for (const t of ['records', 'collection', 'enclosures', 'drugs', 'card_tags']) must(await sb.from(t).delete().eq('department', DEMO_DEP));
+  for (const t of ['studies', 'records', 'collection', 'enclosures', 'drugs', 'card_tags']) must(await sb.from(t).delete().eq('department', DEMO_DEP));
   must(await sb.from('my_notes').delete().eq('created_by', me));      // only the notes and reminders made in the test mode
   must(await sb.from('notify_subs').delete().eq('created_by', me));   // are visible here (RLS)
 }
@@ -121,7 +121,14 @@ function demoData() {
   const notes = [{id: uuid(), created_by: me, department: DEMO_DEP, type: 'obs', species_id: kra.species_id, bird: kra.name, event_at: iso(ago(1, 14)), f: {k: 'hnote', rem: day(0)}, note: 'TEST: prywatna notatka, widzi ją tylko autor.'}];
   const subs = [{id: uuid(), user_id: me, created_by: me, kind: 'an', target: kra.id, opts: {ev: ['rec', 'task']}}, {id: uuid(), user_id: me, created_by: me, kind: 'once', target: null, opts: {text: 'TEST: jednorazowe przypomnienie', at: iso(now + DAY), link: {k: 'an', id: tuk.id}}}];
   const photos = [['bird', korM.id, 'koroniec', 210], ['bird', kra.id, 'kraska', 190], ['encl', P.a.id, 'woliera 1', 110], ['record', inj.id, 'uraz', 10], ['drug', DR[0].id, 'lek A', 280]];
-  return {tags: Object.values(T), places: [[bld, P.z], [P.a, P.b, P.q, P.i, P.t, P.x]], drugs: DR, animals: [AN.filter(a => !a.parents.length), AN.filter(a => a.parents.length)], records: [R1, R2], comments, notes, subs, photos};
+  // research (research.js): hand-rearing a chick from its day 15, five days of feedings with a morning weighing
+  const own = {department: DEMO_DEP, created_by: me}, stu = {id: uuid(), ...own, kind: 'feeding', name: 'TEST Odchów ręczny', note: 'TEST: przykład badania, dane zmyślone.', unit: 'ml', status: 'active'};
+  const sf = {id: uuid(), study_id: stu.id, ...own, name: 'TEST mieszanka', dry_g: 10, water_ml: 30, note: 'TEST: przykład opisu karmy.', sort: 0};
+  const sa = {id: uuid(), study_id: stu.id, ...own, animal_id: korJ.id, animal_name: korJ.name, day1: day(-5), day1_no: 15};
+  const se = [5, 4, 3, 2, 1].flatMap((d, i) => [7, 12, 17].map(h => ({id: uuid(), study_id: stu.id, ...own, participant_id: sa.id, food_id: sf.id, at: iso(ago(d, h)), given: 8 + i + (h === 7 ? 2 : 0), weight_g: h === 7 ? 180 + i * 9 : null})));
+  const spl = {id: uuid(), study_id: stu.id, ...own, participant_id: null, day_from: day(0), day_to: null, times: ['07:00', '12:00', '17:00'], food_id: sf.id, amount: 12, remind: [], lead: 0};
+  const research = {studies: [stu], study_foods: [sf], study_animals: [sa], study_entries: se, study_plans: [spl]};
+  return {research, tags: Object.values(T), places: [[bld, P.z], [P.a, P.b, P.q, P.i, P.t, P.x]], drugs: DR, animals: [AN.filter(a => !a.parents.length), AN.filter(a => a.parents.length)], records: [R1, R2], comments, notes, subs, photos};
 }
 async function demoFill() {
   await demoClear();
@@ -135,6 +142,7 @@ async function demoFill() {
   for (const l of d.animals) await add('collection', l);
   for (const l of d.records) await add('records', l);
   for (const c of d.comments) await add('comments', [c]);
+  for (const [t, rows] of Object.entries(d.research)) await add(t, rows);
   await add('my_notes', d.notes); await add('notify_subs', d.subs);
   for (const [type, id, text, hue] of d.photos) await uploadPhoto(await demoPicture(text, hue), type, id);
 }

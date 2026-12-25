@@ -8,7 +8,7 @@
 const wcKey = () => 'v2wchart-' + (me || '');
 const wcOpen = () => store.get(wcKey()) === '1';
 const wcG = r => { const w = num(r.f && r.f.w); return w > 0 ? (r.f.wu === 'g' ? w : w * 1000) : null; };
-const wcPoints = a => recsOf(a).map(r => ({r, at: r.at, g: wcG(r)})).filter(p => p.g != null).sort((x, y) => x.at - y.at);
+const wcPoints = a => recsOf(a).map(r => ({r, at: r.at, g: wcG(r)})).filter(p => p.g != null).concat(typeof rsWeights === 'function' ? rsWeights(a) : []).sort((x, y) => x.at - y.at);
 const wcFmtW = (g, big) => big ? `${(g / 1000).toLocaleString(LOC(), {maximumFractionDigits: g >= 10000 ? 1 : 2})} kg` : `${Math.round(g).toLocaleString(LOC())} g`;
 const wcFmtD = (g, big) => { const s = g > 0 ? '+' : g < 0 ? '−' : '±', v = Math.abs(g);
   if (big && v >= 1000) return s + `${(v / 1000).toLocaleString(LOC(), {maximumFractionDigits: 2})} kg`;

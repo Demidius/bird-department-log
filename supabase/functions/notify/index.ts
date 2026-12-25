@@ -272,6 +272,41 @@ function reminders(w: World, subs: Row[], tasks: Map<string, Task>): Msg[] {
   }
   return out;
 }
+/* feeding schedule of a study (v2/js/studyplan.js rspSlots): the plans of a day add up; a time is done when an entry carries it (slot)
+   or a feeding without a slot was given within 45 minutes of it (the nearest time only). One push per person for all animals of a time. */
+type Study = { studies: Row[]; parts: Row[]; entries: Row[]; foods: Row[]; plans: Row[] };
+function studyMsgs(w: World, S: Study): Msg[] {
+  const G = new Map<string, { user: string; s: Row; t: string; lead: number; names: string[]; por: Set<string>; key: string }>();
+  for (const s of S.studies) {
+    if (s.status === "done") continue;
+    const plans = S.plans.filter((x) => x.study_id === s.id); if (!plans.length) continue;
+    for (const p of S.parts.filter((x) => x.study_id === s.id)) {
+      const a = w.an.find((x) => x.id === p.animal_id); if (!a || a.status === "out") continue;
+      const fed = S.entries.filter((e) => e.participant_id === p.id && e.given != null);
+      for (const day0 of [w.t0, addDays(w.t0, 1)]) {
+        const day = ymd(day0), on = plans.filter((x) => (!x.participant_id || x.participant_id === p.id) && day >= x.day_from && (!x.day_to || day <= x.day_to));
+        const times = [...new Set(on.flatMap((x) => x.times as string[]).filter(isTime))].sort().map((t) => ({ t, at: atTime(day0, t) })); if (!times.length) continue;
+        const done = new Set<string>();
+        for (const e of fed) {
+          if (e.slot) { if (String(e.slot).slice(0, 10) === day) done.add(String(e.slot).slice(11)); continue; }
+          const at = Date.parse(e.at), o = times.reduce((b, x) => Math.abs(x.at - at) < Math.abs(b.at - at) ? x : b); if (Math.abs(o.at - at) <= 45 * 60000) done.add(o.t);
+        }
+        for (const x of on) for (const { t, at } of times) {
+          const lead = +x.lead || 0, fire = at - lead * 60000;
+          if (!x.times.includes(t) || done.has(t) || fire > w.now || fire <= w.now - WINDOW || at + 60000 <= Date.parse(x.created_at)) continue;
+          const food = S.foods.find((f) => f.id === x.food_id), por = [x.amount != null ? `${Number(x.amount)} ${s.unit}` : "", food?.name || ""].filter(Boolean).join(" · ");
+          for (const user of new Set((x.remind || []) as string[])) {
+            const k = `s|${s.id}|${user}|${day}|${t}|${lead}`, g = G.get(k) || { user, s, t, lead, names: [], por: new Set<string>(), key: k };
+            if (!g.names.includes(p.animal_name || a.name)) g.names.push(p.animal_name || a.name); if (por) g.por.add(por); G.set(k, g);
+          }
+        }
+      }
+    }
+  }
+  return [...G.values()].map((g) => ({ user: g.user, key: g.key, url: `./v2/?n=rs:${g.s.id}`, text: (lang) => [
+    cut(`${L(lang, "Pora karmić", "Пора кормить", "Time to feed")} · ${g.names.join(", ")}`, 120),
+    cut([g.lead ? L(lang, `Za ${g.lead} min, o ${g.t}`, `Через ${g.lead} мин, в ${g.t}`, `In ${g.lead} min, at ${g.t}`) : L(lang, `Teraz, ${g.t}`, `Сейчас, ${g.t}`, `Now, ${g.t}`), ...g.por, g.s.name].join(" · "), 200)] as [string, string] }));
+}
 async function changes(w: World, db: Row, subs: Row[], events: Row[]): Promise<Msg[]> {
   const out: Msg[] = [], push = (s: Row, ev: Row, url: string, text: (lang: Lang) => [string, string]) => { if (s.user_id !== ev.actor) out.push({ user: s.user_id, key: `e|${ev.id}|${s.user_id}`, url, text }); };
   const has = (s: Row, e: string) => (s.opts?.ev || []).includes(e), batches = new Set<string>(); // records saved together for several animals: one push per subscription
@@ -365,15 +400,18 @@ Deno.serve(async (req: Request) => {
 
     if (req.headers.get("x-notify-secret") !== keys.notify_secret) return json({ error: "unauthorized" }, 401);
     const now = Date.now();
-    const [{ data: subs }, { data: events }, feedback] = await Promise.all([
+    const [{ data: subs }, { data: events }, feedback, planned] = await Promise.all([
       db.from("notify_subs").select("*"),
       db.from("notify_events").select("*").order("id").limit(500),
       db.from("feedback_alerts").select("*").order("id").limit(500),
+      db.from("study_plans").select("*").lte("day_from", ymd(now + DAY)).or(`day_to.is.null,day_to.gte.${ymd(now)}`),
     ]);
+    if (planned.error) console.error("study_plans", planned.error.message);
+    const plans: Row[] = planned.data || [], reminded = plans.flatMap((p: Row) => p.remind || []);
     const alerts: Row[] = feedback.data || [];
     if (!subs) throw new Error("Cannot read subscriptions");
-    if (!subs.length && !alerts.length) { if (events?.length) await db.from("notify_events").delete().lte("id", events[events.length - 1].id); return json({ sent: 0 }); }
-    const users = [...new Set([...subs, ...alerts].map((s: Row) => s.user_id))];
+    if (!subs.length && !alerts.length && !reminded.length) { if (events?.length) await db.from("notify_events").delete().lte("id", events[events.length - 1].id); return json({ sent: 0 }); }
+    const users = [...new Set([...[...subs, ...alerts].map((s: Row) => s.user_id), ...reminded])];
     const [{ data: devices }, prof, recs, an, pl, sp] = await Promise.all([
       db.from("push_devices").select("*").in("user_id", users).eq("enabled", true),
       all(() => db.from("profiles").select("id, login, display_name, active, role, departments, test_mode").order("id")),
@@ -381,6 +419,13 @@ Deno.serve(async (req: Request) => {
       all(() => db.from("collection").select("id, name, status, department, encl, encl_at, shared_history_ids").order("id")),
       all(() => db.from("enclosures").select("id, name, department, active").order("id")),
       all(() => db.from("species").select("id, name_pl, name_ru, name_en, latin").order("id")),
+    ]);
+    const ids = [...new Set(plans.map((p: Row) => p.study_id))], none = Promise.resolve([] as Row[]);
+    const [studies, parts_, foods, entries] = !reminded.length ? await Promise.all([none, none, none, none]) : await Promise.all([
+      all(() => db.from("studies").select("id, name, unit, status, department").in("id", ids).eq("status", "active").order("id")),
+      all(() => db.from("study_animals").select("id, study_id, animal_id, animal_name").in("study_id", ids).order("id")),
+      all(() => db.from("study_foods").select("id, name").in("study_id", ids).order("id")),
+      all(() => db.from("study_entries").select("id, participant_id, at, given, slot").in("study_id", ids).gte("at", new Date(now - 2 * DAY).toISOString()).order("id")),
     ]);
     const profMap = new Map<string, Row>(prof.map((p: Row) => [p.id, p]));
     // only active accounts, and only what their departments let them see
@@ -393,6 +438,7 @@ Deno.serve(async (req: Request) => {
       if (k === "rec") { const r = w.byId.get(id); return !r || sees(m.user, r.dep); }
       if (k === "an") { const a = w.an.find((x) => x.id === id); return !a || sees(m.user, a.department); }
       if (k === "pl") { const p = w.pl.find((x) => x.id === id); return !p || sees(m.user, p.department); }
+      if (k === "rs") { const s = studies.find((x) => x.id === id); return !!s && sees(m.user, s.department); }
       return !!profMap.get(m.user)?.active;
     };
     // «Urlop od powiadomień» (notify_pause): nothing to an account while its pause lasts
@@ -401,6 +447,7 @@ Deno.serve(async (req: Request) => {
     const msgs: Msg[] = feedbackMessages(alerts, profMap, now).filter((m) => !profMap.get(m.user)?.test_mode);
     for (const test of [false, true]) {
       const w = world(test), own = subs.filter((s: Row) => !!s.test === test && !!profMap.get(s.user_id)?.test_mode === test);
+      if (plans.length) msgs.push(...studyMsgs(w, { studies: studies.filter((s) => (s.department === "test") === test), parts: parts_, foods, entries, plans }).filter(visible(w)));
       if (own.length) msgs.push(...[...reminders(w, own, liveTasks(w)), ...(events?.length ? await changes(w, db, own, events) : [])].filter(visible(w)));
     }
     for (let i = msgs.length - 1; i >= 0; i--) if (paused.has(msgs[i].user) || !profMap.get(msgs[i].user)?.active) msgs.splice(i, 1);

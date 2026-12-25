@@ -33,6 +33,30 @@ BOOT = """
     // a day with all three calendar marks (records, expected by itself, to do): an incubation due today
     (function () { var A = db.collection, eb2 = A.find(function (a, i) { return i > 14 && a.status === 'active' && !a.grp && ((db.species.find(function (x) { return x.id === a.species_id; }) || {}).info || {}).group === 'bird'; });
       if (eb2) db.records.push({id: crypto.randomUUID(), type: 'incub', bird: eb2.name, species_id: eb2.species_id, f: {days: 18}, note: '', event_at: new Date(Date.now() - 18 * 864e5).toISOString(), created_by: me, created_at: new Date().toISOString()}); })();
+    // research (research.js): one chick hand-reared from its day 6, two foods with pictures
+    (function () {
+      var A = db.collection.filter(function (a) { return a.status === 'active' && !a.grp && ((db.species.find(function (x) { return x.id === a.species_id; }) || {}).info || {}).group === 'bird'; });
+      var par = A[9]; if (!par) return;
+      var now = Date.now(), DAYMS = 864e5, Y = function (n) { var d = new Date(now - n * DAYMS); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      var c1 = Object.assign({}, par, {id: crypto.randomUUID(), name: par.name.replace(/ - .*$/, '') + ' - pisklę', sex: null, ring: '', born: Y(25), arrived: Y(20), tags: [], shared_history_ids: [], created_at: new Date(now - 21 * DAYMS).toISOString()}); db.collection.push(c1);
+      var base = {department: c1.department || 'ptaszarnia', created_by: me, created_at: new Date(now - 21 * DAYMS).toISOString()}, sid = crypto.randomUUID(), mk = function (x) { return Object.assign({id: crypto.randomUUID()}, base, x); };
+      db.studies.push(Object.assign({}, base, {id: sid, kind: 'feeding', name: 'Odchów ręczny — przykład', note: 'Dane przykładowe. Porównujemy dwie mieszanki i przyrost masy.', unit: 'ml', status: 'active', ended: null}));
+      var pic = function (id, col, txt) { var path = me + '/food-' + id + '.jpg', src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><rect width="480" height="480" fill="#dfe6da"/><ellipse cx="240" cy="270" rx="170" ry="120" fill="#fff"/><ellipse cx="240" cy="255" rx="140" ry="86" fill="' + col + '"/><text x="240" y="90" text-anchor="middle" font-family="sans-serif" font-size="34" font-weight="700" fill="#36423b">' + txt + '</text></svg>');
+        db.photos.push({id: crypto.randomUUID(), owner_type: 'study_food', owner_id: id, path: path, width: 480, height: 480, created_by: me, created_at: base.created_at}); __mock.files.set(path, src); __mock.files.set(path.replace('.jpg', '_t.jpg'), src); };
+      var f1 = mk({study_id: sid, name: 'Mieszanka A (przykład)', dry_g: 10, water_ml: 50, note: 'Rzadsza, pierwsze dni. Podawać ciepłą.', sort: 0}), f2 = mk({study_id: sid, name: 'Mieszanka B (przykład)', dry_g: 10, water_ml: 30, note: 'Gęstsza, od drugiego tygodnia.', sort: 1});
+      db.study_foods.push(f1, f2); pic(f1.id, '#e2c58d', 'A'); pic(f2.id, '#c99a55', 'B');
+      [[c1, 6, 42, 1.075]].forEach(function (z, n) {
+        var p = mk({study_id: sid, animal_id: z[0].id, animal_name: z[0].name, day1: Y(20), day1_no: z[1]}); db.study_animals.push(p);
+        var w = z[2]; for (var d = 20; d >= 0; d--) { var i = 20 - d; w *= z[3] - i * .0021 + Math.sin(i * 1.9 + n) * .012;
+          (i < 8 ? [6, 9, 12, 15, 18, 21] : [7, 11, 15, 19]).forEach(function (h, j) { var t = new Date(now - d * DAYMS); t.setHours(h, (i * 7 + j * 11) % 30, 0, 0); if (+t > now) return;
+            db.study_entries.push(mk({study_id: sid, participant_id: p.id, food_id: i < 8 ? f1.id : f2.id, at: t.toISOString(), given: Math.round(w * (i < 8 ? .062 : .078) * (1 + Math.sin(i + j * 2) * .13) * 2) / 2, weight_g: j === 0 && i % 6 !== 4 ? Math.round(w) : null})); }); }
+      });
+      // schedule: the last feeding time that has come is still open, so its card shows in «Teraz»; the next one is an hour and a half away
+      var hm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(Math.floor(d.getMinutes() / 5) * 5).padStart(2, '0'); }, day0 = Y(0);
+      var T = [now - 12 * 6e4, now + 90 * 6e4].filter(function (t) { return new Date(t).getDate() === new Date(now).getDate(); }).map(hm).sort();
+      db.study_entries = db.study_entries.filter(function (e) { return Date.parse(e.at) < now - 75 * 6e4; });
+      db.study_plans.push(mk({study_id: sid, participant_id: null, day_from: day0, day_to: null, times: T, food_id: f2.id, amount: 9, remind: [me], lead: 0}));
+    })();
     // notifications (notify.js): another device of the account and a few subscriptions
     var nowI = new Date().toISOString(), tx = db.records.filter(function (r) { return r.type === 'tstart'; }).sort(function (x, y) { return y.event_at < x.event_at ? -1 : 1; })[0];
     var an0 = db.collection.find(function (a) { return a.status === 'active' && tx && a.name === tx.bird; }) || db.collection[1];

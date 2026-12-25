@@ -3,7 +3,7 @@
 const paneMedia = matchMedia('(min-width:1000px) and (min-height:500px) and (orientation:landscape)');
 const pcPanes = () => isPC() && paneMedia.matches;
 (() => {
-  const screens = ['feedback','drugs','dcard','reports','exp'];
+  const screens = ['feedback','drugs','dcard','reports','exp','studies','rscard'];
   const selected = el => el?.classList.add('pcsel');
   function layout() {
     const procedure = st.add?.step === 'form' && ['plan','stool','stool_delay'].includes(st.add.kind);
@@ -28,6 +28,12 @@ const pcPanes = () => isPC() && paneMedia.matches;
     }
     if (procedure) {
       dock(document.querySelector('.scrim[data-close="add"] + .bl-sheet'),st.add.kind);
+      return;
+    }
+    if (st.scr==='studies' || st.scr==='rscard') {
+      if (st.rsf) dock(document.querySelector('.scrim[data-rs] + .rssheet'),'rsf-' + (st.rsf.id || 'new'));
+      else if (st.rsp) dock(document.querySelector('.scrim[data-rsp] + .rssheet'),'rsp-' + (st.rsp.id || 'new'));
+      else if (st.rse) dock(document.querySelector('.scrim[data-rs] + .rssheet'),'rse');
       return;
     }
     if (st.scr==='feedback') {
