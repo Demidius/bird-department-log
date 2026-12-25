@@ -13,14 +13,14 @@ with sync_playwright() as pw:
     p = page(b); p.set_default_timeout(6000)
     p.on("console", lambda m: "photo" in m.text and print(m.text))
     ids = p.evaluate("D.an.filter(a => a.status !== 'out' && !a.grp).slice(0, 2).map(a => a.id)"); a1, a2 = ids
-    p.evaluate("id => { anById(id).born = ymd(Date.now() - 18 * DAY); }", a1)
+    p.evaluate("id => { anById(id).born = ymd(Date.now() - 17 * DAY); }", a1)
     p.evaluate("id => go({scr: 'card', ani: id})", a1); assert p.locator('[data-rs="fold"]').count() == 0  # no study → nothing
     p.evaluate("go({scr: 'more'})"); click(p, '[data-scr=studies]'); shot(p, 'r1_empty'); was = overflow(p); assert not was, was
     rs(p, 'new'); rs(p, 'save'); assert p.inner_text('#ferr')
     p.fill('#rsname', 'Odkarmianie koronka'); p.fill('#rsnote', 'Sprawdzamy przyrost masy')
     p.fill('#rsq', p.evaluate("id => spName(spBy(anById(id).species_id))", a1)); p.wait_for_timeout(350); rs(p, 'aniadd', a1); assert p.locator('#rsq').count() == 0  # one study — one chick
-    d1 = p.evaluate("ymd(Date.now() - 3 * DAY)"); p.fill('#rsad0', d1); p.wait_for_timeout(350); assert p.inner_text('[data-rs=life]').endswith('16')  # the birthday is day 1
-    p.fill('#rsan0', '15'); p.fill('#rsfn0', 'Mieszanka A'); p.fill('#rsfg0', '10,5'); p.fill('#rsfw0', '30'); p.fill('#rsfo0', 'Ciepła, 38 °C')
+    d1 = p.evaluate("ymd(Date.now() - 3 * DAY)"); p.fill('#rsad0', d1); p.wait_for_timeout(350); assert p.inner_text('.rslife') == '15' and p.locator('#rsan0').count() == 0  # counted from hatching, the hatching day is day 1
+    p.fill('#rsfn0', 'Mieszanka A'); p.fill('#rsfg0', '10,5'); p.fill('#rsfw0', '30'); p.fill('#rsfo0', 'Ciepła, 38 °C')
     p.set_input_files('[data-rsfile="0"]', {'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}); p.wait_for_timeout(200)
     assert not overflow(p), overflow(p); shot(p, 'r2_form')
     p.evaluate("history.back()"); p.wait_for_timeout(250); assert p.locator('.cfbox').count() == 1; click(p, '.cfbox [data-cf=no]'); assert p.input_value('#rsname') == 'Odkarmianie koronka'  # «back» asks first
@@ -57,6 +57,8 @@ with sync_playwright() as pw:
     rs(p, 'add'); assert p.locator('.rsblock').count() == 1; p.locator('[data-rs=epart]').nth(1).click(); p.wait_for_timeout(200); assert p.locator('.rsblock').count() == 2; click(p, '.bl-x[data-rs=close]')
     # PDF
     rs(p, 'pdf', t=500); t = p.inner_text('.repdoc'); assert 'Mieszanka A' in t and '10,5 g na 30 ml wody' in t and 'Wszystkie zapisy' in t; assert p.locator('.repdoc .rssvg').count() == 3; shot(p, 'r5_pdf'); click(p, '[data-repclose]')
+    # a corrected birth date moves the days; without it — the typed number
+    assert p.evaluate("id => { const a = anById(id), b = a.born, o = []; a.born = ymd(Date.now() - 20 * DAY); o.push(rsDays(D.rsa[0])[0].no); a.born = null; o.push(rsDays(D.rsa[0])[0].no); a.born = b; return o; }", a1) == [18, 15]
     # the animal card and its weight chart
     p.evaluate("id => go({scr: 'card', ani: id})", a1); p.wait_for_timeout(200); assert 'Odkarmianie koronka' in p.inner_text('.rsbox'); assert p.evaluate("id => wcPoints(anById(id)).length", a1) == 3
     p.locator('[data-rs=fold]').scroll_into_view_if_needed(); assert not overflow(p), overflow(p); shot(p, 'r6_card')

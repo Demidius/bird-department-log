@@ -29,8 +29,13 @@ const rsPart = id => D.rsa.find(p => p.id === id);
 const rsOfAnimal = a => D.rsa.filter(p => p.animal_id === a.id).map(p => ({p, s: rsBy(p.study_id)})).filter(x => x.s).sort((x, y) => (x.s.status === 'done') - (y.s.status === 'done') || (y.p.day1 < x.p.day1 ? -1 : 1));
 const rsPName = p => { const a = anById(p.animal_id); return a ? anLine(a) : p.animal_name || '—'; };
 const rsMs = d => new Date(d + 'T12:00').getTime();
-const rsNoOf = (p, ms) => p.day1_no + Math.round((midnight(ms) - midnight(rsMs(p.day1))) / DAY);
-const rsDateOf = (p, no) => ymd(rsMs(p.day1) + (no - p.day1_no) * DAY); // noon + whole days: a clock change cannot move the date
+// days are counted from hatching when the card has the birth date: the hatching day is day 1 (owner, 25.12.2026). Counted live, so a date
+// added or corrected on the card later moves the numbers too. Without it — the number typed in the form (study_animals.day1_no).
+const rsBorn = id => { const a = anById(id); return a && a.born ? String(a.born).slice(0, 10) : ''; };
+const rsLife = (id, day1) => { const b = rsBorn(id); if (!b || !day1 || b > day1) return null; return Math.round((rsMs(day1) - rsMs(b)) / DAY) + 1; };
+const rsN0 = p => rsLife(p.animal_id, p.day1) ?? p.day1_no;
+const rsNoOf = (p, ms) => rsN0(p) + Math.round((midnight(ms) - midnight(rsMs(p.day1))) / DAY);
+const rsDateOf = (p, no) => ymd(rsMs(p.day1) + (no - rsN0(p)) * DAY); // noon + whole days: a clock change cannot move the date
 const rsT = e => new Date(e.at).getTime();
 const rsEntries = p => D.rse.filter(e => e.participant_id === p.id).sort((a, b) => rsT(a) - rsT(b));
 const rsNum = (v, d = 1) => Number(v).toLocaleString(LOC(), {maximumFractionDigits: d});
@@ -68,11 +73,11 @@ function rsScale(vals, zero) {
 }
 function rsChart(p, s, mode, pick, still) {
   const days = rsDays(p), {W, H, t, b} = RSC, food = mode !== 'mass', mass = mode !== 'food', both = mode === 'both';
-  const list = rsEntries(p), at0 = midnight(rsMs(p.day1)), xNo = ms => p.day1_no + (ms - at0) / DAY; // fractional day
+  const list = rsEntries(p), at0 = midnight(rsMs(p.day1)), xNo = ms => rsN0(p) + (ms - at0) / DAY; // fractional day
   const fs = list.filter(e => e.given != null), ws = list.filter(e => e.weight_g != null);
   const qv = both ? days.filter(d => d.q != null).map(d => d.q) : fs.map(e => Number(e.given)), wv = both ? days.filter(d => d.w != null).map(d => d.w) : ws.map(e => Number(e.weight_g));
   if (!(food && qv.length) && !(mass && wv.length)) return `<p class="empty">${L('Tu pojawi się wykres po pierwszym zapisie', 'График появится после первой записи', 'The chart appears after the first entry')}</p>`;
-  const n0 = Math.min(p.day1_no, days[0].no), n1 = Math.max(days[days.length - 1].no, n0 + 4), cnt = n1 - n0 + 1;
+  const n0 = Math.min(rsN0(p), days[0].no), n1 = Math.max(days[days.length - 1].no, n0 + 4), cnt = n1 - n0 + 1;
   const showF = food && qv.length, showW = mass && wv.length, l = 40, r = both && showW ? 44 : 12, pw = W - l - r, slot = pw / cnt;
   const X = no => l + (no - n0) * slot, Y = (v, k) => t + (k.hi - v) / (k.hi - k.lo) * (H - t - b);
   const F = showF && rsScale(qv, true), M = showW && rsScale(wv, false), left = F || M, grid = [];
@@ -135,7 +140,7 @@ function rsAnimalPart(s, p) {
   const rows = days.slice().reverse().map(d => { const op = st.rsOpen === p.id + d.no;
     return `<button class="rsrow" data-rs="day" data-v="${d.no}" aria-expanded="${op}"><span><b>${d.no}</b><small>${fDate(rsMs(d.date))}</small></span><span>${d.n ? `${esc(rsQ(s, d.q))}<small>${d.n}×</small>` : '—'}</span><span>${esc(rsG(d.w))}${d.dw != null ? `<small class="${d.dw > 0 ? 'up' : d.dw < 0 ? 'down' : ''}">${esc(rsD(d.dw))}</small>` : ''}</span>${ic('chev', 14, 2.6)}</button>`
       + (op ? `<div class="rsents">${d.list.map(e => `<button ${rsCanEdit(e) ? `data-rs="edit" data-v="${e.id}"` : 'disabled'}><time>${esc(fTime(rsT(e)))}</time><span>${e.given != null ? esc(rsQ(s, Number(e.given))) : ''}${fn(e.food_id) && e.given != null ? `<small>${esc(fn(e.food_id))}</small>` : ''}</span><span>${e.weight_g != null ? esc(rsG(Number(e.weight_g))) : ''}</span>${rsCanEdit(e) ? ic('pen', 14) : '<i></i>'}</button>`).join('')}</div>` : ''); }).join('');
-  return `${a ? `<button class="bl-whochip rswho" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${L('od dnia', 'с дня', 'from day')} ${p.day1_no} · ${fDay(rsMs(p.day1))}</small></span><em>${ic('chev', 18)}</em></button>` : `<p class="note"><b>${esc(rsPName(p))}</b> · ${L('od dnia', 'с дня', 'from day')} ${p.day1_no}, ${fDay(rsMs(p.day1))}</p>`}
+  return `${a ? `<button class="bl-whochip rswho" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${L('od dnia', 'с дня', 'from day')} ${rsN0(p)} · ${fDay(rsMs(p.day1))}</small></span><em>${ic('chev', 18)}</em></button>` : `<p class="note"><b>${esc(rsPName(p))}</b> · ${L('od dnia', 'с дня', 'from day')} ${rsN0(p)}, ${fDay(rsMs(p.day1))}</p>`}
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${w ? `<button class="bl-btn addrec" data-rs="add" data-v="${s.id}">${ic('plus', 20, 2.6)}${L('Dodaj karmienie / masę', 'Добавить кормление / вес', 'Add feeding / weight')}</button>` : ''}
   ${typeof rspSection === 'function' ? rspSection(s, p) : ''}
@@ -181,8 +186,6 @@ function rsOpenForm(id, addFood) {
   st.rsf.was = rsStamp(st.rsf);
 }
 const rsStamp = f => JSON.stringify([f.kind, f.name, f.note, f.unit, f.ani, f.foods.map(x => [x.id, x.name, x.dry, x.water, x.note, x.files.length]), f.drop]);
-// day of life on the first day, if the birth date is known (the birthday is day 1): offered, never filled in by itself
-const rsLife = x => { const a = anById(x.animal); if (!a || !a.born || !x.day1) return null; const n = Math.round((rsMs(x.day1) - rsMs(String(a.born).slice(0, 10))) / DAY) + 1; return n > 0 && n < 400 ? n : null; };
 const rsOne = f => !!(RS_TYPES[f.kind] || {}).one;
 // nothing typed: the youngest animals with a known birth date (chicks first)
 const rsYoung = f => anActive().filter(a => !a.grp && a.born && Date.now() - rsMs(String(a.born).slice(0, 10)) < 120 * DAY && !f.ani.some(x => x.animal === a.id)).sort((a, b) => (a.born < b.born ? 1 : -1)).slice(0, 4);
@@ -191,10 +194,10 @@ function rsFormSheet() {
   const f = st.rsf; if (!f) return '';
   const inp = (id, k, v, ph, x = '') => `<input class="inp" id="${id}" data-rsin="${k}" value="${esc(v)}" placeholder="${esc(ph || '')}" autocomplete="off" ${x}>`;
   const types = Object.entries(RS_TYPES).map(([k, t]) => `<button class="bl-chip" data-rs="kind" data-v="${k}" aria-pressed="${f.kind === k}">${ic(t.icon, 16)}${t.n()}</button>`).join('');
-  const ani = f.ani.map((x, i) => { const a = anById(x.animal), life = rsLife(x);
+  const ani = f.ani.map((x, i) => { const a = anById(x.animal), life = rsLife(x.animal, x.day1);
     return `<div class="rsani"><div class="rsfh"><b>${esc(a ? anLine(a) : x.name || '—')}</b><button class="bl-x sm" data-rs="anidel" data-v="${i}" aria-label="${L('Usuń z badania', 'Убрать из исследования', 'Remove from the study')}">${ic('x', 14, 2.6)}</button></div>
-    <div class="frow"><label class="bl-field"><span>${L('Pierwszy dzień', 'Первый день', 'First day')}</span><input class="inp" type="date" id="rsad${i}" data-rsin="ani.${i}.day1" value="${esc(x.day1)}" max="${ymd(Date.now())}"></label><label class="bl-field"><span>${L('To dzień nr', 'Это день №', 'It is day no.')}</span>${inp('rsan' + i, `ani.${i}.no`, x.no, '1', 'inputmode="numeric"')}</label></div>
-    ${life && String(life) !== String(x.no) ? `<button class="lnkb" data-rs="life" data-v="${i}">${L('Według daty urodzenia', 'По дате рождения', 'By the birth date')}: ${life}</button>` : ''}</div>`; }).join('');
+    <div class="frow"><label class="bl-field"><span>${L('Pierwszy dzień', 'Первый день', 'First day')}</span><input class="inp" type="date" id="rsad${i}" data-rsin="ani.${i}.day1" value="${esc(x.day1)}" max="${ymd(Date.now())}"></label>${life == null ? `<label class="bl-field"><span>${L('To dzień nr', 'Это день №', 'It is day no.')}</span>${inp('rsan' + i, `ani.${i}.no`, x.no, '1', 'inputmode="numeric"')}</label>` : `<div class="bl-field"><span>${L('To dzień', 'Это день', 'It is day')}</span><b class="rslife">${life}</b></div>`}</div>
+    ${life != null ? `<p class="tip">${L('Liczone od wyklucia', 'Считается от вылупления', 'Counted from hatching')}: ${fDay(rsMs(rsBorn(x.animal)))} = ${L('dzień', 'день', 'day')} 1</p>` : `<p class="tip">${L('Data wyklucia w karcie zwierzęcia policzy dni sama', 'Если указать дату вылупления в карточке животного, дни посчитаются сами', 'With the hatching date on the animal card the days are counted automatically')}</p>`}</div>`; }).join('');
   const hits = rsHit(f), foods = f.foods.map((x, i) => { const ph = x.isNew ? [] : phOf('study_food', x.id);
     return `<div class="rsani"><div class="rsfh"><b>${L('Karma', 'Корм', 'Food')}${f.foods.length > 1 ? ' ' + (i + 1) : ''}</b>${f.foods.length > 1 ? `<button class="bl-x sm" data-rs="fooddel" data-v="${i}" aria-label="${L('Usuń karmę', 'Убрать корм', 'Remove food')}">${ic('x', 14, 2.6)}</button>` : ''}</div>
     ${fld(L('Nazwa', 'Название', 'Name'), inp('rsfn' + i, `foods.${i}.name`, x.name, L('czym karmimy', 'чем кормим', 'what we feed')))}
@@ -225,6 +228,7 @@ async function rsSaveForm() {
   if (!f.ani.length) return bad(rsOne(f) ? L('Wybierz pisklę', 'Выбери птенца', 'Choose the chick') : L('Dodaj zwierzę', 'Добавь животное', 'Add an animal'));
   const deps = new Set(f.ani.map(x => (anById(x.animal) || {}).department).filter(Boolean)); if (deps.size > 1) return bad(L('Zwierzęta muszą być z jednego działu', 'Животные должны быть из одного отдела', 'The animals must be of one department'));
   for (const x of f.ani) {
+    const life = rsLife(x.animal, x.day1); if (life != null) x.no = String(life);
     const n = rsVal(x.no), who = anById(x.animal) ? anLine(anById(x.animal)) : x.name;
     if (!x.day1 || x.day1 > today) return bad(who + ' · ' + L('sprawdź pierwszy dzień', 'проверь первый день', 'check the first day'));
     if (!Number.isInteger(n) || n < 0 || n > 9999) return bad(who + ' · ' + L('sprawdź numer dnia', 'проверь номер дня', 'check the day number'));
@@ -316,7 +320,7 @@ async function rsDoc(s) {
   await ensureUrls(ph.map(p => thumbOf(p.path)));
   const plot = (p, mode, name) => `<h4>${name}</h4><div class="rsdocp" data-theme="light">${rsLegend(s, mode)}${rsChart(p, s, mode, null, true)}</div>`, fname = id => (F.find(f => f.id === id) || {}).name || '';
   const part = p => { const days = rsDays(p), all = rsEntries(p), w = all.filter(e => e.weight_g != null), a = anById(p.animal_id);
-    const facts = [[L('Pierwszy dzień', 'Первый день', 'First day'), `${rsDayW().toLowerCase()} ${p.day1_no} — ${fDateY(rsMs(p.day1))}`], ...(a && a.ring ? [[L('Obrączka', 'Кольцо', 'Ring'), a.ring]] : []), [L('Karmienia', 'Кормления', 'Feedings'), `${days.reduce((n, d) => n + d.n, 0)} · ${rsQ(s, days.reduce((n, d) => n + (d.q || 0), 0))}`],
+    const facts = [[L('Pierwszy dzień', 'Первый день', 'First day'), `${rsDayW().toLowerCase()} ${rsN0(p)} — ${fDateY(rsMs(p.day1))}`], ...(a && a.ring ? [[L('Obrączka', 'Кольцо', 'Ring'), a.ring]] : []), [L('Karmienia', 'Кормления', 'Feedings'), `${days.reduce((n, d) => n + d.n, 0)} · ${rsQ(s, days.reduce((n, d) => n + (d.q || 0), 0))}`],
       [L('Masa', 'Вес', 'Weight'), w.length ? `${rsG(Number(w[0].weight_g))} → ${rsG(Number(w[w.length - 1].weight_g))}${w.length > 1 ? ` (${rsD(w[w.length - 1].weight_g - w[0].weight_g)})` : ''}` : '—']];
     return `<h2>${esc(rsPName(p))}</h2><table class="rptab">${repRows(facts)}</table>
     ${days.length ? plot(p, 'both', L('Karma na dobę i masa', 'Корм за сутки и вес', 'Food per day and weight')) + plot(p, 'food', L('Karma — każde karmienie', 'Корм — каждое кормление', 'Food — every feeding')) + (w.length ? plot(p, 'mass', L('Masa — każde ważenie', 'Вес — каждое взвешивание', 'Weight — every weighing')) : '') : ''}
@@ -403,7 +407,6 @@ document.addEventListener('click', async e => {
     f.err = '';
     if (c === 'kind') f.kind = v; else if (c === 'unit') f.unit = v;
     else if (c === 'aniadd') { const a = anById(v); if (a && !(rsOne(f) && f.ani.length)) f.ani.push({animal: a.id, name: anLine(a), day1: ymd(Date.now()), no: '1'}); f.q = ''; }
-    else if (c === 'life') f.ani[v].no = String(rsLife(f.ani[v]));
     else if (c === 'anidel' || c === 'fooddel') {
       const l = c === 'anidel' ? f.ani : f.foods, x = l[v], old = c === 'anidel' ? !!x.id : !x.isNew;
       if (old && D.rse.some(y => y.participant_id === x.id || y.food_id === x.id)) f.err = L('Nie można usunąć: są już zapisy', 'Нельзя удалить: уже есть записи', 'Cannot remove: there are entries already');
@@ -451,7 +454,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rsfood{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-card)}.rsfood p{margin:0;color:var(--ink-2);white-space:pre-line}.rsfh{display:flex;align-items:center;gap:10px}.rsfood .rsfh{flex-wrap:wrap}.rsfh b{flex:1;min-width:0;font:700 15px/1.3 var(--font-text);overflow-wrap:anywhere}.rsmix{padding:4px 10px;border-radius:999px;background:var(--breed-soft);color:var(--breed);font:700 13px/1.3 var(--font-text)}
 .rsphs{display:flex;flex-wrap:wrap;gap:8px}.rsph{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;height:76px;padding:0;border:0;border-radius:13px;overflow:hidden;background:var(--soft);color:var(--ink-2);cursor:pointer}.rsph img{width:100%;height:100%;object-fit:cover}.rsph.add{border:1.5px dashed var(--ctl-line);background:none;font:600 11.5px/1 var(--font-text)}.rsph>button{position:absolute;right:0;top:0;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:0 0 0 12px;background:rgba(10,18,14,.7);color:#fff;cursor:pointer}
 .rsbox{display:flex;flex-direction:column;gap:10px}.rsbox+.rsbox{margin-top:8px}.rsboxh{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}.rsboxh .bl-av{width:40px;height:40px}.rsboxh>span:nth-child(2){flex:1;min-width:0}.rsboxh b{display:block;font:700 15px/1.25 var(--font-text)}.rsboxh small{display:block;margin-top:2px;font:500 12.5px/1.3 var(--font-text);color:var(--muted)}.rsacts{display:flex;flex-wrap:wrap;gap:8px}.rsacts .bl-btn{flex:1 1 130px;padding:0 10px}
-.rsani{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--card)}.rsani .inp,.rsani textarea{background:var(--bg)!important;min-width:0}.rsani .lnkb{align-self:flex-start;min-height:32px}.rsmixin{display:flex;align-items:center;gap:8px}.rsmixin .inp{flex:1 1 60px;min-width:0;text-align:center}.rsmixin em{flex:none;font:600 13.5px/1.2 var(--font-text);font-style:normal;color:var(--muted)}.rsunit{justify-content:space-between}
+.rsani{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--card)}.rsani .inp,.rsani textarea{background:var(--bg)!important;min-width:0}.rsani .lnkb{align-self:flex-start;min-height:32px}.rsmixin{display:flex;align-items:center;gap:8px}.rsmixin .inp{flex:1 1 60px;min-width:0;text-align:center}.rsmixin em{flex:none;font:600 13.5px/1.2 var(--font-text);font-style:normal;color:var(--muted)}.rslife{display:flex;align-items:center;min-height:48px;font:800 20px/1 var(--font-display)}.rsunit{justify-content:space-between}
 .rssheet .wg-more{min-height:44px;border:0;cursor:pointer;font:700 14px/1.2 var(--font-text)}
 .rsline{display:grid;grid-template-columns:54px 62px minmax(0,1fr) minmax(0,1fr) 28px;gap:5px;margin:6px 0;align-items:stretch;font-variant-numeric:tabular-nums}.rsline.wg-label{align-items:end;margin-top:10px}.rsline>*{min-width:0}
 .rsline button,.rsline input{min-height:46px;padding:3px;border:1px solid transparent;border-radius:11px;background:var(--soft);color:var(--ink);font:600 14px/1.15 var(--font-text);text-align:center;cursor:pointer}.rsline button small{display:block;margin-top:2px;font:600 11px/1 var(--font-text);color:var(--muted)}.rsline input{width:100%;border-color:var(--ctl-line);background:var(--bg);font-size:16px;cursor:text}.rsline .wg-remove{background:none;color:var(--health)}
