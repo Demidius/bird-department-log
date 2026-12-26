@@ -45,8 +45,8 @@ BOOT = """
         db.photos.push({id: crypto.randomUUID(), owner_type: 'study_food', owner_id: id, path: path, width: 480, height: 480, created_by: me, created_at: base.created_at}); __mock.files.set(path, src); __mock.files.set(path.replace('.jpg', '_t.jpg'), src); };
       var f1 = mk({study_id: sid, name: 'Mieszanka A (przykład)', dry_g: 10, water_ml: 50, note: 'Rzadsza, pierwsze dni. Podawać ciepłą.', sort: 0}), f2 = mk({study_id: sid, name: 'Mieszanka B (przykład)', dry_g: 10, water_ml: 30, note: 'Gęstsza, od drugiego tygodnia.', sort: 1});
       db.study_foods.push(f1, f2); pic(f1.id, '#e2c58d', 'A'); pic(f2.id, '#c99a55', 'B');
-      [[c1, 6, 42, 1.075]].forEach(function (z, n) {
-        var p = mk({study_id: sid, animal_id: z[0].id, animal_name: z[0].name, day1: Y(20), day1_no: z[1]}); db.study_animals.push(p);
+      var c1p; [[c1, 6, 42, 1.075]].forEach(function (z, n) {
+        var p = mk({study_id: sid, animal_id: z[0].id, animal_name: z[0].name, day1: Y(20), day1_no: z[1]}); db.study_animals.push(p); c1p = p;
         var w = z[2]; for (var d = 20; d >= 0; d--) { var i = 20 - d; w *= z[3] - i * .0021 + Math.sin(i * 1.9 + n) * .012;
           (i < 8 ? [6, 9, 12, 15, 18, 21] : [7, 11, 15, 19]).forEach(function (h, j) { var t = new Date(now - d * DAYMS); t.setHours(h, (i * 7 + j * 11) % 30, 0, 0); if (+t > now) return;
             db.study_entries.push(mk({study_id: sid, participant_id: p.id, food_id: i < 8 ? f1.id : f2.id, at: t.toISOString(), given: Math.round(w * (i < 8 ? .062 : .078) * (1 + Math.sin(i + j * 2) * .13) * 2) / 2, weight_g: j === (i % 7 === 3 ? 2 : 0) && i % 6 !== 4 ? Math.round(w * (i % 7 === 3 ? 1.06 : 1)) : null, weight_conf: i % 7 === 3 ? 1 : i % 7 === 5 ? 2 : 3})); }); }
@@ -60,6 +60,8 @@ BOOT = """
       // today: the hours already fed, one that is due now and the next one; every feeding has its own portion
       var T = E.filter(function (e) { return Date.parse(e.at) >= new Date(day0 + 'T00:00').getTime(); }).map(function (e) { return String(new Date(e.at).getHours()).padStart(2, '0') + ':00'; }).concat([now - 12 * 6e4, now + 90 * 6e4].filter(function (t) { return new Date(t).getDate() === new Date(now).getDate(); }).map(hm)).sort();
       db.study_plans.push(mk({study_id: sid, participant_id: null, day_from: day0, day_to: null, times: T, food_id: f2.id, amount: null, amounts: T.map(function (t, i) { return i % 2 ? 9 : 10; }), remind: [me], lead: 0}));
+      var En = E.filter(function (e) { return e.given && Date.parse(e.at) < now - 6 * 36e5; }), e1 = En[En.length - 1], e2 = En[En.length - 12]; e1.note = 'Je chętnie, sam otwiera dziób. Kał prawidłowy. (przykład)'; e2.note = 'Zjadł mniej niż zwykle, karma była chłodna. (przykład)'; pic(e1.id, '#8fae8b', 'Pisklę'); db.photos[db.photos.length - 1].owner_type = 'study_entry';
+      db.study_entries.push(mk({study_id: sid, participant_id: c1p.id, food_id: null, at: new Date(now - 3 * DAYMS).toISOString(), given: null, weight_g: null, note: 'Pojawiły się pierwsze lotki. (przykład)'}));
       // two earlier chicks of the same species, finished: they make the average of the species
       [[70, 45, 44, 1.081, 5], [160, 134, 47, 1.077, 6]].forEach(function (z, n) { var id = crypto.randomUUID(), z0 = Object.assign({}, c1, {id: crypto.randomUUID(), name: c1.name + ' (przykład ' + (n + 1) + ')', born: Y(z[0]), arrived: Y(z[0] - z[4] + 1), status: 'out'}), f = mk({study_id: id, name: 'Mieszanka B (przykład)', dry_g: 10, water_ml: 30, note: '', sort: 0}), q = mk({study_id: id, animal_id: z0.id, animal_name: z0.name, day1: Y(z[0] - z[4] + 1), day1_no: z[4]});
         db.collection.push(z0); db.studies.push(Object.assign({}, base, {id: id, kind: 'feeding', name: 'Odchów ręczny — wcześniejszy ' + (n + 1) + ' (przykład)', note: '', unit: 'ml', status: 'done', ended: Y(z[0] - 29)})); db.study_foods.push(f); db.study_animals.push(q);

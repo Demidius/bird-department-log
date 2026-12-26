@@ -610,7 +610,7 @@ CREATE OR REPLACE FUNCTION app.drop_owner_photos()
 AS $function$
 begin
   delete from public.photos p where p.owner_id = old.id
-    and p.owner_type = case tg_table_name when 'records' then 'record' when 'collection' then 'bird' when 'enclosures' then 'encl' when 'drugs' then 'drug' when 'study_foods' then 'study_food' else 'species' end;
+    and p.owner_type = case tg_table_name when 'records' then 'record' when 'collection' then 'bird' when 'enclosures' then 'encl' when 'drugs' then 'drug' when 'study_foods' then 'study_food' when 'study_entries' then 'study_entry' else 'species' end;
   return old;
 end $function$
 ;
@@ -769,6 +769,7 @@ begin
  when 'record' then select department into strict new.department from public.records where id=new.owner_id;
  when 'drug' then select department into strict new.department from public.drugs where id=new.owner_id;
  when 'study_food' then select department into strict new.department from public.study_foods where id=new.owner_id;
+ when 'study_entry' then select department into strict new.department from public.study_entries where id=new.owner_id;
  when 'species' then perform 1 from public.species where id=new.owner_id; if not found then raise check_violation; end if; new.department:=null;
  else raise check_violation; end case;
  return new;
@@ -1501,7 +1502,8 @@ create table public.study_entries (
   slot text,
   created_by uuid default auth.uid(),
   created_at timestamp with time zone default now() not null,
-  weight_conf smallint
+  weight_conf smallint,
+  note text
 );
 create table public.study_foods (
   id uuid default gen_random_uuid() not null,
@@ -1652,7 +1654,7 @@ alter table public.notify_subs add constraint notify_subs_check CHECK (((kind = 
 alter table public.notify_subs add constraint notify_subs_kind_check CHECK ((kind = ANY (ARRAY['task'::text, 'an'::text, 'pl'::text, 'sp'::text, 'rec'::text, 'once'::text])));
 alter table public.notify_subs add constraint notify_subs_opts_check CHECK ((pg_column_size(opts) <= 2000));
 alter table public.photos add constraint photos_department_check CHECK ((department = ANY (ARRAY['ptaszarnia'::text, 'cites'::text, 'test'::text])));
-alter table public.photos add constraint photos_owner_type_check CHECK ((owner_type = ANY (ARRAY['record'::text, 'bird'::text, 'species'::text, 'encl'::text, 'drug'::text, 'study_food'::text])));
+alter table public.photos add constraint photos_owner_type_check CHECK ((owner_type = ANY (ARRAY['record'::text, 'bird'::text, 'species'::text, 'encl'::text, 'drug'::text, 'study_food'::text, 'study_entry'::text])));
 alter table public.photos add constraint photos_path_check CHECK ((path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'::text));
 alter table public.photos add constraint photos_pos_check CHECK (((pos IS NULL) OR ((jsonb_typeof(pos) = 'object'::text) AND (pg_column_size(pos) <= 200))));
 alter table public.profiles add constraint profiles_departments_check CHECK (((departments <@ ARRAY['ptaszarnia'::text, 'cites'::text]) AND (array_position(departments, NULL::text) IS NULL)));
@@ -1693,8 +1695,9 @@ alter table public.studies add constraint studies_status_check CHECK ((status = 
 alter table public.studies add constraint studies_unit_check CHECK ((unit = ANY (ARRAY['ml'::text, 'g'::text])));
 alter table public.study_animals add constraint study_animals_animal_name_check CHECK ((char_length(animal_name) <= 400));
 alter table public.study_animals add constraint study_animals_day1_no_check CHECK (((day1_no >= 0) AND (day1_no <= 9999)));
-alter table public.study_entries add constraint study_entries_check CHECK (((given IS NOT NULL) OR (weight_g IS NOT NULL)));
+alter table public.study_entries add constraint study_entries_check CHECK (((given IS NOT NULL) OR (weight_g IS NOT NULL) OR (note IS NOT NULL)));
 alter table public.study_entries add constraint study_entries_given_check CHECK (((given >= (0)::numeric) AND (given <= (100000)::numeric)));
+alter table public.study_entries add constraint study_entries_note_check CHECK ((length(note) <= 4000));
 alter table public.study_entries add constraint study_entries_slot_check CHECK ((slot ~ '^\d{4}-\d\d-\d\d ([01]\d|2[0-3]):[0-5]\d$'::text));
 alter table public.study_entries add constraint study_entries_weight_conf_check CHECK (((weight_conf >= 1) AND (weight_conf <= 3)));
 alter table public.study_entries add constraint study_entries_weight_g_check CHECK (((weight_g > (0)::numeric) AND (weight_g <= (1000000)::numeric)));
@@ -1815,6 +1818,7 @@ CREATE TRIGGER species_touch BEFORE UPDATE ON public.species FOR EACH ROW EXECUT
 CREATE TRIGGER studies_log AFTER INSERT OR DELETE OR UPDATE ON public.studies FOR EACH ROW EXECUTE FUNCTION app.log_change();
 CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.studies FOR EACH ROW EXECUTE FUNCTION app.study_scope();
 CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_animals FOR EACH ROW EXECUTE FUNCTION app.study_scope();
+CREATE TRIGGER study_entries_drop_photos AFTER DELETE ON public.study_entries FOR EACH ROW EXECUTE FUNCTION app.drop_owner_photos();
 CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_entries FOR EACH ROW EXECUTE FUNCTION app.study_scope();
 CREATE TRIGGER study_foods_drop_photos AFTER DELETE ON public.study_foods FOR EACH ROW EXECUTE FUNCTION app.drop_owner_photos();
 CREATE TRIGGER zz_study_scope BEFORE INSERT OR UPDATE ON public.study_foods FOR EACH ROW EXECUTE FUNCTION app.study_scope();

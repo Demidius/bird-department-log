@@ -1,7 +1,8 @@
 // research.js — «Badania» (owner's request, 25.12.2026): studies of several types, each with its own data, charts and report.
 // The first type is 'feeding' — «Odchów ręczny» (a chick fed by people, not by its parents): foods (grams per ml of water, description, photos), participants with their first
 // day (date + the number of that day, so a study may begin on day 15) and entries (date, time, food given, weight; either of the two may be empty).
-// Tables (migration 20261225_research.sql): studies, study_foods, study_animals, study_entries; photos owner_type 'study_food'.
+// Tables (migration 20261225_research.sql): studies, study_foods, study_animals, study_entries; photos owner_type 'study_food', 'study_entry'.
+// study_entries.note — a comment to a feeding or a weighing, or on its own (then given and weight_g are null and note is '' if there are only photos).
 // Without the tables (rsOn = false) nothing shows. Not records: the journal, the calendar and e-mail reports stay free of single feedings.
 //   • «Więcej → Badania» (PC: also in the left menu): list (st.scr 'studies') → card (st.scr 'rscard', st.rsId; chosen animal st.rsAni);
 //   • the animal card: a fold «Badania», only if the animal takes part in one (rsBlock);
@@ -161,11 +162,20 @@ function studiesScreen() {
 /* ---------- card ---------- */
 const rsCur = s => { const P = rsParts(s.id); return P.find(p => p.animal_id && p.animal_id === st.rsAni) || P[0]; };
 const rsPhotos = f => phOf('study_food', f.id);
+const rsEPhotos = e => phOf('study_entry', e.id);
 const rsPic = (p, i) => { const u = urls.get(thumbOf(p.path)); return `<button class="rsph" data-rs="photo" data-v="${esc(p.path)}" aria-label="${L('Zdjęcie', 'Фото', 'Photo')} ${i + 1}">${u ? `<img src="${esc(u)}" alt="">` : ic('cam', 20)}</button>`; };
 function rsFoodCard(s, f) {
   const ph = rsPhotos(f);
   return `<section class="rsfood"><div class="rsfh"><b>${esc(f.name)}</b>${rsMix(f) ? `<span class="rsmix">${esc(rsMix(f))}</span>` : ''}</div>${f.note ? `<p>${esc(f.note)}</p>` : ''}
   ${ph.length || canWrite() ? `<div class="rsphs">${ph.map(rsPic).join('')}${canWrite() ? `<label class="rsph add">${ic('cam', 20)}<span>${L('Zdjęcie', 'Фото', 'Photo')}</span><input type="file" accept="image/*" multiple hidden data-upload="study_food:${f.id}"></label>` : ''}</div>` : ''}</section>`;
+}
+// comments and photos of the entries, the newest first (owner, 26.12.2026)
+const rsNoted = p => rsEntries(p).filter(e => (e.note || '').trim() || rsEPhotos(e).length).reverse();
+const rsWhat = (s, e) => [e.given != null ? rsQ(s, Number(e.given)) : '', e.weight_g != null ? rsG(Number(e.weight_g)) : ''].filter(Boolean).join(' · ');
+function rsNotes(s, p) {
+  const all = rsNoted(p), w = canWrite(), shown = st.rsNt === p.id ? all : all.slice(0, 3); if (!all.length && !w) return '';
+  return `<div class="sec"><span>${L('Komentarze i zdjęcia', 'Комментарии и фото', 'Comments and photos')}${all.length ? ' · ' + all.length : ''}</span>${w ? `<button class="secadd" data-rs="note" data-v="${p.id}">${ic('plus', 15)}${L('Dodaj', 'Добавить', 'Add')}</button>` : ''}</div>
+  ${all.length ? `<div class="stack">${shown.map(e => `<article class="rsnote1"><header><b>${rsDayW()} ${rsNoOf(p, rsT(e))}</b><span>${fDate(rsT(e))}, ${esc(fTime(rsT(e)))}${rsWhat(s, e) ? ' · ' + esc(rsWhat(s, e)) : ''}<small>${esc(nameOf(e.created_by))}</small></span>${rsCanEdit(e) ? `<button data-rs="edit" data-v="${e.id}" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 16)}</button>` : ''}</header>${(e.note || '').trim() ? `<p>${esc(e.note)}</p>` : ''}${rsEPhotos(e).length ? `<div class="rsphs">${rsEPhotos(e).map(rsPic).join('')}</div>` : ''}</article>`).join('')}</div>${all.length > shown.length ? `<button class="bl-btn wide" data-rs="allnotes" data-v="${p.id}">${L('Pokaż wszystkie', 'Показать все', 'Show all')} (${all.length})</button>` : ''}` : `<p class="empty">${L('Brak komentarzy i zdjęć', 'Комментариев и фото пока нет', 'No comments or photos yet')}</p>`}`;
 }
 function rsAnimalPart(s, p) {
   const days = rsDays(p), mode = st.rsMode || 'both', w = canWrite() && s.status !== 'done', a = anById(p.animal_id);
@@ -178,12 +188,13 @@ function rsAnimalPart(s, p) {
   const foods = rsFoods(s.id), fn = id => foods.length > 1 ? (foods.find(f => f.id === id) || {}).name || '' : '';
   const rows = days.slice().reverse().map(d => { const op = st.rsOpen === p.id + d.no;
     return `<button class="rsrow" data-rs="day" data-v="${d.no}" aria-expanded="${op}"><span><b>${d.no}</b><small>${fDate(rsMs(d.date))}</small></span><span>${d.n ? `${esc(rsQ(s, d.q))}<small>${d.n}×</small>` : '—'}${(x => x ? `<small>${esc(rsPlanTx(s, x))}</small>` : '')(rsPlan(p, d.no))}</span><span>${esc(rsG(d.w))}${rsConfTx(d.c) ? `<small>${rsConfTx(d.c)}</small>` : ''}${d.dw != null ? `<small class="${d.dw > 0 ? 'up' : d.dw < 0 ? 'down' : ''}">${esc(rsD(d.dw))}</small>` : ''}</span>${ic('chev', 14, 2.6)}</button>`
-      + (op ? `<div class="rsents">${d.list.map(e => `<button ${rsCanEdit(e) ? `data-rs="edit" data-v="${e.id}"` : 'disabled'}><time>${esc(fTime(rsT(e)))}</time><span>${e.given != null ? esc(rsQ(s, Number(e.given))) : ''}${fn(e.food_id) && e.given != null ? `<small>${esc(fn(e.food_id))}</small>` : ''}</span><span>${e.weight_g != null ? esc(rsG(Number(e.weight_g))) + (rsConfTx(rsConf(e)) ? `<small>${rsConfTx(rsConf(e))}</small>` : '') : ''}</span>${rsCanEdit(e) ? ic('pen', 14) : '<i></i>'}</button>`).join('')}</div>` : ''); }).join('');
+      + (op ? `<div class="rsents">${d.list.map(e => `<button ${rsCanEdit(e) ? `data-rs="edit" data-v="${e.id}"` : 'disabled'}><time>${esc(fTime(rsT(e)))}</time><span>${e.given != null ? esc(rsQ(s, Number(e.given))) : ''}${fn(e.food_id) && e.given != null ? `<small>${esc(fn(e.food_id))}</small>` : ''}</span><span>${e.weight_g != null ? esc(rsG(Number(e.weight_g))) + (rsConfTx(rsConf(e)) ? `<small>${rsConfTx(rsConf(e))}</small>` : '') : ''}</span>${rsCanEdit(e) ? ic('pen', 14) : '<i></i>'}${(e.note || '').trim() || rsEPhotos(e).length ? `<small class="rsnt">${esc((e.note || '').trim())}${rsEPhotos(e).length ? ` <span>${ic('cam', 13)} ${rsEPhotos(e).length}</span>` : ''}</small>` : ''}</button>`).join('')}</div>` : ''); }).join('');
   return `${a ? `<button class="bl-whochip rswho" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${L('od dnia', 'с дня', 'from day')} ${rsN0(p)} · ${fDay(rsMs(p.day1))}</small></span><em>${ic('chev', 18)}</em></button>` : `<p class="note"><b>${esc(rsPName(p))}</b> · ${L('od dnia', 'с дня', 'from day')} ${rsN0(p)}, ${fDay(rsMs(p.day1))}</p>`}
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${w ? `<button class="bl-btn addrec" data-rs="add" data-v="${s.id}">${ic('plus', 20, 2.6)}${L('Dodaj karmienie / masę', 'Добавить кормление / вес', 'Add feeding / weight')}</button>` : ''}
   ${typeof rspSection === 'function' ? rspSection(s, p) : ''}
   <section class="rsplot"><div class="bl-seg three">${seg}</div>${rsLegend(s, mode, rsAvgOf(p, s))}${rsChart(p, s, mode, pick && pick.no)}${pick ? `<p class="rsread">${rsRead(rsDayText(s, pick, p))}${mode !== 'food' && rsAvgTx(s, rsAvgOf(p, s), pick.no) ? `<small>${esc(rsAvgTx(s, rsAvgOf(p, s), pick.no))}</small>` : ''}</p>` : ''}${mode !== 'food' ? rsAvgTog(p, s) : ''}</section>
+  ${rsNotes(s, p)}
   <div class="sec"><span>${L('Dzień po dniu', 'По дням', 'Day by day')}</span><span>${days.length || ''}</span></div>
   ${rows ? `<section class="rstab"><div class="rsrow rshead"><span>${rsDayW()}</span><span>${L('Karma', 'Корм', 'Food')}</span><span>${L('Masa', 'Вес', 'Weight')}</span><i></i></div>${rows}</section>` : `<p class="empty">${L('Brak zapisów', 'Записей пока нет', 'No entries yet')}</p>`}`;
 }
@@ -296,15 +307,24 @@ async function rsSaveForm() {
 }
 
 /* ---------- form: feedings and weights, several rows for every animal ---------- */
-const rsRow = (date, time = '') => ({date, time, given: '', weight: '', conf: 3});
+const rsRow = (date, time = '') => ({date, time, given: '', weight: '', conf: 3, note: '', files: [], open: 0});
+const rsEStamp = f => JSON.stringify([f.food, f.rows], (k, v) => k === 'open' ? undefined : k === 'files' ? v.length : v);
 const rsNow = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 // slot — a feeding from the schedule (studyplan.js rspToday): its animals, portions and food are filled in, the time is now
-function rsOpenEntry(sid, partId, entry, slot) {
+// noteOnly — a comment or photos without a feeding
+function rsOpenEntry(sid, partId, entry, slot, noteOnly) {
   const P = slot ? slot.list.map(x => x.p) : entry ? [rsPart(entry.participant_id)] : partId ? [rsPart(partId)] : rsParts(sid).filter(p => !p.animal_id || (anById(p.animal_id) || {}).status !== 'out'), F = rsFoods(sid);
   const lastFood = D.rse.filter(e => e.study_id === sid && e.food_id).sort((a, b) => rsT(a) - rsT(b)).pop(), t = v => v == null ? '' : String(v).replace('.', lang === 'en' ? '.' : ',');
   const fromSlot = slot && (slot.list.find(x => x.o.food) || {o: {}}).o.food, sl = p => { const x = slot && slot.list.find(y => y.p === p); return x ? {...rsRow(ymd(Date.now()), rsNow()), given: t(x.o.amount), slot: ymd(slot.at) + ' ' + slot.t} : null; };
-  st.rse = {sid, slot: slot ? slot.t : '', edit: entry ? entry.id : null, food: entry ? entry.food_id : fromSlot ? fromSlot : lastFood ? lastFood.food_id : (F[0] || {}).id || null, rows: Object.fromEntries(P.map(p => [p.id, [entry ? {date: ymd(rsT(entry)), time: localDT(rsT(entry)).slice(11, 16), given: t(entry.given), weight: t(entry.weight_g), conf: rsConf(entry), slot: entry.slot} : sl(p) || rsRow(ymd(Date.now()), rsNow())]]))};
-  st.rse.was = JSON.stringify([st.rse.food, st.rse.rows]);
+  st.rse = {sid, slot: slot ? slot.t : '', edit: entry ? entry.id : null, food: entry ? entry.food_id : fromSlot ? fromSlot : lastFood ? lastFood.food_id : (F[0] || {}).id || null, rows: Object.fromEntries(P.map(p => [p.id, [entry ? {date: ymd(rsT(entry)), time: localDT(rsT(entry)).slice(11, 16), given: t(entry.given), weight: t(entry.weight_g), conf: rsConf(entry), slot: entry.slot, note: entry.note || '', files: [], open: (entry.note || '').trim() || rsEPhotos(entry).length ? 1 : 0} : sl(p) || rsRow(ymd(Date.now()), rsNow())]]))};
+  st.rse.nt = noteOnly || (entry && entry.given == null && entry.weight_g == null) ? 1 : 0; if (st.rse.nt) Object.values(st.rse.rows).forEach(l => l.forEach(d => { d.open = 1; }));
+  st.rse.was = rsEStamp(st.rse);
+}
+// a comment and photos of one row: folded until needed
+function rsNoteEdit(f, d, pid, i) {
+  const k = pid + '|' + i, have = f.edit ? phOf('study_entry', f.edit) : [], del = L('Usuń zdjęcie', 'Удалить фото', 'Delete photo');
+  if (!d.open) return `<button class="rsntb" data-rs="ntopen" data-v="${k}">${ic('cam', 16)}${L('Komentarz / zdjęcie', 'Комментарий / фото', 'Comment / photo')}</button>`;
+  return `<div class="rsntf"><textarea class="inp" rows="2" maxlength="2000" id="rsn${pid}${i}" data-rsc="note" data-owner="${pid}" data-index="${i}" placeholder="${L('Komentarz', 'Комментарий', 'Comment')}" aria-label="${L('Komentarz', 'Комментарий', 'Comment')}">${esc(d.note)}</textarea><div class="rsphs">${have.map(p => `<span class="rsph"><img src="${esc(urls.get(thumbOf(p.path)) || '')}" alt="">${isAdmin() || p.created_by === me ? `<button data-rs="ephdel" data-v="${p.id}" aria-label="${del}">${ic('x', 12, 3)}</button>` : ''}</span>`).join('')}${d.files.map((q, j) => `<span class="rsph"><img src="${q.url}" alt=""><button data-rs="efdel" data-v="${k}|${j}" aria-label="${del}">${ic('x', 12, 3)}</button></span>`).join('')}<label class="rsph add">${ic('cam', 20)}<span>${L('Zdjęcie', 'Фото', 'Photo')}</span><input type="file" accept="image/*" multiple hidden data-rsefile="${k}"></label></div></div>`;
 }
 function rsEntrySheet() {
   const f = st.rse, s = f && rsBy(f.sid); if (!s) return '';
@@ -313,13 +333,13 @@ function rsEntrySheet() {
   const all = f.edit ? [] : rsParts(s.id).filter(p => f.rows[p.id] || !p.animal_id || (anById(p.animal_id) || {}).status !== 'out');
   const who = all.length > 1 ? `<section class="arrcard">${fld(L('Kogo karmimy', 'Кого кормим', 'Whom to feed'), `<div class="bl-chips rschips">${all.map(p => `<button class="bl-chip phrase" data-rs="epart" data-v="${p.id}" aria-pressed="${!!f.rows[p.id]}">${esc(rsPName(p))}</button>`).join('')}</div>`)}</section>` : '';
   const blocks = Object.entries(f.rows).map(([pid, rows]) => { const p = rsPart(pid); if (!p) return '';
-    return `<section class="wg-block rsblock"><b>${esc(rsPName(p))}</b><div class="rsline wg-label">${T.map(x => `<span>${x}</span>`).join('')}<i></i></div>${rows.map((d, i) => { const k = `data-owner="${pid}" data-index="${i}"`, lab = esc(rsPName(p) + ' · ' + (i + 1)), no = rsNoOf(p, rsMs(d.date));
-      return `<div class="rsline"><button data-rsdate="date" ${k} aria-label="${T[0]} · ${lab}">${esc(d.date.split('-').reverse().slice(0, 2).join('.'))}<small>${L('dz.', 'д.', 'd.')} ${no}</small></button><input inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="rst${pid}${i}" data-rsc="time" ${k} value="${esc(d.time)}" aria-label="${T[1]} · ${lab}"><input inputmode="decimal" autocomplete="off" id="rsg${pid}${i}" data-rsc="given" ${k} value="${esc(d.given)}" aria-label="${T[2]} · ${lab}"><input inputmode="decimal" autocomplete="off" id="rsw${pid}${i}" data-rsc="weight" ${k} value="${esc(d.weight)}" placeholder="—" aria-label="${T[3]} · ${lab}">${rows.length > 1 ? `<button class="wg-remove" data-rs="rowdel" data-v="${pid}|${i}" aria-label="${L('Usuń wiersz', 'Убрать строку', 'Remove row')} · ${lab}">${ic('x', 16)}</button>` : '<i></i>'}</div><div class="rsconf" id="rsk${pid}${i}" ${d.weight.trim() ? '' : 'hidden'}><span>${L('Wiarygodność ważenia', 'Достоверность взвешивания', 'Reliability of the weighing')}</span><div class="bl-seg three">${[3, 2, 1].map(c => `<button data-rs="conf" data-v="${pid}|${i}|${c}" aria-pressed="${d.conf === c}">${RS_CONF[c].n()}</button>`).join('')}</div></div>`; }).join('')}
-    ${f.edit ? '' : `<button class="wg-more" data-rs="rowadd" data-v="${pid}">${ic('plus', 16)}${L('Dodaj wiersz', 'Добавить строку', 'Add row')}</button>`}</section>`; }).join('');
-  return `<div class="scrim" data-rs="close"></div><div class="bl-sheet full g-obs rssheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic('bowl', 20)}${L('Karmienie i masa', 'Кормление и вес', 'Feeding and weight')}${f.slot ? ' · ' + f.slot : ''}</h3><button class="bl-x" data-rs="close" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody" data-noframe>
-  ${F.length ? `<section class="arrcard">${fld(L('Karma', 'Корм', 'Food'), F.length > 1 ? `<div class="bl-chips rschips">${F.map(x => `<button class="bl-chip phrase" data-rs="efood" data-v="${x.id}" aria-pressed="${x.id === f.food}">${esc(x.name)}</button>`).join('')}</div>` : `<b>${esc(F[0].name)}</b>`)}${cur && rsMix(cur) ? `<p class="tip">${esc(rsMix(cur))}</p>` : ''}</section>` : ''}
+    return `<section class="wg-block rsblock"><b>${esc(rsPName(p))}</b><div class="rsline wg-label${f.nt ? ' nt' : ''}">${T.slice(0, f.nt ? 2 : 4).map(x => `<span>${x}</span>`).join('')}<i></i></div>${rows.map((d, i) => { const k = `data-owner="${pid}" data-index="${i}"`, lab = esc(rsPName(p) + ' · ' + (i + 1)), no = rsNoOf(p, rsMs(d.date));
+      return `<div class="rsline${f.nt ? ' nt' : ''}"><button data-rsdate="date" ${k} aria-label="${T[0]} · ${lab}">${esc(d.date.split('-').reverse().slice(0, 2).join('.'))}<small>${L('dz.', 'д.', 'd.')} ${no}</small></button><input inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="rst${pid}${i}" data-rsc="time" ${k} value="${esc(d.time)}" aria-label="${T[1]} · ${lab}">${f.nt ? '' : `<input inputmode="decimal" autocomplete="off" id="rsg${pid}${i}" data-rsc="given" ${k} value="${esc(d.given)}" aria-label="${T[2]} · ${lab}"><input inputmode="decimal" autocomplete="off" id="rsw${pid}${i}" data-rsc="weight" ${k} value="${esc(d.weight)}" placeholder="—" aria-label="${T[3]} · ${lab}">`}${rows.length > 1 ? `<button class="wg-remove" data-rs="rowdel" data-v="${pid}|${i}" aria-label="${L('Usuń wiersz', 'Убрать строку', 'Remove row')} · ${lab}">${ic('x', 16)}</button>` : '<i></i>'}</div><div class="rsconf" id="rsk${pid}${i}" ${d.weight.trim() ? '' : 'hidden'}><span>${L('Wiarygodność ważenia', 'Достоверность взвешивания', 'Reliability of the weighing')}</span><div class="bl-seg three">${[3, 2, 1].map(c => `<button data-rs="conf" data-v="${pid}|${i}|${c}" aria-pressed="${d.conf === c}">${RS_CONF[c].n()}</button>`).join('')}</div></div>${rsNoteEdit(f, d, pid, i)}<div hidden></div>`; }).join('')}
+    ${f.edit || f.nt ? '' : `<button class="wg-more" data-rs="rowadd" data-v="${pid}">${ic('plus', 16)}${L('Dodaj wiersz', 'Добавить строку', 'Add row')}</button>`}</section>`; }).join('');
+  return `<div class="scrim" data-rs="close"></div><div class="bl-sheet full g-obs rssheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic(f.nt ? 'cam' : 'bowl', 20)}${f.nt ? L('Komentarz i zdjęcia', 'Комментарий и фото', 'Comment and photos') : L('Karmienie i masa', 'Кормление и вес', 'Feeding and weight')}${f.slot ? ' · ' + f.slot : ''}</h3><button class="bl-x" data-rs="close" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody" data-noframe>
+  ${F.length && !f.nt ? `<section class="arrcard">${fld(L('Karma', 'Корм', 'Food'), F.length > 1 ? `<div class="bl-chips rschips">${F.map(x => `<button class="bl-chip phrase" data-rs="efood" data-v="${x.id}" aria-pressed="${x.id === f.food}">${esc(x.name)}</button>`).join('')}</div>` : `<b>${esc(F[0].name)}</b>`)}${cur && rsMix(cur) ? `<p class="tip">${esc(rsMix(cur))}</p>` : ''}</section>` : ''}
   ${who}
-  <section class="arrcard wgcard">${blocks}<small class="tip">${L('Masę można wpisać tylko wtedy, gdy była ważona. Samo ważenie bez karmienia też można zapisać.', 'Вес пиши, только если взвешивали. Можно записать и одно взвешивание без кормления.', 'Fill in the weight only when weighed. A weighing without feeding can be saved too.')}</small><small class="tip">${L('Wysoka: rano, na czczo. Niska: w ciągu dnia, po karmieniu. Im wyższa, tym mocniej ważenie liczy się w średniej gatunku.', 'Высокая — утром натощак, низкая — днём после кормления. Чем выше, тем сильнее взвешивание влияет на среднее по виду.', 'High: in the morning, before food. Low: in the day, after feeding. The higher it is, the more the weighing counts in the species average.')}</small></section>
+  <section class="arrcard wgcard">${blocks}${f.nt ? '' : `<small class="tip">${L('Masę można wpisać tylko wtedy, gdy była ważona. Samo ważenie bez karmienia też można zapisać.', 'Вес пиши, только если взвешивали. Можно записать и одно взвешивание без кормления.', 'Fill in the weight only when weighed. A weighing without feeding can be saved too.')}</small><small class="tip">${L('Wysoka: rano, na czczo. Niska: w ciągu dnia, po karmieniu. Im wyższa, tym mocniej ważenie liczy się w średniej gatunku.', 'Высокая — утром натощак, низкая — днём после кормления. Чем выше, тем сильнее взвешивание влияет на среднее по виду.', 'High: in the morning, before food. Low: in the day, after feeding. The higher it is, the more the weighing counts in the species average.')}</small>`}</section>
   ${f.err ? `<p class="err" id="ferr" role="alert">${esc(f.err)}</p>` : ''}</div>
   <button class="bl-btn solid save wide" data-rs="esave" ${f.busy ? 'disabled' : ''}>${f.busy ? L('Zapisuję…', 'Сохраняю…', 'Saving…') : L('Zapisz', 'Сохранить', 'Save')}</button>
   ${f.edit ? `<button class="bl-btn wide danger" data-rs="edel">${L('Usuń zapis', 'Удалить запись', 'Delete the entry')}</button>` : ''}</div></div>`;
@@ -328,7 +348,7 @@ function rsEntryRows(f) {
   const s = rsBy(f.sid), out = [], seen = new Set();
   for (const [pid, rows] of Object.entries(f.rows)) { const p = rsPart(pid), who = rsPName(p);
     for (const d of rows) {
-      const q = rsVal(d.given), w = rsVal(d.weight); if (q == null && w == null) continue; const time = rsTime(d.time);
+      const q = rsVal(d.given), w = rsVal(d.weight); const note = (d.note || '').trim(); if (q == null && w == null && !note && !d.files.length && !(f.edit && phOf('study_entry', f.edit).length)) continue; const time = rsTime(d.time);
       const at = new Date(d.date + 'T' + (time || '00:00')), lab = who + ' · ' + d.date.split('-').reverse().join('.') + ' · ';
       if (!time) throw Error(lab + L('podaj godzinę', 'укажи время', 'enter the time'));
       if (!Number.isFinite(+at) || +at > Date.now() + 60000) throw Error(lab + L('data z przyszłości', 'дата в будущем', 'the date is in the future'));
@@ -336,9 +356,9 @@ function rsEntryRows(f) {
       if (Number.isNaN(q) || q > 100000) throw Error(lab + L('sprawdź ilość karmy', 'проверь количество корма', 'check the amount of food'));
       if (Number.isNaN(w) || w === 0 || w > 1000000) throw Error(lab + L('sprawdź masę', 'проверь вес', 'check the weight'));
       const k = pid + d.date + time; if (seen.has(k)) throw Error(lab + L('powtórzona godzina', 'время повторяется', 'repeated time')); seen.add(k);
-      out.push({participant_id: pid, food_id: q == null ? null : f.food, at: at.toISOString(), given: q, weight_g: w, weight_conf: w == null ? null : d.conf, slot: q == null ? null : d.slot || null, study_id: s.id, department: s.department});
+      out.push({participant_id: pid, food_id: q == null ? null : f.food, at: at.toISOString(), given: q, weight_g: w, weight_conf: w == null ? null : d.conf, slot: q == null ? null : d.slot || null, note: note || (q == null && w == null ? '' : null), files: d.files, study_id: s.id, department: s.department});
     } }
-  if (!out.length) throw Error(L('Wpisz karmę albo masę', 'Впиши корм или вес', 'Enter the food or the weight'));
+  if (!out.length) throw Error(f.nt ? L('Wpisz komentarz albo dodaj zdjęcie', 'Впиши комментарий или добавь фото', 'Write a comment or add a photo') : L('Wpisz karmę albo masę', 'Впиши корм или вес', 'Enter the food or the weight'));
   return out;
 }
 async function rsSaveEntry() {
@@ -346,16 +366,17 @@ async function rsSaveEntry() {
   try { rows = rsEntryRows(f); } catch (x) { f.err = x.message; return render(); }
   f.busy = 1; f.err = ''; render();
   try {
-    if (f.edit) { const {participant_id, study_id, department, ...v} = rows[0]; rsPut('rse', must(await sb.from('study_entries').update(v).eq('id', f.edit).select().single())); }
-    else for (const r of must(await sb.from('study_entries').insert(rows.map(r => ({id: uuid(), created_by: me, ...r}))).select())) rsPut('rse', r);
-    st.rse = null; st.rsPick = null; toast(L('Zapisano', 'Сохранено', 'Saved') + (rows.length > 1 ? ': ' + rows.length : ''));
+    if (f.edit) { const {participant_id, study_id, department, files, ...v} = rows[0]; rows[0].id = f.edit; rsPut('rse', must(await sb.from('study_entries').update(v).eq('id', f.edit).select().single())); }
+    else { for (const r of rows) r.id = uuid(); for (const r of must(await sb.from('study_entries').insert(rows.map(({files, ...r}) => ({created_by: me, ...r}))).select())) rsPut('rse', r); }
+    let bad = false; for (const r of rows) while (r.files.length) { try { await uploadPhoto(r.files[0].file, 'study_entry', r.id); } catch (e) { console.warn('study photo', e && (e.message || e)); bad = true; } URL.revokeObjectURL(r.files.shift().url); }
+    st.rse = null; st.rsPick = null; toast(L('Zapisano', 'Сохранено', 'Saved') + (rows.length > 1 ? ': ' + rows.length : '') + (bad ? L('. Nie wszystkie zdjęcia dodano.', '. Не все фото загрузились.', '. Some photos failed to upload.') : ''));
   } catch (x) { f.busy = 0; f.err = rsDbErr(x); }
   render();
 }
 
 /* ---------- PDF ---------- */
 async function rsDoc(s) {
-  const T = RS_TYPES[s.kind] || RS_TYPES.feeding, F = rsFoods(s.id), P = rsParts(s.id), ph = F.flatMap(rsPhotos);
+  const T = RS_TYPES[s.kind] || RS_TYPES.feeding, F = rsFoods(s.id), P = rsParts(s.id), ph = F.flatMap(rsPhotos).concat(P.flatMap(p => rsNoted(p).flatMap(rsEPhotos)));
   await ensureUrls(ph.map(p => thumbOf(p.path)));
   const plot = (p, mode, name) => `<h4>${name}</h4><div class="rsdocp" data-theme="light">${rsLegend(s, mode, rsAvgOf(p, s))}${rsChart(p, s, mode, null, true)}</div>`, fname = id => (F.find(f => f.id === id) || {}).name || '';
   const part = p => { const days = rsDays(p), all = rsEntries(p), w = all.filter(e => e.weight_g != null), a = anById(p.animal_id);
@@ -363,6 +384,7 @@ async function rsDoc(s) {
       [L('Masa', 'Вес', 'Weight'), w.length ? `${rsG(Number(w[0].weight_g))} → ${rsG(Number(w[w.length - 1].weight_g))}${w.length > 1 ? ` (${rsD(w[w.length - 1].weight_g - w[0].weight_g)})` : ''}` : '—']];
     return `<h2>${esc(rsPName(p))}</h2><table class="rptab">${repRows(facts)}</table>
     ${days.length ? plot(p, 'both', L('Karma na dobę i masa', 'Корм за сутки и вес', 'Food per day and weight')) + plot(p, 'food', L('Karma — każde karmienie', 'Корм — каждое кормление', 'Food — every feeding')) + (w.length ? plot(p, 'mass', L('Masa — każde ważenie', 'Вес — каждое взвешивание', 'Weight — every weighing')) : '') : ''}
+    ${rsNoted(p).length ? `<h3>${L('Komentarze i zdjęcia', 'Комментарии и фото', 'Comments and photos')}</h3>${rsNoted(p).reverse().map(e => `<p class="rptx"><b>${rsDayW()} ${rsNoOf(p, rsT(e))} · ${fDateY(rsT(e))} ${fTime(rsT(e))}</b>${rsWhat(s, e) ? ' · ' + esc(rsWhat(s, e)) : ''} · ${esc(nameOf(e.created_by))}${(e.note || '').trim() ? '<br>' + esc(e.note) : ''}</p>${rsEPhotos(e).length ? `<div class="rpimgs">${rsEPhotos(e).map(x => urls.get(thumbOf(x.path))).filter(Boolean).map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}`).join('')}` : ''}
     <h3>${L('Dzień po dniu', 'По дням', 'Day by day')}</h3><table class="rptab an sm"><thead><tr><th>${rsDayW()}</th><th>${L('Data', 'Дата', 'Date')}</th><th>${L('Karmienia', 'Кормления', 'Feedings')}</th><th>${L('Karma', 'Корм', 'Food')} (${s.unit})</th><th>${L('Masa', 'Вес', 'Weight')} (g)</th><th>${L('Zmiana', 'Изменение', 'Change')}</th></tr></thead><tbody>${days.map(d => `<tr><td>${d.no}</td><td>${fDateY(rsMs(d.date))}</td><td>${d.n || '—'}</td><td>${d.q == null ? '—' : esc(rsNum(d.q))}</td><td>${d.w == null ? '—' : esc(rsNum(d.w))}</td><td>${d.dw == null ? '' : esc(rsD(d.dw))}</td></tr>`).join('')}</tbody></table>
     <h3>${L('Wszystkie zapisy', 'Все записи', 'All entries')}</h3><table class="rptab an sm"><thead><tr><th>${rsDayW()}</th><th>${L('Data i godzina', 'Дата и время', 'Date and time')}</th><th>${L('Karma', 'Корм', 'Food')}</th><th>${s.unit}</th><th>${L('Masa', 'Вес', 'Weight')} (g)</th><th>${L('Kto', 'Кто', 'Who')}</th></tr></thead><tbody>${all.map(e => `<tr><td>${rsNoOf(p, rsT(e))}</td><td>${fDateY(rsT(e))} ${fTime(rsT(e))}</td><td>${esc(fname(e.food_id))}</td><td>${e.given == null ? '' : esc(rsNum(e.given))}</td><td>${e.weight_g == null ? '' : esc(rsNum(e.weight_g)) + (rsConfTx(rsConf(e)) ? ` (${rsConfTx(rsConf(e))})` : '')}</td><td>${esc(nameOf(e.created_by))}</td></tr>`).join('')}</tbody></table>`; };
   const html = `<div class="rphead"><div><p class="rpkind">${L('Badanie', 'Исследование', 'Study')} · ${esc(T.n())}</p><h1>${esc(s.name)}</h1><p class="rpsum">${s.status === 'done' ? L('Zakończone', 'Завершено', 'Finished') + (s.ended ? ' ' + fDateY(rsMs(s.ended)) : '') : L('W toku', 'Идёт', 'In progress')} · ${fDateY(Date.now())}</p></div></div>${s.note ? `<p class="rptx">${esc(s.note)}</p>` : ''}
@@ -381,7 +403,7 @@ moreScreen = function () {
   return h.slice(0, i) + `<button class="mrow" data-scr="studies"><span class="mic2">${ic('flask', 20)}</span><span class="mt"><b>${L('Badania', 'Исследования', 'Research')}</b><small>${L('odchów ręczny: karma, masa, wykresy, raport', 'выкармливание человеком: корм, вес, графики, отчёт', 'hand-rearing: food, weight, charts, report')}</small></span><em>${D.rs.filter(s => s.status !== 'done').length}</em><span class="chev">${ic('chev', 16, 2.4)}</span></button>` + h.slice(i);
 };
 const rsViewer = () => st.rsPh ? `<div class="lbx rslbx"><button class="bl-x lbc" data-rs="photo" data-v="" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button><div class="lbimg">${urls.get(st.rsPh) ? `<img src="${esc(urls.get(st.rsPh))}" alt="">` : ic('cam', 48)}</div></div>` : '';
-const rsDirty = () => st.rsf ? !st.rsf.busy && rsStamp(st.rsf) !== st.rsf.was : st.rse ? !st.rse.busy && JSON.stringify([st.rse.food, st.rse.rows]) !== st.rse.was : false;
+const rsDirty = () => st.rsf ? !st.rsf.busy && rsStamp(st.rsf) !== st.rsf.was : st.rse ? !st.rse.busy && rsEStamp(st.rse) !== st.rse.was : false;
 async function rsClose() {
   const f = st.rsf || st.rse; if (!f || f.busy) return;
   if (rsDirty() && !await askConfirm(L('Odrzucić zmiany?', 'Отменить изменения?', 'Discard changes?'), L('Wpisane dane nie zostaną zapisane.', 'Введённое не сохранится.', 'What you entered will not be saved.'), L('Odrzuć', 'Отменить', 'Discard'), true)) return render();
@@ -411,7 +433,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('focusout', e => { const t = e.target, d = t.dataset || {}; if (d.rsc !== 'time' || !st.rse || !st.rse.rows[d.owner]) return; const v = rsTime(t.value), x = st.rse.rows[d.owner][d.index]; if (v && x) t.value = x.time = v; });
 document.addEventListener('change', e => {
-  const t = e.target; if (!t.dataset || t.dataset.rsfile == null || !st.rsf) return;
+  const t = e.target; if (t.dataset && t.dataset.rsefile != null && st.rse) { const [p, i] = t.dataset.rsefile.split('|'); for (const file of t.files) st.rse.rows[p][i].files.push({file, url: URL.createObjectURL(file)}); return render(); }
+  if (!t.dataset || t.dataset.rsfile == null || !st.rsf) return;
   for (const file of t.files) st.rsf.foods[t.dataset.rsfile].files.push({file, url: URL.createObjectURL(file)}); render();
 });
 document.addEventListener('click', async e => {
@@ -430,6 +453,7 @@ document.addEventListener('click', async e => {
   if (c === 'who') { st.rsAni = v; st.rsPick = null; st.rsOpen = null; return render(); }
   if (c === 'pick') { st.rsPick = +v; return render(); }
   if (c === 'day') { const k = rsCur(s).id + v; st.rsOpen = st.rsOpen === k ? null : k; st.rsPick = +v; return render(); }
+  if (c === 'allnotes') { st.rsNt = v; return render(); }
   if (c === 'photo') { st.rsPh = v; if (v) await ensureUrls([v]); return render(); }
   if (c === 'pdf') return s && repOpen(rsDoc, s);
   if (c === 'close') return rsClose();
@@ -437,6 +461,7 @@ document.addEventListener('click', async e => {
   if (c === 'new') { rsOpenForm(); return render(); }
   if (c === 'form' || c === 'food') { rsOpenForm(v, c === 'food'); render(); if (c === 'food') { const i = document.getElementById('rsfn' + (st.rsf.foods.length - 1)); if (i) { i.scrollIntoView({block: 'center'}); i.focus({preventScroll: true}); } } return; }
   if (c === 'add') { const p = rsCur(rsBy(v)); rsOpenEntry(v, p && p.id); return render(); }
+  if (c === 'note') { const p = rsPart(v); if (p) rsOpenEntry(p.study_id, p.id, null, null, 1); render(); const i = document.getElementById('rsn' + v + '0'); if (i) i.focus({preventScroll: true}); return; }
   if (c === 'addA') { const [id, p] = v.split('|'); rsOpenEntry(id, p); return render(); }
   if (c === 'edit') { const x = D.rse.find(y => y.id === v); if (x && rsCanEdit(x)) rsOpenEntry(x.study_id, null, x); return render(); }
   if (c === 'end' && s) {
@@ -457,21 +482,25 @@ document.addEventListener('click', async e => {
       try { await sb.storage.from(BUCKET).remove([p.path, thumbOf(p.path)]); must(await sb.from('photos').delete().eq('id', v)); D.ph = D.ph.filter(x => x.id !== v); } catch (x) { f.err = errText(x); } }
     else if (c === 'save') return rsSaveForm();
     else if (c === 'delete') {
-      if (!await askConfirm(L('Usunąć badanie?', 'Удалить исследование?', 'Delete the study?'), L('Znikną też wszystkie karmienia, ważenia i zdjęcia karmy. Tego nie da się cofnąć.', 'Исчезнут и все кормления, взвешивания и фото корма. Это нельзя отменить.', 'All feedings, weighings and food photos go too. This cannot be undone.'), L('Usuń', 'Удалить', 'Delete'), true)) return render();
-      try { const paths = rsFoods(f.id).flatMap(rsPhotos).flatMap(p => [p.path, thumbOf(p.path)]); if (paths.length) await sb.storage.from(BUCKET).remove(paths); must(await sb.from('studies').delete().eq('id', f.id)); D.rs = D.rs.filter(x => x.id !== f.id); for (const k of ['rsf', 'rsa', 'rse', 'rsp']) D[k] = D[k].filter(x => x.study_id !== f.id); st.rsf = null; toast(L('Usunięto', 'Удалено', 'Deleted')); return go({scr: 'studies'}); } catch (x) { f.err = errText(x); }
+      if (!await askConfirm(L('Usunąć badanie?', 'Удалить исследование?', 'Delete the study?'), L('Znikną też wszystkie karmienia, ważenia, komentarze i zdjęcia. Tego nie da się cofnąć.', 'Исчезнут и все кормления, взвешивания, комментарии и фото. Это нельзя отменить.', 'All feedings, weighings, comments and photos go too. This cannot be undone.'), L('Usuń', 'Удалить', 'Delete'), true)) return render();
+      try { const paths = rsFoods(f.id).flatMap(rsPhotos).concat(D.rse.filter(e => e.study_id === f.id).flatMap(rsEPhotos)).flatMap(p => [p.path, thumbOf(p.path)]); if (paths.length) await sb.storage.from(BUCKET).remove(paths); must(await sb.from('studies').delete().eq('id', f.id)); D.rs = D.rs.filter(x => x.id !== f.id); for (const k of ['rsf', 'rsa', 'rse', 'rsp']) D[k] = D[k].filter(x => x.study_id !== f.id); st.rsf = null; toast(L('Usunięto', 'Удалено', 'Deleted')); return go({scr: 'studies'}); } catch (x) { f.err = errText(x); }
     }
     render(); if (c === 'foodadd') { const i = document.getElementById('rsfn' + (f.foods.length - 1)); if (i) { i.scrollIntoView({block: 'center'}); i.focus({preventScroll: true}); } } return;
   }
   if (n && !n.busy) {
     n.err = '';
     if (c === 'efood') n.food = v;
-    else if (c === 'epart') { const same = !rsDirty(), l = Object.keys(n.rows); if (!n.rows[v]) n.rows[v] = [rsRow(n.rows[l[0]][0].date, n.rows[l[0]][0].time)]; else if (l.length > 1) delete n.rows[v]; if (same) n.was = JSON.stringify([n.food, n.rows]); }
+    else if (c === 'epart') { const same = !rsDirty(), l = Object.keys(n.rows); if (!n.rows[v]) n.rows[v] = [rsRow(n.rows[l[0]][0].date, n.rows[l[0]][0].time)]; else if (l.length > 1) delete n.rows[v]; if (same) n.was = rsEStamp(n); }
     else if (c === 'rowadd') { const l = n.rows[v]; l.push(rsRow(l[l.length - 1].date)); render(); const i = document.getElementById('rst' + v + (l.length - 1)); if (i) { i.scrollIntoView({block: 'nearest'}); i.focus({preventScroll: true}); } return; }
     else if (c === 'conf') { const [p, i, k] = v.split('|'); n.rows[p][i].conf = Number(k); }
+    else if (c === 'ntopen') { const [p, i] = v.split('|'); n.rows[p][i].open = 1; render(); const t = document.getElementById('rsn' + p + i); if (t) t.focus({preventScroll: true}); return; }
+    else if (c === 'efdel') { const [p, i, j] = v.split('|'); URL.revokeObjectURL(n.rows[p][i].files.splice(j, 1)[0].url); }
+    else if (c === 'ephdel') { const p = D.ph.find(x => x.id === v); if (!p || !await askConfirm(L('Usunąć zdjęcie?', 'Удалить фотографию?', 'Delete photo?'), '', L('Usuń', 'Удалить', 'Delete'), true)) return render();
+      try { await sb.storage.from(BUCKET).remove([p.path, thumbOf(p.path)]); must(await sb.from('photos').delete().eq('id', v)); D.ph = D.ph.filter(x => x.id !== v); } catch (x) { n.err = errText(x); } }
     else if (c === 'rowdel') { const [p, i] = v.split('|'); n.rows[p].splice(i, 1); }
     else if (c === 'esave') return rsSaveEntry();
     else if (c === 'edel') { if (!await askConfirm(L('Usunąć zapis?', 'Удалить запись?', 'Delete the entry?'), L('Tego nie da się cofnąć.', 'Это нельзя отменить.', 'This cannot be undone.'), L('Usuń', 'Удалить', 'Delete'), true)) return render();
-      try { must(await sb.from('study_entries').delete().eq('id', n.edit)); D.rse = D.rse.filter(x => x.id !== n.edit); st.rse = null; toast(L('Usunięto', 'Удалено', 'Deleted')); } catch (x) { n.err = errText(x); } }
+      try { const paths = phOf('study_entry', n.edit).flatMap(p => [p.path, thumbOf(p.path)]); if (paths.length) await sb.storage.from(BUCKET).remove(paths); must(await sb.from('study_entries').delete().eq('id', n.edit)); D.rse = D.rse.filter(x => x.id !== n.edit); D.ph = D.ph.filter(x => !(x.owner_type === 'study_entry' && x.owner_id === n.edit)); st.rse = null; toast(L('Usunięto', 'Удалено', 'Deleted')); } catch (x) { n.err = errText(x); } }
     render();
   }
 }, true);
@@ -493,7 +522,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rshead{min-height:36px;border-top:0;font:700 11.5px/1.2 var(--font-text);color:var(--muted);cursor:default}
 .rsents{padding:2px 14px 8px;background:var(--bg)}.rsents button{display:grid;grid-template-columns:1fr 1.25fr 1.25fr 16px;gap:8px;align-items:center;width:100%;min-height:44px;padding:4px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:500 13.5px/1.25 var(--font-text);text-align:left;cursor:pointer}.rsents button:first-child{border-top:0}.rsents button:disabled{cursor:default}.rsents small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.rsents .bl-ico{color:var(--muted)}
 .rsfood{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-card)}.rsfood p{margin:0;color:var(--ink-2);white-space:pre-line}.rsfh{display:flex;align-items:center;gap:10px}.rsfood .rsfh{flex-wrap:wrap}.rsfh b{flex:1;min-width:0;font:700 15px/1.3 var(--font-text);overflow-wrap:anywhere}.rsmix{padding:4px 10px;border-radius:999px;background:var(--breed-soft);color:var(--breed);font:700 13px/1.3 var(--font-text)}
-.rsphs{display:flex;flex-wrap:wrap;gap:8px}.rsph{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;height:76px;padding:0;border:0;border-radius:13px;overflow:hidden;background:var(--soft);color:var(--ink-2);cursor:pointer}.rsph img{width:100%;height:100%;object-fit:cover}.rsph.add{border:1.5px dashed var(--ctl-line);background:none;font:600 11.5px/1 var(--font-text)}.rsph>button{position:absolute;right:0;top:0;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:0 0 0 12px;background:rgba(10,18,14,.7);color:#fff;cursor:pointer}
+.rsnote1{padding:11px 13px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.rsnote1 header{display:flex;align-items:flex-start;gap:10px;font:500 13px/1.35 var(--font-text)}.rsnote1 header b{flex:none;font-weight:700}.rsnote1 header>span{flex:1;min-width:0}.rsnote1 small{display:block;color:var(--muted);font-size:12px}.rsnote1 header button{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-10px -10px -8px 0;border:0;background:none;color:var(--muted);cursor:pointer}.rsnote1 p{margin:6px 0 0;font:500 14.5px/1.45 var(--font-text);white-space:pre-wrap;overflow-wrap:anywhere}.rsnote1 .rsphs{margin-top:9px}.rsents small.rsnt{grid-column:1/-1;color:var(--ink-2)}.rsnt span{white-space:nowrap}.rsnt .bl-ico{vertical-align:-2px}.rsntb{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ink-2);font:600 13.5px/1 var(--font-text);cursor:pointer}.rsntf{display:grid;gap:10px;margin:10px 0 14px}.rsntf textarea{width:100%;min-height:76px;padding:11px 13px;line-height:1.4;resize:vertical}.rsline.nt{grid-template-columns:78px 92px 1fr}.rsphs{display:flex;flex-wrap:wrap;gap:8px}.rsph{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;height:76px;padding:0;border:0;border-radius:13px;overflow:hidden;background:var(--soft);color:var(--ink-2);cursor:pointer}.rsph img{width:100%;height:100%;object-fit:cover}.rsph.add{border:1.5px dashed var(--ctl-line);background:none;font:600 11.5px/1 var(--font-text)}.rsph>button{position:absolute;right:0;top:0;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:0 0 0 12px;background:rgba(10,18,14,.7);color:#fff;cursor:pointer}
 .rsbox{display:flex;flex-direction:column;gap:10px}.rsbox+.rsbox{margin-top:8px}.rsboxh{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}.rsboxh .bl-av{width:40px;height:40px}.rsboxh>span:nth-child(2){flex:1;min-width:0}.rsboxh b{display:block;font:700 15px/1.25 var(--font-text)}.rsboxh small{display:block;margin-top:2px;font:500 12.5px/1.3 var(--font-text);color:var(--muted)}.rsacts{display:flex;flex-wrap:wrap;gap:8px}.rsacts .bl-btn{flex:1 1 130px;padding:0 10px}
 .rsani{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--card)}.rsani .inp,.rsani textarea{background:var(--bg)!important;min-width:0}.rsani .lnkb{align-self:flex-start;min-height:32px}.rsmixin{display:flex;align-items:center;gap:8px}.rsmixin .inp{flex:1 1 60px;min-width:0;text-align:center}.rsmixin em{flex:none;font:600 13.5px/1.2 var(--font-text);font-style:normal;color:var(--muted)}.rslife{display:flex;align-items:center;min-height:48px;font:800 20px/1 var(--font-display)}.rsunit{justify-content:space-between}
 .rssheet .wg-more{min-height:44px;border:0;cursor:pointer;font:700 14px/1.2 var(--font-text)}

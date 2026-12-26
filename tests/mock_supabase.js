@@ -22,7 +22,7 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   // the test department (migration 20261222): profiles.test_mode
   const inTest = () => !!db.profiles.find(p => p.id === uidNow())?.test_mode;
-  const depOf = (t, r) => t === 'photos' ? (r.owner_type === 'species' ? null : ({bird: db.collection, encl: db.enclosures, record: db.records, drug: db.drugs, study_food: db.study_foods}[r.owner_type].find(x => x.id === r.owner_id) || {}).department || 'ptaszarnia') : r.department || 'ptaszarnia';
+  const depOf = (t, r) => t === 'photos' ? (r.owner_type === 'species' ? null : ({bird: db.collection, encl: db.enclosures, record: db.records, drug: db.drugs, study_food: db.study_foods, study_entry: db.study_entries}[r.owner_type].find(x => x.id === r.owner_id) || {}).department || 'ptaszarnia') : r.department || 'ptaszarnia';
   const testAllows = (t, r, write) => {
     if (['my_notes', 'notify_subs'].includes(t)) return !!r.test === inTest();
     if (['collection', 'enclosures', 'records', 'drugs', 'card_tags', 'change_log', ...STUDY].includes(t)) return (depOf(t, r) === 'test') === inTest();
@@ -178,8 +178,8 @@
           T.splice(T.indexOf(r), 1);
           if (this.t === 'feedback_tasks') db.feedback_comments = db.feedback_comments.filter(c => c.task_id !== r.id);
           if (this.t === 'card_tags') db.collection.forEach(a => { if (Array.isArray(a.tags)) a.tags = a.tags.filter(x => x !== r.id); }); // trigger card_tag_gone
-          if (this.t === 'studies') for (const k of STUDY.slice(1)) { if (k === 'study_foods') db.photos = db.photos.filter(p => !db[k].some(x => x.study_id === r.id && x.id === p.owner_id)); db[k] = db[k].filter(x => x.study_id !== r.id); }
-          const ot = {study_foods: 'study_food', records: 'record', collection: 'bird', species: 'species', enclosures: 'encl', drugs: 'drug'}[this.t];
+          if (this.t === 'studies') for (const k of STUDY.slice(1)) { if (k === 'study_foods' || k === 'study_entries') db.photos = db.photos.filter(p => !db[k].some(x => x.study_id === r.id && x.id === p.owner_id)); db[k] = db[k].filter(x => x.study_id !== r.id); }
+          const ot = {study_foods: 'study_food', study_entries: 'study_entry', records: 'record', collection: 'bird', species: 'species', enclosures: 'encl', drugs: 'drug'}[this.t];
           if (ot) db.photos = db.photos.filter(p => !(p.owner_type === ot && p.owner_id === r.id));
         }
         if (this.t !== 'photos') window.__mock.db.photos = db.photos;

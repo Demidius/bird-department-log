@@ -60,6 +60,15 @@ with sync_playwright() as pw:
     z = p.evaluate("(d => [d[0].w, d[0].c, __mock.db.study_entries.map(e => e.weight_conf)])(rsDays(D.rsa[0]))"); assert z == [120, 3, [3, None, 3, None, 3, 1]], z
     rs(p, 'mode', 'mass'); assert p.locator('.rsplot .rssvg .rsp.c1').count() == 1 and 'niska' in p.inner_text('.rsplot .rsleg'); rs(p, 'mode', 'both')
     p.evaluate("D.rse.splice(D.rse.findIndex(e => e.weight_conf === 1), 1); __mock.db.study_entries.pop(); render()")
+    # a comment and photos: with a feeding and on their own; shown on the study card, in the day table and in the PDF
+    img = {'name': 'b.png', 'mimeType': 'image/png', 'buffer': PNG}; n0 = p.evaluate("__mock.db.study_entries.length")
+    rs(p, 'add'); assert p.locator('.rsntf').count() == 0; rs(p, 'ntopen'); p.fill(f'#rsn{k}0', 'Je chętnie'); p.set_input_files('[data-rsefile]', img); p.wait_for_timeout(200); assert p.input_value(f'#rsn{k}0') == 'Je chętnie'; row(0, D[1], '18:00', '5', ''); assert not overflow(p), overflow(p); shot(p, 'r4_note'); rs(p, 'esave', t=300); p.wait_for_function("!st.rse", timeout=8000)
+    rs(p, 'note'); assert p.locator('[data-rsc=given]').count() == 0; rs(p, 'esave'); assert 'komentarz' in p.inner_text('#ferr'); p.set_input_files('[data-rsefile]', img); p.wait_for_timeout(200); shot(p, 'r4_note2'); rs(p, 'esave', t=300); p.wait_for_function("!st.rse", timeout=8000); p.wait_for_timeout(200)
+    N = p.evaluate("__mock.db.study_entries.slice(-2).map(e => [e.given, e.note, 'files' in e, __mock.db.photos.filter(x => x.owner_type === 'study_entry' && x.owner_id === e.id).length])"); assert N == [[5, 'Je chętnie', False, 1], [None, '', False, 1]], N
+    assert p.locator('.rsnote1').count() == 2 and 'Je chętnie' in p.inner_text('.rsnote1 >> nth=1') and p.locator('.rsnote1 .rsph').count() == 2; p.locator('.rsnote1').first.scroll_into_view_if_needed(); shot(p, 'r4_notes'); assert not overflow(p), overflow(p)
+    rs(p, 'pdf', t=500); assert 'Je chętnie' in p.inner_text('.repdoc'); click(p, '[data-repclose]')
+    for _ in range(2): p.locator('.rsnote1 [data-rs=edit]').first.click(); p.wait_for_timeout(200); assert p.locator('.rsntf .rsph img').count() == 1; rs(p, 'edel'); click(p, '.cfbox [data-cf=yes]', t=400)
+    assert p.evaluate("[__mock.db.study_entries.length, __mock.db.photos.filter(x => x.owner_type === 'study_entry').length]") == [n0, 0] and p.locator('.rsnote1').count() == 0
     # the average of the species: other chicks of the same species by the day from hatching; another species and this chick do not count
     assert p.locator('[data-rs=avg]').is_disabled()
     p.evaluate('''() => { const q = D.rsa[0], a = anById(q.animal_id), s0 = D.rs[0]; window.__k = [D.an.length, D.rs.length, D.rsa.length, D.rse.length];

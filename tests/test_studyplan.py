@@ -20,6 +20,7 @@ with sync_playwright() as pw:
     for h in ['14', '7', '9', '10', '9']: rsp(p, 'hour', h, 80)
     assert p.evaluate("st.rsp.times") == ['07:00', '10:00', '14:00']; p.fill('#rspt1', '10:30'); assert p.locator('.rshours [aria-pressed=true]').count() == 3
     rsp(p, 'tadd'); p.fill('#rspt3', '14:40'); assert p.evaluate("st.rsp.times") == ['07:00', '10:30', '14:00', '14:40']; rsp(p, 'tdel', '3'); rsp(p, 'tadd')  # an empty field is left out
+    rsp(p, 'hour', '10', 80); assert '10:00' in p.evaluate("st.rsp.times") and '10:30' in p.evaluate("st.rsp.times"); rsp(p, 'hour', '10', 80); rsp(p, 'hour', '20:30', 80); assert p.evaluate("st.rsp.times") [-1] == '20:30'; rsp(p, 'hour', '20:30', 80); assert '20:30' not in p.evaluate("st.rsp.times") and '10:30' in p.evaluate("st.rsp.times")  # «:30» next to the hour
     rsp(p, 'hour', '18'); rsp(p, 'food', p.evaluate("D.rsf[0].id")); p.fill('#rspam', '8,5'); assert not overflow(p), overflow(p); shot(p, 'p1_form')
     p.evaluate("history.back()"); p.wait_for_timeout(250); assert p.locator('.cfbox').count() == 1; click(p, '.cfbox [data-cf=no]')
     rsp(p, 'save', t=500); x = p.evaluate("__mock.db.study_plans[0]"); assert x['times'] == ['07:00', '10:30', '14:00', '18:00'] and x['amount'] == 8.5 and x['day_to'] is None and x['participant_id'] is None and x['remind'] == [p.evaluate("me")], x
