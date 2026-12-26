@@ -55,12 +55,18 @@ with sync_playwright() as pw:
     assert p.locator('#rsq').count() == 0; p.evaluate("RS_TYPES.feeding.one = false; render()")  # a type with several participants
     p.fill('#rsq', p.evaluate("id => spName(spBy(anById(id).species_id))", a2)); p.wait_for_timeout(350); rs(p, 'aniadd', a2); rs(p, 'save', t=700); assert p.locator('[data-rs=who]').count() == 2
     rs(p, 'add'); assert p.locator('.rsblock').count() == 1; p.locator('[data-rs=epart]').nth(1).click(); p.wait_for_timeout(200); assert p.locator('.rsblock').count() == 2; click(p, '.bl-x[data-rs=close]')
+    # reliability of a weighing: chosen under the row once a weight is typed; the most reliable weighing is the weight of the day
+    rs(p, 'add'); assert not p.locator(f'#rsk{k}0').is_visible(); row(0, D[0], '06:10', '', '100'); assert p.locator(f'#rsk{k}0').is_visible(); rs(p, 'conf', f'{k}|0|1'); assert p.input_value(f'#rsw{k}0') == '100' and p.locator(f'#rsk{k}0 [aria-pressed=true]').inner_text() == 'Niska'; assert not overflow(p), overflow(p); shot(p, 'r4_conf'); rs(p, 'esave', t=500)
+    z = p.evaluate("(d => [d[0].w, d[0].c, __mock.db.study_entries.map(e => e.weight_conf)])(rsDays(D.rsa[0]))"); assert z == [120, 3, [3, None, 3, None, 3, 1]], z
+    rs(p, 'mode', 'mass'); assert p.locator('.rsplot .rssvg .rsp.c1').count() == 1 and 'niska' in p.inner_text('.rsplot .rsleg'); rs(p, 'mode', 'both')
+    p.evaluate("D.rse.splice(D.rse.findIndex(e => e.weight_conf === 1), 1); __mock.db.study_entries.pop(); render()")
     # the average of the species: other chicks of the same species by the day from hatching; another species and this chick do not count
     assert p.locator('[data-rs=avg]').is_disabled()
     p.evaluate('''() => { const q = D.rsa[0], a = anById(q.animal_id), s0 = D.rs[0]; window.__k = [D.an.length, D.rs.length, D.rsa.length, D.rse.length];
       [['x', a.species_id, 'ml', 20, 100], ['y', a.species_id, 'ml', 30, 140], ['z', a.species_id, 'g', 500, 150], ['v', 'other', 'ml', 900, 900]].forEach(([k, sp, unit, g, w]) => { D.an.push({...a, id: k, species_id: sp, born: '2026-03-01'}); D.rs.push({...s0, id: 's' + k, unit, status: 'done', ended: '2026-03-20'}); D.rsa.push({id: 'p' + k, study_id: 's' + k, animal_id: k, day1: '2026-03-15', day1_no: 15});
         [[15, g, w], [16, g + 10, null]].forEach(([d, given, weight_g], i) => D.rse.push({id: k + i, participant_id: 'p' + k, study_id: 's' + k, at: new Date(`2026-03-${d}T08:00`).toISOString(), given, weight_g})); }); st.rsAn = q.animal_id; render(); }''')
     av = p.evaluate("(a => [a.n, a.D.get(15), a.D.get(16)])(rsAvg(D.rsa[0], D.rs[0]))"); assert av == [3, {'q': 25, 'nq': 2, 'w': 130, 'nw': 3}, {'q': 35, 'nq': 2, 'w': None, 'nw': 0}], av
+    p.evaluate("D.rse.find(e => e.id === 'y0').weight_conf = 1"); assert abs(p.evaluate("rsAvg(D.rsa[0], D.rs[0]).D.get(15).w") - (100 + 140 * .25 + 150) / 2.25) < .001; p.evaluate("D.rse.find(e => e.id === 'y0').weight_conf = null")
     assert p.locator('.rsplot .rsav').count() == 0; rs(p, 'avg'); assert p.locator('.rsplot .rsav.q').count() == 1 and p.locator('.rsplot .rsav.w').count() == 1; p.locator('.rsplot [data-rs=pick][data-v="15"]').click(); p.wait_for_timeout(150); assert '25 ml · 130 g' in p.inner_text('.rsplot .rsread small'); assert not overflow(p), overflow(p); shot(p, 'r4_avg')
     rs(p, 'mode', 'mass'); assert p.locator('.rsplot .rsav').count() == 1; rs(p, 'mode', 'both'); rs(p, 'avg'); assert p.locator('.rsplot .rsav').count() == 0
     p.evaluate("[D.an, D.rs, D.rsa, D.rse].forEach((l, i) => { l.length = __k[i]; }); render()")

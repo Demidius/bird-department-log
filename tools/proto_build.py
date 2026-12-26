@@ -49,7 +49,7 @@ BOOT = """
         var p = mk({study_id: sid, animal_id: z[0].id, animal_name: z[0].name, day1: Y(20), day1_no: z[1]}); db.study_animals.push(p);
         var w = z[2]; for (var d = 20; d >= 0; d--) { var i = 20 - d; w *= z[3] - i * .0021 + Math.sin(i * 1.9 + n) * .012;
           (i < 8 ? [6, 9, 12, 15, 18, 21] : [7, 11, 15, 19]).forEach(function (h, j) { var t = new Date(now - d * DAYMS); t.setHours(h, (i * 7 + j * 11) % 30, 0, 0); if (+t > now) return;
-            db.study_entries.push(mk({study_id: sid, participant_id: p.id, food_id: i < 8 ? f1.id : f2.id, at: t.toISOString(), given: Math.round(w * (i < 8 ? .062 : .078) * (1 + Math.sin(i + j * 2) * .13) * 2) / 2, weight_g: j === 0 && i % 6 !== 4 ? Math.round(w) : null})); }); }
+            db.study_entries.push(mk({study_id: sid, participant_id: p.id, food_id: i < 8 ? f1.id : f2.id, at: t.toISOString(), given: Math.round(w * (i < 8 ? .062 : .078) * (1 + Math.sin(i + j * 2) * .13) * 2) / 2, weight_g: j === (i % 7 === 3 ? 2 : 0) && i % 6 !== 4 ? Math.round(w * (i % 7 === 3 ? 1.06 : 1)) : null, weight_conf: i % 7 === 3 ? 1 : i % 7 === 5 ? 2 : 3})); }); }
       });
       // schedule: the last feeding time that has come is still open, so its card shows in «Teraz»; the next one is an hour and a half away
       var hm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(Math.floor(d.getMinutes() / 5) * 5).padStart(2, '0'); }, day0 = Y(0);

@@ -1500,7 +1500,8 @@ create table public.study_entries (
   weight_g numeric,
   slot text,
   created_by uuid default auth.uid(),
-  created_at timestamp with time zone default now() not null
+  created_at timestamp with time zone default now() not null,
+  weight_conf smallint
 );
 create table public.study_foods (
   id uuid default gen_random_uuid() not null,
@@ -1695,6 +1696,7 @@ alter table public.study_animals add constraint study_animals_day1_no_check CHEC
 alter table public.study_entries add constraint study_entries_check CHECK (((given IS NOT NULL) OR (weight_g IS NOT NULL)));
 alter table public.study_entries add constraint study_entries_given_check CHECK (((given >= (0)::numeric) AND (given <= (100000)::numeric)));
 alter table public.study_entries add constraint study_entries_slot_check CHECK ((slot ~ '^\d{4}-\d\d-\d\d ([01]\d|2[0-3]):[0-5]\d$'::text));
+alter table public.study_entries add constraint study_entries_weight_conf_check CHECK (((weight_conf >= 1) AND (weight_conf <= 3)));
 alter table public.study_entries add constraint study_entries_weight_g_check CHECK (((weight_g > (0)::numeric) AND (weight_g <= (1000000)::numeric)));
 alter table public.study_foods add constraint study_foods_dry_g_check CHECK (((dry_g >= (0)::numeric) AND (dry_g <= (100000)::numeric)));
 alter table public.study_foods add constraint study_foods_name_check CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 200)));
