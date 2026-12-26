@@ -294,7 +294,7 @@ function studyMsgs(w: World, S: Study): Msg[] {
         for (const x of on) for (const { t, at } of times) {
           const lead = +x.lead || 0, fire = at - lead * 60000;
           if (!x.times.includes(t) || done.has(t) || fire > w.now || fire <= w.now - WINDOW || at + 60000 <= Date.parse(x.created_at)) continue;
-          const food = S.foods.find((f) => f.id === x.food_id), por = [x.amount != null ? `${Number(x.amount)} ${s.unit}` : "", food?.name || ""].filter(Boolean).join(" · ");
+          const food = S.foods.find((f) => f.id === x.food_id), q = x.amounts ? x.amounts[x.times.indexOf(t)] : x.amount, por = [q != null ? `${Number(q)} ${s.unit}` : "", food?.name || ""].filter(Boolean).join(" · ");
           for (const user of new Set((x.remind || []) as string[])) {
             const k = `s|${s.id}|${user}|${day}|${t}|${lead}`, g = G.get(k) || { user, s, t, lead, names: [], por: new Set<string>(), key: k };
             if (!g.names.includes(p.animal_name || a.name)) g.names.push(p.animal_name || a.name); if (por) g.por.add(por); G.set(k, g);

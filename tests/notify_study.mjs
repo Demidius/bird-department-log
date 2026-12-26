@@ -11,6 +11,7 @@ assert.equal(studyMsgs(W(at('2026-12-25T14:59')), s).length, 0); assert.equal(st
 s.entries.push({ participant_id: 'p1', given: 5, at: new Date(at('2026-12-25T14:30')).toISOString(), slot: null }, { participant_id: 'p2', given: 5, at: new Date(at('2026-12-25T14:50')).toISOString(), slot: '2026-12-25 07:00' });
 m = studyMsgs(W(at('2026-12-25T15:00')), s); assert.match(m[0].text('pl')[0], /karmić · B$/); // A was fed at 14:30; B's feeding belongs to 07:00
 s = S(); s.plans[0].lead = 30; s.plans[0].times = ['00:10']; m = studyMsgs(W(at('2026-12-25T23:40')), s); assert.equal(m.length, 2); assert.match(m[0].key, /2026-12-26\|00:10/); // earlier, over midnight
+s = S(); s.plans[0].amount = null; s.plans[0].amounts = [6, 9.5]; assert.match(studyMsgs(W(at('2026-12-25T15:00')), s)[0].text('pl')[1], /9\.5 ml/);
 s = S(); s.studies[0].status = 'done'; assert.equal(studyMsgs(W(at('2026-12-25T15:00')), s).length, 0);
 s = S(); const w = W(at('2026-12-25T15:00')); w.an.forEach(a => a.status = 'out'); assert.equal(studyMsgs(w, s).length, 0);
 console.log('notify study OK');

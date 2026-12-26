@@ -24,6 +24,7 @@ with sync_playwright() as pw:
     p.evaluate("history.back()"); p.wait_for_timeout(250); assert p.locator('.cfbox').count() == 1; click(p, '.cfbox [data-cf=no]')
     rsp(p, 'save', t=500); x = p.evaluate("__mock.db.study_plans[0]"); assert x['times'] == ['07:00', '10:30', '14:00', '18:00'] and x['amount'] == 8.5 and x['day_to'] is None and x['participant_id'] is None and x['remind'] == [p.evaluate("me")], x
     assert p.locator('.rsslots i').count() == 4; assert not overflow(p), overflow(p); shot(p, 'p2_card')
+    base = p.evaluate("rspPlanDay(D.rsa[0], ymd(Date.now()))"); assert base['q'] == 34 and base['n'] == 4 and p.locator('.rsplot .rsplanf').count() == 3, base  # today and two days ahead, before any entry
     # one more time for one animal on one day: the times add up
     rsp(p, 'new'); rsp(p, 'part', p.evaluate("D.rsa[0].id")); rsp(p, 'one', '1'); rsp(p, 'hour', '12'); rsp(p, 'save', t=500)
     S = lambda i: p.evaluate("i => rspSlots(D.rsa[i], ymd(Date.now())).map(o => o.t + (o.done ? '+' : ''))", i)
@@ -43,6 +44,15 @@ with sync_playwright() as pw:
     # the push link; editing and removing; a finished study is silent
     p.evaluate("id => ntfOpen('rs', id)", sid); p.wait_for_timeout(200); assert p.evaluate("st.scr") == 'rscard' and p.evaluate("id => ntfLink('./?n=rs:' + id)[0]", sid) == 'rs'
     rsp(p, 'edit', p.evaluate("D.rsp.find(x => x.day_to).id")); rsp(p, 'del'); click(p, '.cfbox [data-cf=yes]', t=500); assert len(p.evaluate("__mock.db.study_plans")) == 1
+    # a portion for each feeding; a running plan keeps its past days: it ends yesterday, the changed one goes on from today
+    clock(8, 0, 2); p.evaluate("render()"); rsp(p, 'edit', p.evaluate("D.rsp[0].id")); rsp(p, 'each', '1'); assert p.input_value('#rspa1') == '8,5'
+    p.fill('#rspa0', '6'); p.fill('#rspa3', ''); assert '23' in p.inner_text('.rssum'); rsp(p, 'save'); assert '18:00' in p.inner_text('#ferr'); p.fill('#rspa3', '10'); assert '33 ml' in p.inner_text('.rssum'); shot(p, 'p6_each'); assert not overflow(p), overflow(p); rsp(p, 'save', t=600)
+    P = p.evaluate("__mock.db.study_plans.map(x => [x.day_from, x.day_to, x.amount, x.amounts])"); D0 = [str(d + datetime.timedelta(days=n)) for n in range(3)]
+    assert P == [[D0[0], D0[1], 8.5, None], [D0[2], None, None, [6, 8.5, 8.5, 10]]], P
+    assert p.evaluate("[0, 1, 2].map(n => rspPlanDay(D.rsa[0], ymd(Date.now() - n * DAY)).q)") == [33, 34, 34] and p.evaluate("rspSlots(D.rsa[0], ymd(Date.now())).map(o => o.amount)") == [6, 8.5, 8.5, 10]
+    assert p.locator('.rsplot .rsplanf').count() == 5; p.locator('.rsplot .rsplanf').first.scroll_into_view_if_needed(); shot(p, 'p7_chart')
+    rsp(p, 'edit', p.evaluate("D.rsp.find(x => !x.day_to).id")); p.locator('#rspt1').fill('11:15'); assert p.inner_text('[data-rspl="1"]') == '11:15' and p.evaluate("st.rsp.am['11:15']") == '8,5'; rsp(p, 'each', ''); p.fill('#rspam', '7'); rsp(p, 'save', t=500); assert p.evaluate("rspPlanDay(D.rsa[0], ymd(Date.now())).q") == 28 and len(p.evaluate("D.rsp")) == 2
+    clock(8, 0, 3); p.evaluate("render()"); rsp(p, 'edit', p.evaluate("D.rsp.find(x => !x.day_to).id")); rsp(p, 'del'); click(p, '.cfbox [data-cf=yes]', t=500); assert len(p.evaluate("D.rsp")) == 2 and p.evaluate("rspPlanDay(D.rsa[0], ymd(Date.now()))") is None and p.evaluate("rspPlanDay(D.rsa[0], ymd(Date.now() - DAY)).q") == 28
     for l in ['ru', 'en']: p.evaluate("l => { lang = l; render(); }", l); assert not overflow(p), overflow(p)
     p.evaluate("lang = 'pl'; render()")
     for w, h in [(320, 700), (1366, 768)]: p.set_viewport_size({"width": w, "height": h}); p.wait_for_timeout(300); rsp(p, 'new'); assert not overflow(p), overflow(p); shot(p, f'p5_{w}'); rsp(p, 'close')

@@ -53,9 +53,13 @@ BOOT = """
       });
       // schedule: the last feeding time that has come is still open, so its card shows in «Teraz»; the next one is an hour and a half away
       var hm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(Math.floor(d.getMinutes() / 5) * 5).padStart(2, '0'); }, day0 = Y(0);
-      var T = [now - 12 * 6e4, now + 90 * 6e4].filter(function (t) { return new Date(t).getDate() === new Date(now).getDate(); }).map(hm).sort();
-      db.study_entries = db.study_entries.filter(function (e) { return Date.parse(e.at) < now - 75 * 6e4; });
-      db.study_plans.push(mk({study_id: sid, participant_id: null, day_from: day0, day_to: null, times: T, food_id: f2.id, amount: 9, remind: [me], lead: 0}));
+      var E = db.study_entries = db.study_entries.filter(function (e) { return Date.parse(e.at) < now - 75 * 6e4; });
+      // the plan of the past days: periods of four days, the portion a little above or below what was eaten
+      [[20, 17], [16, 13], [12, 9], [8, 5], [4, 1]].forEach(function (z, k) { var a = new Date(Y(z[0]) + 'T00:00').getTime(), g = E.filter(function (e) { var t = Date.parse(e.at); return t >= a && t < a + 4 * DAYMS; }), m = g.reduce(function (n, e) { return n + e.given; }, 0) / g.length;
+        var early = z[0] > 12; db.study_plans.push(mk({study_id: sid, participant_id: null, day_from: Y(z[0]), day_to: Y(z[1]), times: (early ? [6, 9, 12, 15, 18, 21] : [7, 11, 15, 19]).map(function (h) { return String(h).padStart(2, '0') + ':00'; }), food_id: early ? f1.id : f2.id, amount: Math.round((m + (k % 2 ? -.3 : .5)) * 2) / 2, amounts: null, remind: [], lead: 0, created_at: base.created_at})); });
+      // today: the hours already fed, one that is due now and the next one; every feeding has its own portion
+      var T = E.filter(function (e) { return Date.parse(e.at) >= new Date(day0 + 'T00:00').getTime(); }).map(function (e) { return String(new Date(e.at).getHours()).padStart(2, '0') + ':00'; }).concat([now - 12 * 6e4, now + 90 * 6e4].filter(function (t) { return new Date(t).getDate() === new Date(now).getDate(); }).map(hm)).sort();
+      db.study_plans.push(mk({study_id: sid, participant_id: null, day_from: day0, day_to: null, times: T, food_id: f2.id, amount: null, amounts: T.map(function (t, i) { return i % 2 ? 9 : 10; }), remind: [me], lead: 0}));
     })();
     // notifications (notify.js): another device of the account and a few subscriptions
     var nowI = new Date().toISOString(), tx = db.records.filter(function (r) { return r.type === 'tstart'; }).sort(function (x, y) { return y.event_at < x.event_at ? -1 : 1; })[0];

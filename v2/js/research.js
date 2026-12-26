@@ -71,16 +71,23 @@ function rsScale(vals, zero) {
   while (a + 4 * st0 < hi) { st0 = rsStep(st0 * 1.01); a = Math.floor(lo / st0) * st0; }
   return {lo: a, hi: a + 4 * st0, step: st0};
 }
+// the plan of a day (studyplan.js) and a day without entries that has one
+const rsPlan = (p, no) => typeof rspPlanDay === 'function' ? rspPlanDay(p, rsDateOf(p, no)) : null;
+const rsBlank = (p, no) => ({no, date: rsDateOf(p, no), q: null, n: 0, w: null, dw: null, list: []});
+const rsPlanTx = (s, pl) => pl ? `${L('plan', 'план', 'plan')} ${pl.q == null ? '' : rsQ(s, pl.q) + ', '}${pl.n}×` : '';
 function rsChart(p, s, mode, pick, still) {
   const days = rsDays(p), {W, H, t, b} = RSC, food = mode !== 'mass', mass = mode !== 'food', both = mode === 'both';
   const list = rsEntries(p), at0 = midnight(rsMs(p.day1)), xNo = ms => rsN0(p) + (ms - at0) / DAY; // fractional day
   const fs = list.filter(e => e.given != null), ws = list.filter(e => e.weight_g != null);
   const qv = both ? days.filter(d => d.q != null).map(d => d.q) : fs.map(e => Number(e.given)), wv = both ? days.filter(d => d.w != null).map(d => d.w) : ws.map(e => Number(e.weight_g));
-  if (!(food && qv.length) && !(mass && wv.length)) return `<p class="empty">${L('Tu pojawi się wykres po pierwszym zapisie', 'График появится после первой записи', 'The chart appears after the first entry')}</p>`;
-  const n0 = Math.min(rsN0(p), days[0].no), n1 = Math.max(days[days.length - 1].no, n0 + 4), cnt = n1 - n0 + 1;
-  const showF = food && qv.length, showW = mass && wv.length, l = 40, r = both && showW ? 44 : 12, pw = W - l - r, slot = pw / cnt;
+  // planned food: a grey frame as high as the day's plan, for the days so far and two days ahead (owner, 26.12.2026)
+  const tno = rsNoOf(p, Date.now()), PL = new Map(), first = days.length ? Math.min(rsN0(p), days[0].no) : rsN0(p), dl = days.length ? days[days.length - 1].no : first;
+  if (both) for (let no = first; no <= Math.max(dl, s.status === 'done' ? dl : tno + 2); no++) { const x = rsPlan(p, no); if (x && x.q > 0) PL.set(no, x); }
+  if (!PL.size && !(food && qv.length) && !(mass && wv.length)) return `<p class="empty">${L('Tu pojawi się wykres po pierwszym zapisie', 'График появится после первой записи', 'The chart appears after the first entry')}</p>`;
+  const n0 = first, n1 = Math.max(dl, n0 + 4, ...PL.keys()), cnt = n1 - n0 + 1;
+  const showF = food && (qv.length || PL.size), showW = mass && wv.length, l = 40, r = both && showW ? 44 : 12, pw = W - l - r, slot = pw / cnt;
   const X = no => l + (no - n0) * slot, Y = (v, k) => t + (k.hi - v) / (k.hi - k.lo) * (H - t - b);
-  const F = showF && rsScale(qv, true), M = showW && rsScale(wv, false), left = F || M, grid = [];
+  const F = showF && rsScale(qv.concat([...PL.values()].map(x => x.q)), true), M = showW && rsScale(wv, false), left = F || M, grid = [];
   for (let i = 0; i <= 4; i++) {
     const v = left.lo + left.step * i, y = Y(v, left).toFixed(1);
     grid.push(`<line class="rsg" x1="${l}" x2="${W - r}" y1="${y}" y2="${y}"/><text class="${F ? 'rstf' : 'rstw'}" x="${l - 6}" y="${+y + 4}" text-anchor="end">${esc(rsNum(v, 2))}</text>`);
@@ -89,10 +96,12 @@ function rsChart(p, s, mode, pick, still) {
   grid.push(`<text class="${F ? 'rstf' : 'rstw'}" x="${l - 6}" y="${H - b + 15}" text-anchor="end">${F ? esc(s.unit) : 'g'}</text>`); if (F && M) grid.push(`<text class="rstw" x="${W - r + 6}" y="${H - b + 15}">g</text>`);
   const every = [1, 2, 5, 10, 20, 50, 100].find(k => cnt / k <= 8) || 200, xl = [];
   for (let no = n0; no <= n1; no++) if ((no - n0) % every === 0) xl.push(`<text class="rstx" x="${(X(no) + slot / 2).toFixed(1)}" y="${H - b + 15}" text-anchor="middle">${no}</text>`);
-  const tno = rsNoOf(p, Date.now()); let bars = '', line = '', dots = '';
+  let bars = '', plan = '', line = '', dots = '';
   // a day's bar is built of its feedings, the first at the bottom: light, dark, light… (owner, 25.12.2026)
   if (F && both) { const bw = Math.min(26, slot * .74); bars = days.filter(d => d.q > 0).map(d => { let sum = 0; const x = (X(d.no) + (slot - bw) / 2).toFixed(1);
     return `<g class="rsday${d.no === tno && s.status !== 'done' ? ' part' : ''}">${d.list.filter(e => Number(e.given) > 0).map((e, i) => { const y0 = Y(sum, F), y1 = Y(sum += Number(e.given), F); return `<rect class="rsb ${i % 2 ? 'dk' : 'lt'}" x="${x}" y="${y1.toFixed(2)}" width="${bw.toFixed(1)}" height="${(y0 - y1).toFixed(2)}"/>`; }).join('')}</g>`; }).join(''); }
+  if (F && PL.size) { const bw = Math.min(26, slot * .74) + 3; plan = [...PL].map(([no, d]) => { const x = X(no) + (slot - bw) / 2, y = Y(d.q, F); let sum = 0;
+    return `<g class="rsplanf"><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - b - y).toFixed(1)}"/>${bw >= 7 ? d.parts.slice(0, -1).map(q => { const v = Y(sum += q, F).toFixed(1); return `<line x1="${x.toFixed(1)}" x2="${(x + bw).toFixed(1)}" y1="${v}" y2="${v}"/>`; }).join('') : ''}</g>`; }).join(''); }
   if (F && !both) { const bw = Math.max(1.4, Math.min(9, slot / 12)); bars = fs.map(e => { const y = Y(Number(e.given), F); return `<rect class="rsb" x="${(X(xNo(rsT(e))) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, H - b - y).toFixed(1)}"/>`; }).join(''); }
   if (M) {
     const pts = both ? days.filter(d => d.w != null).map(d => [X(d.no) + slot / 2, Y(d.w, M)]) : ws.map(e => [X(xNo(rsT(e))), Y(Number(e.weight_g), M)]);
@@ -100,12 +109,12 @@ function rsChart(p, s, mode, pick, still) {
     dots = pts.map(q => `<circle class="rsp" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${pts.length > 45 ? 1.8 : 3.2}"/>`).join('');
   }
   const sel = pick != null && !still ? `<rect class="rssel" x="${X(pick).toFixed(1)}" y="${t - 6}" width="${slot.toFixed(1)}" height="${H - t - b + 6}"/>` : '';
-  const hits = still ? '' : days.map(d => `<rect class="rshit" data-rs="pick" data-v="${d.no}" x="${X(d.no).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}"><title>${esc(rsDayText(s, d))}</title></rect>`).join('');
+  const hits = still ? '' : days.concat([...PL.keys()].filter(no => !days.some(d => d.no === no)).map(no => rsBlank(p, no))).map(d => `<rect class="rshit" data-rs="pick" data-v="${d.no}" x="${X(d.no).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}"><title>${esc(rsDayText(s, d, p))}</title></rect>`).join('');
   const name = {both: L('Karma na dobę i masa ciała', 'Корм за сутки и вес', 'Food per day and weight'), food: L('Podana karma', 'Поданный корм', 'Food given'), mass: L('Masa ciała', 'Масса тела', 'Weight')}[mode];
-  return `<svg class="rssvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${sel}${grid.join('')}${bars}${line}${dots}${xl.join('')}<text class="rstx rsax" x="${(l + (W - r)) / 2}" y="${H - 5}" text-anchor="middle">${L('dzień', 'день', 'day')}</text>${hits}</svg>`;
+  return `<svg class="rssvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${sel}${grid.join('')}${bars}${plan}${line}${dots}${xl.join('')}<text class="rstx rsax" x="${(l + (W - r)) / 2}" y="${H - 5}" text-anchor="middle">${L('dzień', 'день', 'day')}</text>${hits}</svg>`;
 }
-const rsDayText = (s, d) => [`${rsDayW()} ${d.no} (${fDate(rsMs(d.date))})`, d.n ? `${rsQ(s, d.q)}, ${d.n}×` : '', d.w != null ? rsG(d.w) : ''].filter(Boolean).join(' · ');
-const rsLegend = (s, mode) => `<div class="rsleg">${mode !== 'mass' ? `<span><i class="f${mode === 'both' ? ' two' : ''}"></i>${mode === 'both' ? L('karma na dobę (każda część = jedno karmienie)', 'корм за сутки (каждая часть — одно кормление)', 'food per day (each part is one feeding)') : L('każde karmienie', 'каждое кормление', 'every feeding')}, ${esc(s.unit)}</span>` : ''}${mode !== 'food' ? `<span><i class="w"></i>${mode === 'both' ? L('masa (pierwsze ważenie dnia)', 'вес (первое взвешивание дня)', 'weight (first of the day)') : L('każde ważenie', 'каждое взвешивание', 'every weighing')}, g</span>` : ''}</div>`;
+const rsDayText = (s, d, p) => [`${rsDayW()} ${d.no} (${fDate(rsMs(d.date))})`, d.n ? `${rsQ(s, d.q)}, ${d.n}×` : '', rsPlanTx(s, rsPlan(p, d.no)), d.w != null ? rsG(d.w) : ''].filter(Boolean).join(' · ');
+const rsLegend = (s, mode) => `<div class="rsleg">${mode !== 'mass' ? `<span><i class="f${mode === 'both' ? ' two' : ''}"></i>${mode === 'both' ? L('karma na dobę (każda część = jedno karmienie)', 'корм за сутки (каждая часть — одно кормление)', 'food per day (each part is one feeding)') : L('każde karmienie', 'каждое кормление', 'every feeding')}, ${esc(s.unit)}</span>` : ''}${mode === 'both' && D.rsp && D.rsp.some(x => x.study_id === s.id && (x.amount ?? x.amounts) != null) ? `<span><i class="pl"></i>${L('plan', 'план', 'plan')}, ${esc(s.unit)}</span>` : ''}${mode !== 'food' ? `<span><i class="w"></i>${mode === 'both' ? L('masa (pierwsze ważenie dnia)', 'вес (первое взвешивание дня)', 'weight (first of the day)') : L('każde ważenie', 'каждое взвешивание', 'every weighing')}, g</span>` : ''}</div>`;
 
 /* ---------- list ---------- */
 function studiesScreen() {
@@ -131,20 +140,20 @@ function rsFoodCard(s, f) {
 function rsAnimalPart(s, p) {
   const days = rsDays(p), mode = st.rsMode || 'both', w = canWrite() && s.status !== 'done', a = anById(p.animal_id);
   const tno = rsNoOf(p, Date.now()), td = days.find(d => d.no === tno), wd = days.filter(d => d.w != null), lw = rsEntries(p).filter(e => e.weight_g != null).pop(), gain = lw && wd.length ? Number(lw.weight_g) - wd[0].w : null;
-  const last = days[days.length - 1], pick = days.find(d => d.no === st.rsPick) || last;
+  const last = days[days.length - 1], pl = rsPlan(p, tno), pick = days.find(d => d.no === st.rsPick) || (st.rsPick != null && mode === 'both' && rsPlan(p, st.rsPick) ? rsBlank(p, st.rsPick) : null) || last || (pl && mode === 'both' ? rsBlank(p, tno) : null);
   const facts = s.status === 'done'
     ? [[L('Dni', 'Дни', 'Days'), last ? `${days[0].no}–${last.no}` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Zmiana masy', 'Изменение веса', 'Weight change'), gain == null ? '—' : rsD(gain)], [L('Karmienia', 'Кормления', 'Feedings'), days.reduce((n, d) => n + d.n, 0)]]
-    : [[L('Dziś', 'Сегодня', 'Today'), `${rsDayW().toLowerCase()} ${tno}`], [L('Zjedzone dziś', 'Съедено сегодня', 'Eaten today'), td && td.n ? `${rsQ(s, td.q)} · ${td.n}×` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Od początku', 'С начала', 'Since the start'), gain == null ? '—' : rsD(gain)]];
+    : [[L('Dziś', 'Сегодня', 'Today'), `${rsDayW().toLowerCase()} ${tno}`], [L('Zjedzone dziś', 'Съедено сегодня', 'Eaten today'), pl ? `${rsNum(td ? td.q || 0 : 0)}${pl.q == null ? '' : ' / ' + rsNum(pl.q)} ${s.unit} · ${td ? td.n : 0}/${pl.n}×` : td && td.n ? `${rsQ(s, td.q)} · ${td.n}×` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Od początku', 'С начала', 'Since the start'), gain == null ? '—' : rsD(gain)]];
   const seg = [['both', L('Razem', 'Вместе', 'Together')], ['food', L('Karma', 'Корм', 'Food')], ['mass', L('Masa', 'Вес', 'Weight')]].map(([k, l]) => `<button data-rs="mode" data-v="${k}" aria-pressed="${mode === k}">${l}</button>`).join('');
   const foods = rsFoods(s.id), fn = id => foods.length > 1 ? (foods.find(f => f.id === id) || {}).name || '' : '';
   const rows = days.slice().reverse().map(d => { const op = st.rsOpen === p.id + d.no;
-    return `<button class="rsrow" data-rs="day" data-v="${d.no}" aria-expanded="${op}"><span><b>${d.no}</b><small>${fDate(rsMs(d.date))}</small></span><span>${d.n ? `${esc(rsQ(s, d.q))}<small>${d.n}×</small>` : '—'}</span><span>${esc(rsG(d.w))}${d.dw != null ? `<small class="${d.dw > 0 ? 'up' : d.dw < 0 ? 'down' : ''}">${esc(rsD(d.dw))}</small>` : ''}</span>${ic('chev', 14, 2.6)}</button>`
+    return `<button class="rsrow" data-rs="day" data-v="${d.no}" aria-expanded="${op}"><span><b>${d.no}</b><small>${fDate(rsMs(d.date))}</small></span><span>${d.n ? `${esc(rsQ(s, d.q))}<small>${d.n}×</small>` : '—'}${(x => x ? `<small>${esc(rsPlanTx(s, x))}</small>` : '')(rsPlan(p, d.no))}</span><span>${esc(rsG(d.w))}${d.dw != null ? `<small class="${d.dw > 0 ? 'up' : d.dw < 0 ? 'down' : ''}">${esc(rsD(d.dw))}</small>` : ''}</span>${ic('chev', 14, 2.6)}</button>`
       + (op ? `<div class="rsents">${d.list.map(e => `<button ${rsCanEdit(e) ? `data-rs="edit" data-v="${e.id}"` : 'disabled'}><time>${esc(fTime(rsT(e)))}</time><span>${e.given != null ? esc(rsQ(s, Number(e.given))) : ''}${fn(e.food_id) && e.given != null ? `<small>${esc(fn(e.food_id))}</small>` : ''}</span><span>${e.weight_g != null ? esc(rsG(Number(e.weight_g))) : ''}</span>${rsCanEdit(e) ? ic('pen', 14) : '<i></i>'}</button>`).join('')}</div>` : ''); }).join('');
   return `${a ? `<button class="bl-whochip rswho" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${L('od dnia', 'с дня', 'from day')} ${rsN0(p)} · ${fDay(rsMs(p.day1))}</small></span><em>${ic('chev', 18)}</em></button>` : `<p class="note"><b>${esc(rsPName(p))}</b> · ${L('od dnia', 'с дня', 'from day')} ${rsN0(p)}, ${fDay(rsMs(p.day1))}</p>`}
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${w ? `<button class="bl-btn addrec" data-rs="add" data-v="${s.id}">${ic('plus', 20, 2.6)}${L('Dodaj karmienie / masę', 'Добавить кормление / вес', 'Add feeding / weight')}</button>` : ''}
   ${typeof rspSection === 'function' ? rspSection(s, p) : ''}
-  <section class="rsplot"><div class="bl-seg three">${seg}</div>${rsLegend(s, mode)}${rsChart(p, s, mode, pick && pick.no)}${pick ? `<p class="rsread">${esc(rsDayText(s, pick))}</p>` : ''}</section>
+  <section class="rsplot"><div class="bl-seg three">${seg}</div>${rsLegend(s, mode)}${rsChart(p, s, mode, pick && pick.no)}${pick ? `<p class="rsread">${esc(rsDayText(s, pick, p))}</p>` : ''}</section>
   <div class="sec"><span>${L('Dzień po dniu', 'По дням', 'Day by day')}</span><span>${days.length || ''}</span></div>
   ${rows ? `<section class="rstab"><div class="rsrow rshead"><span>${rsDayW()}</span><span>${L('Karma', 'Корм', 'Food')}</span><span>${L('Masa', 'Вес', 'Weight')}</span><i></i></div>${rows}</section>` : `<p class="empty">${L('Brak zapisów', 'Записей пока нет', 'No entries yet')}</p>`}`;
 }
@@ -169,7 +178,7 @@ function rsBlock(a) {
   return `<div class="sec secfold wcsec" data-rs="fold" role="button" tabindex="0" aria-expanded="${open}"><span class="fchev">${ic('chev', 16, 2.6)}</span><span>${L('Badania', 'Исследования', 'Research')}</span><span class="wcsum">${L0.length}</span></div>`
     + (open ? L0.map(({p, s}) => { const on = s.status !== 'done', T = RS_TYPES[s.kind] || RS_TYPES.feeding, days = rsDays(p), last = days[days.length - 1];
       return `<section class="wcbox rsbox"><button class="rsboxh" data-rs="openA" data-v="${s.id}|${a.id}"><span class="bl-av g-obs">${ic(T.icon, 18)}</span><span><b>${esc(s.name)}</b><small>${on ? L('Bierze udział w badaniu', 'Участвует в исследовании', 'Takes part in the study') : L('Udział w badaniu zakończony', 'Участвовал в исследовании', 'Took part in the study')} · ${esc(T.n())}</small></span>${ic('chev', 16, 2.4)}</button>
-      ${days.length ? rsLegend(s, 'both') + rsChart(p, s, 'both', null, true) + `<p class="rsread">${esc(rsDayText(s, last))}</p>` : ''}
+      ${days.length ? rsLegend(s, 'both') + rsChart(p, s, 'both', null, true) + `<p class="rsread">${esc(rsDayText(s, last, p))}</p>` : ''}
       <div class="rsacts">${on && canWrite() && a.status !== 'out' ? `<button class="bl-btn" data-rs="addA" data-v="${s.id}|${p.id}">${ic('plus', 17)}${L('Karmienie / masa', 'Кормление / вес', 'Feeding / weight')}</button>` : ''}<button class="bl-btn" data-rs="openA" data-v="${s.id}|${a.id}">${L('Otwórz badanie', 'Открыть исследование', 'Open the study')}</button></div></section>`; }).join('') : '');
 }
 const _photoBlockRs = photoBlock;
@@ -441,8 +450,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rsg{stroke:var(--line);stroke-width:1}.rstx{fill:var(--muted)}.rstf{fill:var(--breed)}.rstw{fill:var(--rsw)}
 .rsb{fill:color-mix(in srgb,var(--breed) 62%,var(--card))}.rsb.lt{fill:color-mix(in srgb,var(--breed) 34%,var(--card))}.rsb.dk{fill:color-mix(in srgb,var(--breed) 78%,var(--card))}.rsday.part{opacity:.6}.rsl{fill:none;stroke:var(--rsw);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.rsp{fill:var(--card);stroke:var(--rsw);stroke-width:2}
 .rshit{fill:transparent;cursor:pointer}.rssel{fill:var(--soft);opacity:.75}
-.rsleg{display:flex;flex-wrap:wrap;gap:4px 14px;font:600 12px/1.3 var(--font-text);color:var(--ink-2)}.rsleg span{display:inline-flex;align-items:center;gap:6px}.rsleg i{width:12px;height:10px;border-radius:3px;background:color-mix(in srgb,var(--breed) 62%,var(--card))}.rsleg i.two{background:linear-gradient(0deg,color-mix(in srgb,var(--breed) 34%,var(--card)) 50%,color-mix(in srgb,var(--breed) 78%,var(--card)) 50%);height:14px}.rsleg i.w{height:3px;width:16px;background:var(--rsw)}
-.rsread{margin:0;padding:9px 12px;border-radius:11px;background:var(--bg);font:700 13.5px/1.35 var(--font-text);text-align:center}
+.rsleg{display:flex;flex-wrap:wrap;gap:4px 14px;font:600 12px/1.3 var(--font-text);color:var(--ink-2)}.rsleg span{display:inline-flex;align-items:center;gap:6px}.rsleg i{width:12px;height:10px;border-radius:3px;background:color-mix(in srgb,var(--breed) 62%,var(--card))}.rsleg i.two{background:linear-gradient(0deg,color-mix(in srgb,var(--breed) 34%,var(--card)) 50%,color-mix(in srgb,var(--breed) 78%,var(--card)) 50%);height:14px}.rsleg i.pl{width:12px;height:14px;border:1.6px solid var(--ctl-line);border-radius:2px;background:none}.rsplanf rect{fill:none;stroke:var(--ctl-line);stroke-width:1.5}.rsplanf line{stroke:var(--ctl-line);stroke-width:1;stroke-dasharray:2 2}.rsleg i.w{height:3px;width:16px;background:var(--rsw)}
+.rsread{margin:0;padding:9px 12px;border-radius:11px;background:var(--bg);font:700 13.5px/1.35 var(--font-text);text-align:center;text-wrap:balance}
 .rsplot{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding:12px;border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-card)}
 .rswho{margin:10px 0;background:var(--card);box-shadow:var(--shadow-card)}.rsnote{white-space:pre-line}.rscs .topbar{gap:8px}.rsend{margin-top:16px}
 .rschips{flex-wrap:wrap}.rschips .bl-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}

@@ -711,7 +711,7 @@ jsort.js — the journal's order within a day (owner, 20.12.2026): «Czas» (new
 
 research.js — «Badania» (owner's request, 25.12.2026): studies of several types, each with its own data, charts and report.
 
-Объявляет: `RS_TYPES`, `rsOn`, `rsLoad`, `rsBy`, `rsFoods`, `rsParts`, `rsPart`, `rsOfAnimal`, `rsPName`, `rsMs`, `rsBorn`, `rsLife`, `rsN0`, `rsNoOf`, `rsDateOf`, `rsT`, `rsEntries`, `rsNum`, `rsQ`, `rsG`, `rsD`, `rsDayW`, `rsMix`, `rsCanEdit`, `rsDays`, `rsWeights`, `RSC`, `rsStep`, `rsScale`, `rsChart`, `rsDayText`, `rsLegend`, `studiesScreen`, `rsCur`, `rsPhotos`, `rsPic`, `rsFoodCard`, `rsAnimalPart`, `rsCard`, `rsFoldKey`, `rsBlock`, `rsNewFood`, `rsOpenForm`, `rsStamp`, `rsOne`, `rsYoung`, `rsHit`, `rsFormSheet`, `rsTime`, `rsVal`, `rsPut`, `rsDbErr`, `rsSaveForm`, `rsRow`, `rsNow`, `rsOpenEntry`, `rsEntrySheet`, `rsEntryRows`, `rsSaveEntry`, `rsDoc`, `rsViewer`, `rsDirty`, `rsClose`
+Объявляет: `RS_TYPES`, `rsOn`, `rsLoad`, `rsBy`, `rsFoods`, `rsParts`, `rsPart`, `rsOfAnimal`, `rsPName`, `rsMs`, `rsBorn`, `rsLife`, `rsN0`, `rsNoOf`, `rsDateOf`, `rsT`, `rsEntries`, `rsNum`, `rsQ`, `rsG`, `rsD`, `rsDayW`, `rsMix`, `rsCanEdit`, `rsDays`, `rsWeights`, `RSC`, `rsStep`, `rsScale`, `rsPlan`, `rsBlank`, `rsPlanTx`, `rsChart`, `rsDayText`, `rsLegend`, `studiesScreen`, `rsCur`, `rsPhotos`, `rsPic`, `rsFoodCard`, `rsAnimalPart`, `rsCard`, `rsFoldKey`, `rsBlock`, `rsNewFood`, `rsOpenForm`, `rsStamp`, `rsOne`, `rsYoung`, `rsHit`, `rsFormSheet`, `rsTime`, `rsVal`, `rsPut`, `rsDbErr`, `rsSaveForm`, `rsRow`, `rsNow`, `rsOpenEntry`, `rsEntrySheet`, `rsEntryRows`, `rsSaveEntry`, `rsDoc`, `rsViewer`, `rsDirty`, `rsClose`
 
 Оборачивает: `photoBlock`, `nowScreen`, `moreScreen`
 
@@ -719,7 +719,7 @@ research.js — «Badania» (owner's request, 25.12.2026): studies of several ty
 
 studyplan.js — «Plan karmienia» of a study (owner's request, 25.12.2026; see research.js): feeding times for one day or a period, with a push reminder.
 
-Объявляет: `RSP_NEAR`, `rspOf`, `rspAt`, `rspSlots`, `rspToday`, `rspPortion`, `rspAgo`, `rspSeen`, `rspDays`, `rspSection`, `rspStamp`, `rspOpen`, `rspClean`, `rspHas`, `rspHours`, `rspTimes`, `rspSheet`, `rspSave`, `rspClose`
+Объявляет: `RSP_NEAR`, `rspOf`, `rspAt`, `rspAmount`, `rspPlanDay`, `rspSlots`, `rspToday`, `rspPortion`, `rspAgo`, `rspSeen`, `rspDays`, `rspSection`, `rspStamp`, `rspOpen`, `rspClean`, `rspHas`, `rspHours`, `rspTimes`, `rspSum`, `rspPortions`, `rspSheet`, `rspSave`, `rspClose`
 
 Оборачивает: `taskCards`, `taskHTML`
 

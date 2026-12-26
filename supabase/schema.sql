@@ -1527,7 +1527,8 @@ create table public.study_plans (
   remind uuid[] default '{}'::uuid[] not null,
   lead integer default 0 not null,
   created_by uuid default auth.uid(),
-  created_at timestamp with time zone default now() not null
+  created_at timestamp with time zone default now() not null,
+  amounts numeric[]
 );
 
 -- ===== Primary keys =====
@@ -1700,10 +1701,11 @@ alter table public.study_foods add constraint study_foods_name_check CHECK (((ch
 alter table public.study_foods add constraint study_foods_note_check CHECK ((char_length(note) <= 4000));
 alter table public.study_foods add constraint study_foods_water_ml_check CHECK (((water_ml >= (0)::numeric) AND (water_ml <= (100000)::numeric)));
 alter table public.study_plans add constraint study_plans_amount_check CHECK (((amount >= (0)::numeric) AND (amount <= (100000)::numeric)));
+alter table public.study_plans add constraint study_plans_amounts_check CHECK (((amounts IS NULL) OR ((cardinality(amounts) = cardinality(times)) AND (array_position(amounts, NULL::numeric) IS NULL) AND ((0)::numeric <= ALL (amounts)) AND ((100000)::numeric >= ALL (amounts)))));
 alter table public.study_plans add constraint study_plans_check CHECK ((day_to >= day_from));
 alter table public.study_plans add constraint study_plans_lead_check CHECK ((lead = ANY (ARRAY[0, 15, 30])));
 alter table public.study_plans add constraint study_plans_remind_check CHECK ((cardinality(remind) <= 50));
-alter table public.study_plans add constraint study_plans_times_check CHECK ((((cardinality(times) >= 1) AND (cardinality(times) <= 24)) AND (array_position(times, NULL::text) IS NULL) AND (array_to_string(times, ','::text) ~ '^([01]\d|2[0-3]):[0-5]\d(,([01]\d|2[0-3]):[0-5]\d)*$'::text)));
+alter table public.study_plans add constraint study_plans_times_check CHECK (((cardinality(times) >= 1) AND (cardinality(times) <= 24) AND (array_position(times, NULL::text) IS NULL) AND (array_to_string(times, ','::text) ~ '^([01]\d|2[0-3]):[0-5]\d(,([01]\d|2[0-3]):[0-5]\d)*$'::text)));
 
 -- ===== Indexes =====
 
