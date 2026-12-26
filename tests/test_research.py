@@ -69,6 +69,13 @@ with sync_playwright() as pw:
     rs(p, 'pdf', t=500); assert 'Je chętnie' in p.inner_text('.repdoc'); click(p, '[data-repclose]')
     for _ in range(2): p.locator('.rsnote1 [data-rs=edit]').first.click(); p.wait_for_timeout(200); assert p.locator('.rsntf .rsph img').count() == 1; rs(p, 'edel'); click(p, '.cfbox [data-cf=yes]', t=400)
     assert p.evaluate("[__mock.db.study_entries.length, __mock.db.photos.filter(x => x.owner_type === 'study_entry').length]") == [n0, 0] and p.locator('.rsnote1').count() == 0
+    # the sections of the card fold and stay so
+    for z, q in [('plan', '.rsplan'), ('chart', '.rsplot'), ('notes', '.rsnote1'), ('days', '.rstab'), ('food', '.rsfood')]:
+        assert p.locator(f'[data-rs=sec][data-v={z}]').get_attribute('aria-expanded') == 'true'; rs(p, 'sec', z); assert p.locator(q).count() == 0 and p.locator(f'[data-rs=sec][data-v={z}]').get_attribute('aria-expanded') == 'false'
+    p.evaluate("render()"); assert p.locator('.rsplot, .rstab, .rsfood').count() == 0; assert not overflow(p), overflow(p); shot(p, 'r4_fold')
+    rs(p, 'note'); click(p, '.bl-x[data-rs=close]'); assert p.locator('[data-rs=sec][data-v=notes]').get_attribute('aria-expanded') == 'true'
+    for z in ['plan', 'chart', 'days', 'food']: rs(p, 'sec', z)
+    assert p.locator('.rsplot').count() == 1 and p.locator('.rstab').count() == 1 and p.locator('.rsfood').count() == 1
     # the average of the species: other chicks of the same species by the day from hatching; another species and this chick do not count
     assert p.locator('[data-rs=avg]').is_disabled()
     p.evaluate('''() => { const q = D.rsa[0], a = anById(q.animal_id), s0 = D.rs[0]; window.__k = [D.an.length, D.rs.length, D.rsa.length, D.rse.length];
