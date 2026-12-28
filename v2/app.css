@@ -132,6 +132,7 @@ body.dsx{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--fon
 .bl-nav{position:relative;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 6px 14px;background:var(--bg);border-top:1px solid var(--line)}
 .bl-nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font:600 11px/1.2 var(--font-text);color:var(--muted);min-height:48px;cursor:pointer}
 .bl-nav .bl-fab{flex-direction:row;justify-content:center;gap:0;min-height:0}
+.bl-nav .bl-fab>.bl-ico{transform:rotate(-90deg)}
 .bl-nav button[aria-current=page]{color:var(--accent)}
 /* Center the 66px add and close buttons in the 70px bar above the gesture area. */
 .bl-nav .bl-fab,.bl-fab{position:absolute;left:50%;bottom:calc(2px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);width:66px;height:66px;border-radius:50%;border:5px solid var(--bg);background:var(--fab);color:var(--on-fab);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-fab);cursor:pointer}

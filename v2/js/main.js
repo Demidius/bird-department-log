@@ -61,7 +61,7 @@ window.addEventListener('popstate', e => {
 /* ---------- render ---------- */
 const NAV = [['now', 'now', () => L('Teraz', 'Сейчас', 'Now')], ['logs', 'list', () => L('Dziennik', 'Журнал', 'Journal')], ['', '', null], ['cal', 'cal', () => L('Kalendarz', 'Календарь', 'Calendar')], ['more', 'grid', () => L('Więcej', 'Ещё', 'More')]];
 const navKey = () => ({status: 'now', animals: 'more', places: 'more', species: 'more', card: 'more', pcard: 'more', scard: 'more', gaps: 'more', clog: 'more', users: 'more', archive: 'more', rcard: 'logs'})[st.scr] || st.scr;
-const bottomNav = () => `<nav class="bl-nav">${NAV.map(([k, i, l]) => k ? `<button data-scr="${k}" ${navKey() === k ? 'aria-current="page"' : ''}>${ic(i, 22)}${l()}</button>` : '<span></span>').join('')}${canWrite() ? `<button class="bl-fab" data-fab="1" aria-label="${L('Dodaj wpis', 'Добавить запись', 'Add record')}">${ic('plus', 26, 2.6)}</button>` : ''}</nav>`;
+const bottomNav = () => `<nav class="bl-nav">${NAV.map(([k, i, l]) => k ? `<button data-scr="${k}" ${navKey() === k ? 'aria-current="page"' : ''}>${ic(i, 22)}${l()}</button>` : '<span></span>').join('')}${canWrite() ? `<button class="bl-fab" data-fab="1" aria-label="${L('Dodaj wpis', 'Добавить запись', 'Add record')}">${ic('chev', 26, 2.6)}</button>` : ''}</nav>`;
 function confirmBox() {
   const T = {add: [L('Odrzucić zmiany?', 'Отменить изменения?', 'Discard changes?'), L('Wpisane dane nie zostaną zapisane.', 'Введённое не сохранится.', 'What you entered will not be saved.'), L('Wróć do formularza', 'Продолжить заполнение', 'Back to the form'), L('Odrzuć', 'Отменить', 'Discard')],
     exit: [L('Zamknąć dziennik?', 'Закрыть журнал?', 'Close the journal?'), '', L('Zostań', 'Остаться', 'Stay'), L('Zamknij', 'Закрыть', 'Close')],

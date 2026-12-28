@@ -1,4 +1,4 @@
-# addnew.js: «+» → «Add new» → new animal / enclosure / species / drug open their forms; «Back» and the phone back button return to the first list.
+# addnew.js: Add menu → «Add new» → new animal / enclosure / species / drug open their forms; «Back» and the phone back button return to the first list.
 import pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
 exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
@@ -13,6 +13,12 @@ with sync_playwright() as pw:
         fab = p.locator('.bl-nav [data-fab]').bounding_box()
         for axis, size in (('x', 'width'), ('y', 'height')):
             assert abs(fab[axis] + fab[size] / 2 - nav[axis] - nav[size] / 2) <= 1, (nav, fab)
+    # In screen coordinates the chevron tip should be above both ends.
+    assert p.locator('.bl-nav [data-fab] svg path').evaluate('''path => {
+        const at = f => path.getPointAtLength(f * path.getTotalLength()).matrixTransform(path.getScreenCTM());
+        const left = at(0), tip = at(0.5), right = at(1);
+        return left.x < tip.x && tip.x < right.x && tip.y < Math.min(left.y, right.y);
+    }''')
     click(p, '[data-fab]'); assert p.locator('[data-addnew=open]').count() == 1
     close = p.locator('.dialx').bounding_box()
     assert all(abs(close[k] - fab[k]) <= 1 for k in fab), (fab, close)
