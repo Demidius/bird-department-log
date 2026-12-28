@@ -27,6 +27,8 @@ with sync_playwright() as pw:
     rs(p, 'save', t=300); p.wait_for_function("!st.rsf", timeout=8000); p.wait_for_timeout(300)
     db = p.evaluate("({s: __mock.db.studies, f: __mock.db.study_foods, a: __mock.db.study_animals, ph: __mock.db.photos.filter(x => x.owner_type === 'study_food')})")
     assert len(db['s']) == 1 and db['f'][0]['dry_g'] == 10.5 and db['f'][0]['water_ml'] == 30 and db['a'][0]['day1_no'] == 15 and len(db['ph']) == 1, db
+    assert p.locator('.rs-tile').count() == 8
+    rs(p, 'page', 'overview')
     assert '10,5 g na 30 ml wody' in p.inner_text('.rsfood')
     # several values at once; the time is required, the weight is not
     rs(p, 'add'); k = p.evaluate("Object.keys(st.rse.rows)[0]")
@@ -105,7 +107,7 @@ with sync_playwright() as pw:
     p.set_viewport_size({"width": 1280, "height": 590}); p.wait_for_timeout(300); assert p.evaluate("(e => e.scrollHeight <= e.clientHeight)(document.querySelector('.pc-rail'))"); shot(p, 'r13_low')
     p.set_viewport_size({"width": 390, "height": 844}); p.wait_for_timeout(250)
     # finished: no adding; then removed with everything in it
-    rs(p, 'end'); click(p, '.cfbox [data-cf=yes]', t=400); assert p.locator('[data-rs=add]').count() == 0 and p.evaluate("D.rs[0].status") == 'done'
+    rs(p, 'page', 'overview'); rs(p, 'end'); click(p, '.cfbox [data-cf=yes]', t=400); assert p.locator('[data-rs=add]').count() == 0 and p.evaluate("D.rs[0].status") == 'done'
     rs(p, 'form'); rs(p, 'delete'); click(p, '.cfbox [data-cf=yes]', t=500); assert p.evaluate("[D.rs, D.rsf, D.rsa, D.rse].every(l => !l.length) && !__mock.db.study_entries.length") and p.evaluate("st.scr") == 'studies'
     # without the tables the section is hidden and the app works
     p.evaluate("rsOn = false; go({scr: 'more'})"); assert p.locator('[data-scr=studies]').count() == 0
