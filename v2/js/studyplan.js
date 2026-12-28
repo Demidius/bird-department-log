@@ -77,6 +77,48 @@ function rspSection(s, p) {
   return rsSec('plan', L('Plan karmienia', 'Расписание кормления', 'Feeding schedule'), `${rsShut('plan') && sl.length ? `<em class="wcsum">${sl.filter(o => o.done).length}/${sl.length}</em>` : ''}${w ? `<button class="secadd" data-rsp="new" data-v="${s.id}">${ic('plus', 15)}${L('Ustaw godziny', 'Указать время', 'Set times')}</button>` : ''}`, `${all.length ? `<section class="rsplan">${sl.length ? `<div class="rsslots"><span>${L('Dziś', 'Сегодня', 'Today')}</span>${sl.map(o => `<i class="${o.done ? 'ok' : o.at <= now ? 'due' : ''}">${o.done ? ic('check', 12, 3) : ''}${o.t}</i>`).join('')}</div>` : ''}${live.concat(old.slice(-3).reverse()).map(row).join('')}</section>` : `<p class="empty">${L('Ustaw godziny na jeden dzień albo okres, a przypomnienie przyjdzie o czasie', 'Укажи время на один день или период, и напоминание придёт вовремя', 'Set the times for a day or a period to get reminders')}</p>`}`);
 }
 
+// Pick a schedule only when more than one applies to this participant.
+// A copy starts as an unsaved single day, with independent portions and reminders.
+const rspSources = (s,p) => rspOf(s.id).filter(x => !x.participant_id || x.participant_id === p.id);
+function rspCandidates(s,p,action) {
+  const today = ymd(Date.now()), all = rspSources(s,p);
+  if (action !== 'tomorrow') return all.filter(x => !x.day_to || x.day_to >= today);
+  const started = all.filter(x => x.day_from <= today);
+  const current = started.filter(x => !x.day_to || x.day_to >= today);
+  if (current.length) return current;
+  const last = started.map(x => x.day_to).sort().pop();
+  return started.filter(x => x.day_to === last);
+}
+function rspChoose(s,p,action) {
+  const choices = rspCandidates(s,p,action), foods = rsFoods(s.id);
+  if (!canWrite() || s.status === 'done') return '';
+  const label = action === 'tomorrow' ? L('Co skopiować na jutro?', 'Что скопировать на завтра?', 'What should be copied to tomorrow?') :
+    L('Wybierz plan', 'Выбери расписание', 'Choose a schedule');
+  return `<div class="sec">${label}</div><div class="stack">${choices.map(x => {
+    const food = foods.find(y => y.id === x.food_id);
+    const times = x.times.map(t => [t, rsQ(s, rspAmount(x,t))].join(' ')).join(' · ');
+    return `<button class="rspl" data-rsp="${action}" data-v="${x.id}"><span><b>${esc(rspDays(x))}</b><small>${esc([food?.name, times].filter(Boolean).join(' · '))}</small></span>${ic('chev',18)}</button>`;
+  }).join('')}</div>`;
+}
+function rspShortcut(action, id) {
+  const s = rsBy(st.rsId), p = s && rsCur(s);
+  if (!p || s.status === 'done' || !canWrite()) return;
+  const choices = rspCandidates(s,p,action);
+  if (!id && choices.length > 1) return go({rsView:action});
+  const x = id ? choices.find(row => row.id === id) : choices[0];
+  if (!x && (id || action === 'tomorrow')) return render();
+  rspOpen(s.id, x);
+  const f = st.rsp;
+  if (!x && rsParts(s.id).length > 1) f.part = p.id;
+  if (action === 'tomorrow') {
+    const day = ymd(rsMs(ymd(Date.now())) + DAY);
+    Object.assign(f, {id:null, one:true, from:day, to:day, copy:true});
+  }
+  f.was = rspStamp(f);
+  render();
+  if (action === 'portion' && x) document.querySelector('.rssheet .rs-portion')?.scrollIntoView({block:'center'});
+}
+
 /* ---------- form ---------- */
 const rspStamp = f => JSON.stringify([f.part, f.one, f.from, f.to, f.times, f.food, f.each, f.amount, f.each ? f.times.map(t => f.am[t]) : 0, [...f.who], f.lead]);
 function rspOpen(sid, x) {
@@ -108,11 +150,12 @@ function rspSheet() {
   const P = rsParts(s.id), F = rsFoods(s.id), ppl = typeof ntfPeople === 'function' ? ntfPeople(s.department) : [], chip = (c, v, on, t) => `<button class="bl-chip phrase" data-rsp="${c}" data-v="${esc(v)}" aria-pressed="${on}">${t}</button>`;
   const date = (id, k, v, x = '') => `<input class="inp" type="date" id="${id}" data-rspin="${k}" value="${esc(v)}" ${x}>`, warn = f.who.has(me) && typeof ntfHere === 'function' && !ntfHere();
   return `<div class="scrim" data-rsp="close"></div><div class="bl-sheet full g-obs rssheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic('clock', 20)}${L('Godziny karmienia', 'Время кормления', 'Feeding times')}</h3><button class="bl-x" data-rsp="close" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody" data-noframe>
+  ${f.copy ? `<p class="note">${L('Kopia planu. Sprawdź datę i porcje przed zapisem.', 'Копия плана. Проверь дату и порции перед сохранением.', 'Schedule copy. Check the date and portions before saving.')}</p>` : ''}
   ${P.length > 1 ? `<section class="arrcard">${fld(L('Kogo karmimy', 'Кого кормим', 'Whom to feed'), `<div class="bl-chips rschips">${chip('part', '', !f.part, L('Wszystkie', 'Всех', 'All'))}${P.map(p => chip('part', p.id, f.part === p.id, esc(rsPName(p)))).join('')}</div>`)}</section>` : ''}
   <section class="arrcard">${fld(L('Kiedy', 'Когда', 'When'), `<div class="bl-seg two"><button data-rsp="one" data-v="1" aria-pressed="${f.one}">${L('Jeden dzień', 'Один день', 'One day')}</button><button data-rsp="one" data-v="" aria-pressed="${!f.one}">${L('Okres', 'Период', 'Period')}</button></div>`)}
   ${f.one ? fld(L('Dzień', 'День', 'Day'), date('rspfrom', 'from', f.from)) : `<div class="frow">${fld(L('Od', 'С', 'From'), date('rspfrom', 'from', f.from))}${fld(L('Do', 'По', 'To'), date('rspto', 'to', f.to, `min="${esc(f.from)}"`))}</div><p class="tip">${L('Bez daty „Do” — aż do końca badania', 'Без даты «По» — до конца исследования', 'No “To” date: until the study ends')}</p>`}</section>
   <section class="arrcard"><div class="bl-field"><span>${L('Godziny', 'Время', 'Times')}</span>${rspHours(f)}</div>${rspTimes(f)}<p class="tip">${L('Dotknij godziny albo :30 obok niej. Inne minuty ustawisz, dotykając wybranej godziny poniżej.', 'Нажми час или :30 рядом с ним. Другие минуты можно поставить, нажав на выбранное время ниже.', 'Tap an hour or the :30 next to it. Tap a chosen time below for other minutes.')}</p></section>
-  <section class="arrcard">${F.length ? fld(`${L('Karma', 'Корм', 'Food')} <i class="opt">${L('(opcjonalnie)', '(необязательно)', '(optional)')}</i>`, `<div class="bl-chips rschips">${F.map(x => chip('food', x.id, f.food === x.id, esc(x.name))).join('')}</div>`) : ''}${rspPortions(f, s)}</section>
+  <section class="arrcard rs-portion">${F.length ? fld(`${L('Karma', 'Корм', 'Food')} <i class="opt">${L('(opcjonalnie)', '(необязательно)', '(optional)')}</i>`, `<div class="bl-chips rschips">${F.map(x => chip('food', x.id, f.food === x.id, esc(x.name))).join('')}</div>`) : ''}${rspPortions(f, s)}</section>
   <section class="arrcard">${fld(L('Komu przypomnieć', 'Кому напомнить', 'Remind whom'), `<div class="bl-chips">${chip('who', me, f.who.has(me), L('Ja', 'Я', 'Me'))}${ppl.map(p => chip('who', p.id, f.who.has(p.id), esc(nameOf(p.id)))).join('')}</div>`)}
   ${f.who.size ? fld(L('Przypomnienie', 'Напоминание', 'Reminder'), `<div class="bl-seg three">${[0, 15, 30].map(n => `<button data-rsp="lead" data-v="${n}" aria-pressed="${f.lead === n}">${n ? `${n} ${L('min przed', 'мин до', 'min before')}` : L('O czasie', 'Вовремя', 'On time')}</button>`).join('')}</div>`) : ''}
   ${warn ? `<div class="warnbox">${ic('bell', 18)}<span>${L('Na tym urządzeniu powiadomienia są wyłączone. Włącz je w „Więcej → Powiadomienia”, inaczej przypomnienie tu nie przyjdzie.', 'На этом устройстве уведомления выключены. Включи их в «Ещё → Уведомления», иначе напоминание сюда не придёт.', 'Notifications are off on this device. Turn them on in “More → Notifications”, or the reminder will not arrive here.')}</span></div>` : ''}</section>
@@ -133,6 +176,10 @@ async function rspSave() {
   const wrong = any ? ams.findIndex(q => q == null || Number.isNaN(q) || q > 100000) : -1; if (wrong >= 0) return bad(`${f.times[wrong]} · ` + L('sprawdź porcję', 'проверь порцию', 'check the portion'));
   const old = f.id && D.rsp.find(x => x.id === f.id), row = {participant_id: f.part || null, day_from: f.from, day_to: f.one ? f.from : f.to || null, times: f.times, food_id: f.food || null, amount: f.each ? null : am, amounts: any ? ams : null, remind: [...f.who], lead: f.lead};
   if (!f.id && row.day_to && row.day_to < ymd(Date.now())) return bad(L('Ten termin już minął', 'Этот срок уже прошёл', 'This date has passed'));
+  if (f.copy && rspOf(s.id).some(x => (!x.participant_id || !row.participant_id || x.participant_id === row.participant_id) &&
+    (!x.day_to || x.day_to >= row.day_from) && (!row.day_to || row.day_to >= x.day_from) && x.times.some(t => row.times.includes(t)))) {
+    return bad(L('Te godziny są już w planie. Zmień godziny lub edytuj istniejący plan.', 'Это время уже есть в расписании. Измени время или отредактируй действующий план.', 'These times are already scheduled. Change the times or edit the existing plan.'));
+  }
   f.busy = 1; f.err = ''; render();
   try {
     // a plan that is already running keeps its past days (the grey frames of those days): it ends yesterday and the changed one goes on from today
@@ -167,6 +214,7 @@ document.addEventListener('input', e => { const i = e.target.dataset && e.target
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-rsp]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   const c = b.dataset.rsp, v = b.dataset.v, f = st.rsp; if (c === 'close') return rspClose(); if (!canWrite()) return;
+  if (['change','portion','tomorrow'].includes(c)) return rspShortcut(c,v);
   if (c === 'give') { const g = rspToday().find(x => x.k === v); if (!g) return render(); rsOpenEntry(g.sid, null, null, g); return render(); }
   if (c === 'new') { store.set(rsShutKey('plan'), '1'); rspOpen(v); return render(); }
   if (c === 'edit') { const x = D.rsp.find(y => y.id === v); if (x) rspOpen(x.study_id, x); return render(); }
