@@ -6,7 +6,16 @@ exec((HERE / 'test_newui.py').read_text().split('\nwith sync_playwright()')[0])
 with sync_playwright() as pw:
     b = pw.chromium.launch(**CHROME, args=["--no-sandbox"])
     p = page(b, 390, 844)
+    # The mobile add button sits in the middle of the bar and turns into a close button in place.
+    for width in (320, 448, 390):
+        p.set_viewport_size({"width": width, "height": 844})
+        nav = p.locator('.bl-nav').bounding_box()
+        fab = p.locator('.bl-nav [data-fab]').bounding_box()
+        for axis, size in (('x', 'width'), ('y', 'height')):
+            assert abs(fab[axis] + fab[size] / 2 - nav[axis] - nav[size] / 2) <= 1, (nav, fab)
     click(p, '[data-fab]'); assert p.locator('[data-addnew=open]').count() == 1
+    close = p.locator('.dialx').bounding_box()
+    assert all(abs(close[k] - fab[k]) <= 1 for k in fab), (fab, close)
     shot(p, 'addnew_menu')
     click(p, '[data-addnew=open]'); assert p.locator('.dial [data-addnew]').count() == 5
     assert [p.locator('.dial [data-addnew]').nth(i).get_attribute('data-addnew') for i in range(5)] == ['back', 'animal', 'place', 'species', 'drug']
