@@ -171,9 +171,7 @@ function rsFoodCard(s, f) {
 }
 // a section of the study card that folds (owner, 26.12.2026): plan, chart, notes, days, food; kept on the device, the same for every study
 const rsShutKey = k => `v2rssec-${k}-${me || ''}`, rsShut = k => store.get(rsShutKey(k)) === '0';
-const rsSec = (k, title, right, body) => {
-  if (!isPC() && st.rsView === k) return `<div class="sec rssec"><span>${title}</span>${right}</div>${body}`;
-  const on = !rsShut(k); return `<div class="sec rssec"><button class="rssech" data-rs="sec" data-v="${k}" aria-expanded="${on}"><i>${ic('chev', 16, 2.6)}</i><span>${title}</span></button>${right}</div>${on ? body : ''}`; };
+const rsSec = (k, title, right, body) => { const on = !rsShut(k); return `<div class="sec rssec"><button class="rssech" data-rs="sec" data-v="${k}" aria-expanded="${on}"><i>${ic('chev', 16, 2.6)}</i><span>${title}</span></button>${right}</div>${on ? body : ''}`; };
 const rsCount = n => n ? `<em class="wcsum">${n}</em>` : '';
 // comments and photos of the entries, the newest first (owner, 26.12.2026)
 const rsNoted = p => rsEntries(p).filter(e => (e.note || '').trim() || rsEPhotos(e).length).reverse();
@@ -182,112 +180,35 @@ function rsNotes(s, p) {
   const all = rsNoted(p), w = canWrite(), shown = st.rsNt === p.id ? all : all.slice(0, 3); if (!all.length && !w) return '';
   return rsSec('notes', `${L('Komentarze i zdjęcia', 'Комментарии и фото', 'Comments and photos')}${all.length ? ' · ' + all.length : ''}`, w ? `<button class="secadd" data-rs="note" data-v="${p.id}">${ic('plus', 15)}${L('Dodaj', 'Добавить', 'Add')}</button>` : '', `${all.length ? `<div class="stack">${shown.map(e => `<article class="rsnote1"><header><b>${rsDayW()} ${rsNoOf(p, rsT(e))}</b><span>${fDate(rsT(e))}, ${esc(fTime(rsT(e)))}${rsWhat(s, e) ? ' · ' + esc(rsWhat(s, e)) : ''}<small>${esc(nameOf(e.created_by))}</small></span>${rsCanEdit(e) ? `<button data-rs="edit" data-v="${e.id}" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 16)}</button>` : ''}</header>${(e.note || '').trim() ? `<p>${esc(e.note)}</p>` : ''}${rsEPhotos(e).length ? `<div class="rsphs">${rsEPhotos(e).map(rsPic).join('')}</div>` : ''}</article>`).join('')}</div>${all.length > shown.length ? `<button class="bl-btn wide" data-rs="allnotes" data-v="${p.id}">${L('Pokaż wszystkie', 'Показать все', 'Show all')} (${all.length})</button>` : ''}` : `<p class="empty">${L('Brak komentarzy i zdjęć', 'Комментариев и фото пока нет', 'No comments or photos yet')}</p>`}`);
 }
-function rsPlotSection(s, p, days) {
-  const mode = st.rsMode || 'both', tno = rsNoOf(p, Date.now());
+function rsAnimalPart(s, p) {
+  const days = rsDays(p), mode = st.rsMode || 'both', w = canWrite() && s.status !== 'done', a = anById(p.animal_id);
+  const tno = rsNoOf(p, Date.now()), td = days.find(d => d.no === tno), wd = days.filter(d => d.w != null), lw = rsEntries(p).filter(e => e.weight_g != null).pop(), gain = lw && wd.length ? Number(lw.weight_g) - wd[0].w : null;
   const last = days[days.length - 1], pl = rsPlan(p, tno), pick = days.find(d => d.no === st.rsPick) || (st.rsPick != null && mode === 'both' && rsPlan(p, st.rsPick) ? rsBlank(p, st.rsPick) : null) || last || (pl && mode === 'both' ? rsBlank(p, tno) : null);
+  const facts = s.status === 'done'
+    ? [[L('Dni', 'Дни', 'Days'), last ? `${days[0].no}–${last.no}` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Zmiana masy', 'Изменение веса', 'Weight change'), gain == null ? '—' : rsD(gain)], [L('Karmienia', 'Кормления', 'Feedings'), days.reduce((n, d) => n + d.n, 0)]]
+    : [[L('Dziś', 'Сегодня', 'Today'), `${rsDayW().toLowerCase()} ${tno}`], [L('Zjedzone dziś', 'Съедено сегодня', 'Eaten today'), pl ? `${rsNum(td ? td.q || 0 : 0)}${pl.q == null ? '' : ' / ' + rsNum(pl.q)} ${s.unit} · ${td ? td.n : 0}/${pl.n}×` : td && td.n ? `${rsQ(s, td.q)} · ${td.n}×` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Od początku', 'С начала', 'Since the start'), gain == null ? '—' : rsD(gain)]];
   const seg = [['both', L('Razem', 'Вместе', 'Together')], ['food', L('Karma', 'Корм', 'Food')], ['mass', L('Masa', 'Вес', 'Weight')]].map(([k, l]) => `<button data-rs="mode" data-v="${k}" aria-pressed="${mode === k}">${l}</button>`).join('');
-  return rsSec('chart', L('Wykresy', 'Графики', 'Charts'), '', `<section class="rsplot"><div class="bl-seg three">${seg}</div>${rsLegend(s, mode, rsAvgOf(p, s))}${rsChart(p, s, mode, pick && pick.no)}${pick ? `<p class="rsread">${rsRead(rsDayText(s, pick, p))}${mode !== 'food' && rsAvgTx(s, rsAvgOf(p, s), pick.no) ? `<small>${esc(rsAvgTx(s, rsAvgOf(p, s), pick.no))}</small>` : ''}</p>` : ''}${mode !== 'food' ? rsAvgTog(p, s) : ''}</section>`);
-}
-function rsDaysSection(s, p, days) {
   const foods = rsFoods(s.id), fn = id => foods.length > 1 ? (foods.find(f => f.id === id) || {}).name || '' : '';
   const rows = days.slice().reverse().map(d => { const op = st.rsOpen === p.id + d.no;
     return `<button class="rsrow" data-rs="day" data-v="${d.no}" aria-expanded="${op}"><span><b>${d.no}</b><small>${fDate(rsMs(d.date))}</small></span><span>${d.n ? `${esc(rsQ(s, d.q))}<small>${d.n}×</small>` : '—'}${(x => x ? `<small>${esc(rsPlanTx(s, x))}</small>` : '')(rsPlan(p, d.no))}</span><span>${esc(rsG(d.w))}${rsConfTx(d.c) ? `<small>${rsConfTx(d.c)}</small>` : ''}${d.dw != null ? `<small class="${d.dw > 0 ? 'up' : d.dw < 0 ? 'down' : ''}">${esc(rsD(d.dw))}</small>` : ''}</span>${ic('chev', 14, 2.6)}</button>`
       + (op ? `<div class="rsents">${d.list.map(e => `<button ${rsCanEdit(e) ? `data-rs="edit" data-v="${e.id}"` : 'disabled'}><time>${esc(fTime(rsT(e)))}</time><span>${e.given != null ? esc(rsQ(s, Number(e.given))) : ''}${fn(e.food_id) && e.given != null ? `<small>${esc(fn(e.food_id))}</small>` : ''}</span><span>${e.weight_g != null ? esc(rsG(Number(e.weight_g))) + (rsConfTx(rsConf(e)) ? `<small>${rsConfTx(rsConf(e))}</small>` : '') : ''}</span>${rsCanEdit(e) ? ic('pen', 14) : '<i></i>'}${(e.note || '').trim() || rsEPhotos(e).length ? `<small class="rsnt">${esc((e.note || '').trim())}${rsEPhotos(e).length ? ` <span>${ic('cam', 13)} ${rsEPhotos(e).length}</span>` : ''}</small>` : ''}</button>`).join('')}</div>` : ''); }).join('');
-  return rsSec('days', L('Dzień po dniu', 'По дням', 'Day by day'), rsCount(days.length), `${rows ? `<section class="rstab"><div class="rsrow rshead"><span>${rsDayW()}</span><span>${L('Karma', 'Корм', 'Food')}</span><span>${L('Masa', 'Вес', 'Weight')}</span><i></i></div>${rows}</section>` : `<p class="empty">${L('Brak zapisów', 'Записей пока нет', 'No entries yet')}</p>`}`);
-}
-function rsFoodSection(s) {
-  const F = rsFoods(s.id);
-  return rsSec('food', L('Karma', 'Корм', 'Food'), `${canWrite() ? `<button class="secadd" data-rs="food" data-v="${s.id}">${ic('plus', 15)}${L('Dodaj', 'Добавить', 'Add')}</button>` : rsCount(F.length)}`, `<div class="stack">${F.map(f => rsFoodCard(s, f)).join('') || `<p class="empty">${L('Nie opisano karmy', 'Корм не описан', 'No food described')}</p>`}</div>`);
-}
-function rsAnimalPart(s, p) {
-  const days = rsDays(p), w = canWrite() && s.status !== 'done', a = anById(p.animal_id);
-  const tno = rsNoOf(p, Date.now()), td = days.find(d => d.no === tno), wd = days.filter(d => d.w != null), lw = rsEntries(p).filter(e => e.weight_g != null).pop(), gain = lw && wd.length ? Number(lw.weight_g) - wd[0].w : null;
-  const last = days[days.length - 1], pl = rsPlan(p, tno);
-  const facts = s.status === 'done'
-    ? [[L('Dni', 'Дни', 'Days'), last ? `${days[0].no}–${last.no}` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Zmiana masy', 'Изменение веса', 'Weight change'), gain == null ? '—' : rsD(gain)], [L('Karmienia', 'Кормления', 'Feedings'), days.reduce((n, d) => n + d.n, 0)]]
-    : [[L('Dziś', 'Сегодня', 'Today'), `${rsDayW().toLowerCase()} ${tno}`], [L('Zjedzone dziś', 'Съедено сегодня', 'Eaten today'), pl ? `${rsNum(td ? td.q || 0 : 0)}${pl.q == null ? '' : ' / ' + rsNum(pl.q)} ${s.unit} · ${td ? td.n : 0}/${pl.n}×` : td && td.n ? `${rsQ(s, td.q)} · ${td.n}×` : '—'], [L('Ostatnia masa', 'Последний вес', 'Last weight'), lw ? rsG(lw.weight_g) : '—'], [L('Od początku', 'С начала', 'Since the start'), gain == null ? '—' : rsD(gain)]];
   return `${a ? `<button class="bl-whochip rswho" data-ani="${a.id}"><span class="bl-av">${esc(anInit(a))}</span><span><b>${esc(anLine(a))}</b><small>${L('od dnia', 'с дня', 'from day')} ${rsN0(p)} · ${fDay(rsMs(p.day1))}</small></span><em>${ic('chev', 18)}</em></button>` : `<p class="note"><b>${esc(rsPName(p))}</b> · ${L('od dnia', 'с дня', 'from day')} ${rsN0(p)}, ${fDay(rsMs(p.day1))}</p>`}
   <dl class="bl-facts">${facts.map(([x, y]) => `<div><dt>${x}</dt><dd>${esc(y)}</dd></div>`).join('')}</dl>
   ${w ? `<button class="bl-btn addrec" data-rs="add" data-v="${s.id}">${ic('plus', 20, 2.6)}${L('Dodaj karmienie / masę', 'Добавить кормление / вес', 'Add feeding / weight')}</button>` : ''}
   ${typeof rspSection === 'function' ? rspSection(s, p) : ''}
-  ${rsPlotSection(s,p,days)}
+  ${rsSec('chart', L('Wykresy', 'Графики', 'Charts'), '', `<section class="rsplot"><div class="bl-seg three">${seg}</div>${rsLegend(s, mode, rsAvgOf(p, s))}${rsChart(p, s, mode, pick && pick.no)}${pick ? `<p class="rsread">${rsRead(rsDayText(s, pick, p))}${mode !== 'food' && rsAvgTx(s, rsAvgOf(p, s), pick.no) ? `<small>${esc(rsAvgTx(s, rsAvgOf(p, s), pick.no))}</small>` : ''}</p>` : ''}${mode !== 'food' ? rsAvgTog(p, s) : ''}</section>`)}
   ${rsNotes(s, p)}
-  ${rsDaysSection(s,p,days)}`;
+  ${rsSec('days', L('Dzień po dniu', 'По дням', 'Day by day'), rsCount(days.length), `${rows ? `<section class="rstab"><div class="rsrow rshead"><span>${rsDayW()}</span><span>${L('Karma', 'Корм', 'Food')}</span><span>${L('Masa', 'Вес', 'Weight')}</span><i></i></div>${rows}</section>` : `<p class="empty">${L('Brak zapisów', 'Записей пока нет', 'No entries yet')}</p>`}`)}`;
 }
-// Fixed mobile study menu. The full card is still available via the info button and on desktop.
-Object.assign(BirdLog.icons, {
-  rsInfo: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/>',
-  rsFeed: '<path d="M2 12h19a9.6 9.6 0 0 1-19 0ZM5 12a3 3 0 0 1 3-3 3 3 0 0 1 6 0q3 0 3 3m2-10v6m-3-3h6"/>',
-  rsGraph: '<path d="M3 3v18h18M6 15l5-6 5 3 5-8"/><circle cx="11" cy="9" r="1.2"/><circle cx="16" cy="12" r="1.2"/><circle cx="21" cy="4" r="1.2"/>',
-  rsPlan: '<path d="M10 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4M3 9h17M8 2v4m7-4v4M7 13h1m-1 3h1"/><circle cx="17" cy="17" r="5"/><path d="M17 14.5V17h2"/>',
-  rsChats: '<path d="M6 4h6a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4H9l-4 3v-3a4 4 0 0 1-3-4V8a4 4 0 0 1 4-4Zm10 5h2a4 4 0 0 1 4 4v2q0 3-3 4v3l-4-3h-3q-3 0-4-3"/>',
-  rsDays: '<rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4m8-4v4M8 10h8m-8 4h8m-8 4h4"/>',
-  rsFood: '<path d="M3 21 17 7M7 17Q1 17 3 10q5 1 4 7Zm4-4Q5 13 7 6q5 1 4 7Zm4-4q-1-6 6-7 0 7-6 7Zm-4 4q6-2 7 4-6 2-7-4Zm-4 4q6-2 7 4-6 2-7-4Z"/>',
-  rsScale: '<path d="M3 3h18q-1 6-9 6T3 3Zm9 6v2m-5 0h10q2 0 3 9l-1 1H5l-1-1q1-9 3-9Z"/><path d="m12 17 3-3"/><circle cx="12" cy="17" r="1"/>',
-  rsCopy: '<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16q-3 0-3-3V5q0-3 3-3h8q3 0 3 3m-5 10h7m-3-3 3 3-3 3"/>',
-  rsPortion: '<path d="M3 7h18Q19 13 12 13T3 7Zm3 0q1-4 4-3 3-4 6 0 3 0 3 3M7 14h10l3 7H4Z"/><circle cx="12" cy="17.5" r="1.3"/>'
-});
-const rsPlanTitle = () => L('Plan karmienia', 'План кормлений', 'Feeding plan');
-function rsTile(action, icon, color, label, next = false) {
-  return `<button class="rs-tile" ${action} style="--disc:${color}"><span>${ic(icon, 44, 1.9)}</span><b>${label}</b>${next ? ic('chev', 17, 3) : ''}</button>`;
-}
-function rsMenu(s, p, a, plan) {
-  const write = canWrite() && s.status !== 'done', page = k => `data-rs="page" data-v="${k}"`;
-  const planColor = '#bd5d18';
-  if (plan) {
-    const canCopy = write && rspSources(s,p).some(x => x.day_from <= ymd(Date.now()));
-    return [
-      rsTile(page('plan'), 'rsPlan', planColor, L('Harmonogram', 'Расписание', 'Schedule')),
-      write && rsTile('data-rsp="change"', 'pen', '#2668a6', L('Zmień plan', 'Изменить план', 'Edit plan')),
-      write && rsTile('data-rsp="tomorrow"' + (canCopy ? '' : ' disabled'), 'rsCopy', '#20796f', L('Kopiuj na jutro', 'Скопировать на завтра', 'Copy to tomorrow')),
-      write && rsTile('data-rsp="portion"', 'rsPortion', '#783889', L('Ilość karmy', 'Количество корма', 'Food amount'))
-    ].filter(Boolean).join('');
-  }
-  return [
-    write && rsTile(`data-rs="add" data-v="${s.id}"`, 'rsFeed', '#206b42', L('Dodaj karmienie', 'Добавить кормление', 'Add feeding')),
-    rsTile(page('chart'), 'rsGraph', '#2668a6', L('Wykresy', 'Графики', 'Charts')),
-    rsTile(page(write ? 'planmenu' : 'plan'), 'rsPlan', planColor, rsPlanTitle(), write),
-    rsTile(page('notes'), 'rsChats', '#793d88', L('Komentarze', 'Комментарии', 'Comments')),
-    rsTile(page('days'), 'rsDays', '#227970', L('Dzień po dniu', 'По дням', 'Day by day')),
-    rsTile(page('food'), 'rsFood', '#a4740a', L('Karma', 'Корм', 'Food')),
-    write && rsTile('data-rs="weigh"', 'rsScale', '#af3257', L('Ważenie', 'Взвешивание', 'Weighing')),
-    a && rsTile(`data-ani="${a.id}"`, 'bird', '#517d19', L('Karta ptaka', 'Карточка птицы', 'Bird card'))
-  ].filter(Boolean).join('');
-}
-function rsMobileCard(s, p, parts) {
-  const view = st.rsView, plan = view === 'planmenu', a = anById(p.animal_id);
-  const study = L('Do badania', 'К исследованию', 'Back to study'), info = L('Szczegóły badania', 'Об исследовании', 'Study details');
-  const label = !view ? L('Badania', 'Исследования', 'Research') : ['change','portion','tomorrow'].includes(view) ? rsPlanTitle() : study;
-  const actions = (!view || plan ? `<button class="bl-x" data-rs="page" data-v="plan" aria-label="${L('Harmonogram i przypomnienia', 'Расписание и напоминания', 'Schedule and reminders')}">${ic('bell', 21)}</button>` : '') +
-    `<button class="bl-x" data-rs="page" data-v="overview" aria-label="${info}">${ic('rsInfo', 23)}</button>` +
-    (canWrite() ? `<button class="bl-x" data-rs="form" data-v="${s.id}" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 21)}</button>` : '');
-  const who = parts.length > 1 ? `<select class="rs-part" aria-label="${L('Uczestnik', 'Участник', 'Participant')}">${parts.map(x => `<option value="${x.id}" ${x === p ? 'selected' : ''}>${esc(rsPName(x))}</option>`).join('')}</select>`
-    : `<button class="rs-animal" ${a ? `data-ani="${a.id}"` : 'disabled'}><span class="bl-av">${a ? esc(anInit(a)) : ic('bird')}</span><b>${esc(rsPName(p))}</b></button>`;
-  const header = topbar(label, actions) + `<div class="rs-ident"><h1 title="${esc(s.name)}">${plan ? rsPlanTitle() : esc(s.name)}</h1>${who}</div>`;
-  if (!view || plan) return `<div class="cardscr rs-mobile">${header}<div class="rs-deck"><div class="rs-tiles">${rsMenu(s,p,a,plan)}</div>
-    ${plan ? `<button class="rs-return" data-back="1">${ic('back', 26, 2.6)}${L('Do menu badania', 'К меню исследования', 'Back to study menu')}</button>` : ''}</div></div>`;
-  let body;
-  switch (view) {
-    case 'food': body = rsFoodSection(s); break;
-    case 'notes': body = rsNotes(s,p); break;
-    case 'chart': body = rsPlotSection(s,p,rsDays(p)); break;
-    case 'days': body = rsDaysSection(s,p,rsDays(p)); break;
-    case 'plan': body = rspSection(s,p); break;
-    default: body = rspChoose(s,p,view);
-  }
-  return `<div class="cardscr rscs g-obs rs-detail">${header}<div class="scroll">${body || `<p class="empty">${L('Brak wpisów', 'Нет записей', 'No entries')}</p>`}</div></div>`;
-}
-
 function rsCard() {
   const s = rsBy(st.rsId), title = L('Badania', 'Исследования', 'Research'); if (!s) return `<div class="cardscr">${topbar(title)}<div class="scroll"><p class="empty">${L('Badanie usunięte', 'Исследование удалено', 'Study deleted')}</p></div></div>`;
-  const T = RS_TYPES[s.kind] || RS_TYPES.feeding, P = rsParts(s.id), p = rsCur(s), done = s.status === 'done';
-  if (p && !isPC() && st.rsView !== 'overview') return rsMobileCard(s, p, P);
-  return `<div class="cardscr rscs g-obs">${topbar(!isPC() && st.rsView === 'overview' ? L('Do badania', 'К исследованию', 'Back to study') : title, `<button class="bl-x" data-rs="pdf" aria-label="${L('Raport PDF', 'PDF-отчёт', 'PDF report')}">${ic('pdf', 18)}</button>${canWrite() ? `<button class="bl-x" data-rs="form" data-v="${s.id}" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : ''}`)}
+  const T = RS_TYPES[s.kind] || RS_TYPES.feeding, P = rsParts(s.id), p = rsCur(s), F = rsFoods(s.id), done = s.status === 'done';
+  return `<div class="cardscr rscs g-obs">${topbar(title, `<button class="bl-x" data-rs="pdf" aria-label="${L('Raport PDF', 'PDF-отчёт', 'PDF report')}">${ic('pdf', 18)}</button>${canWrite() ? `<button class="bl-x" data-rs="form" data-v="${s.id}" aria-label="${L('Edytuj', 'Редактировать', 'Edit')}">${ic('pen', 18)}</button>` : ''}`)}
   <div class="scroll"><div class="ahero"><span class="bl-av big g-obs">${ic(T.icon, 32)}</span><div><h1>${esc(s.name)}</h1><p class="sfx">${esc(T.n())} ${deptBadge(s.department)}</p><p class="lat">${done ? L('zakończone', 'завершено', 'finished') + (s.ended ? ' ' + fDay(rsMs(s.ended)) : '') : L('w toku', 'идёт', 'in progress')}</p></div></div>
   ${s.note ? `<div class="note rsnote">${esc(s.note)}</div>` : ''}
   ${P.length > 1 ? `<div class="sec"><span>${L('Uczestnicy', 'Участники', 'Participants')}</span><span>${P.length}</span></div><div class="bl-chips rschips">${P.map(x => { const a = anById(x.animal_id), n = a ? suffix(a) || anTitle(a) : x.animal_name; return `<button class="bl-chip phrase" data-rs="who" data-v="${x.animal_id || ''}" aria-pressed="${x === p}">${esc(n)}</button>`; }).join('')}</div>` : ''}
   ${p ? rsAnimalPart(s, p) : `<p class="empty">${L('Brak zwierząt w badaniu', 'В исследовании нет животных', 'No animals in the study')}</p>`}
-  ${rsFoodSection(s)}
+  ${rsSec('food', L('Karma', 'Корм', 'Food'), `${canWrite() ? `<button class="secadd" data-rs="food" data-v="${s.id}">${ic('plus', 15)}${L('Dodaj', 'Добавить', 'Add')}</button>` : rsCount(F.length)}`, `<div class="stack">${F.map(f => rsFoodCard(s, f)).join('') || `<p class="empty">${L('Nie opisano karmy', 'Корм не описан', 'No food described')}</p>`}</div>`)}
   ${canWrite() ? `<button class="bl-btn wide rsend" data-rs="end">${done ? L('Wznów badanie', 'Возобновить исследование', 'Resume the study') : L('Zakończ badanie', 'Завершить исследование', 'Finish the study')}</button>` : ''}</div></div>`;
 }
 
@@ -410,15 +331,14 @@ function rsEntrySheet() {
   const f = st.rse, s = f && rsBy(f.sid); if (!s) return '';
   const F = rsFoods(s.id), cur = F.find(x => x.id === f.food), T = [L('Data', 'Дата', 'Date'), L('Godzina', 'Время', 'Time'), `${L('Karma', 'Корм', 'Food')} (${s.unit})`, `${L('Masa', 'Вес', 'Weight')} (g)`];
   // one animal at first (the one that is open); the others of the study are added with a tap (owner, 25.12.2026)
-  if (f.weigh) T.splice(2, 1);
   const all = f.edit ? [] : rsParts(s.id).filter(p => f.rows[p.id] || !p.animal_id || (anById(p.animal_id) || {}).status !== 'out');
-  const who = all.length > 1 ? `<section class="arrcard">${fld(f.weigh ? L('Kogo ważymy', 'Кого взвешиваем', 'Whom to weigh') : L('Kogo karmimy', 'Кого кормим', 'Whom to feed'), `<div class="bl-chips rschips">${all.map(p => `<button class="bl-chip phrase" data-rs="epart" data-v="${p.id}" aria-pressed="${!!f.rows[p.id]}">${esc(rsPName(p))}</button>`).join('')}</div>`)}</section>` : '';
+  const who = all.length > 1 ? `<section class="arrcard">${fld(L('Kogo karmimy', 'Кого кормим', 'Whom to feed'), `<div class="bl-chips rschips">${all.map(p => `<button class="bl-chip phrase" data-rs="epart" data-v="${p.id}" aria-pressed="${!!f.rows[p.id]}">${esc(rsPName(p))}</button>`).join('')}</div>`)}</section>` : '';
   const blocks = Object.entries(f.rows).map(([pid, rows]) => { const p = rsPart(pid); if (!p) return '';
-    return `<section class="wg-block rsblock"><b>${esc(rsPName(p))}</b><div class="rsline wg-label${f.nt ? ' nt' : f.weigh ? ' rs-mass' : ''}">${T.slice(0, f.nt ? 2 : 4).map(x => `<span>${x}</span>`).join('')}<i></i></div>${rows.map((d, i) => { const k = `data-owner="${pid}" data-index="${i}"`, lab = esc(rsPName(p) + ' · ' + (i + 1)), no = rsNoOf(p, rsMs(d.date));
-      return `<div class="rsline${f.nt ? ' nt' : f.weigh ? ' rs-mass' : ''}"><button data-rsdate="date" ${k} aria-label="${T[0]} · ${lab}">${esc(d.date.split('-').reverse().slice(0, 2).join('.'))}<small>${L('dz.', 'д.', 'd.')} ${no}</small></button><input inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="rst${pid}${i}" data-rsc="time" ${k} value="${esc(d.time)}" aria-label="${T[1]} · ${lab}">${f.nt || f.weigh ? '' : `<input inputmode="decimal" autocomplete="off" id="rsg${pid}${i}" data-rsc="given" ${k} value="${esc(d.given)}" aria-label="${T[2]} · ${lab}">`}${f.nt ? '' : `<input inputmode="decimal" autocomplete="off" id="rsw${pid}${i}" data-rsc="weight" ${k} value="${esc(d.weight)}" placeholder="—" aria-label="${T[f.weigh ? 2 : 3]} · ${lab}">`}${rows.length > 1 ? `<button class="wg-remove" data-rs="rowdel" data-v="${pid}|${i}" aria-label="${L('Usuń wiersz', 'Убрать строку', 'Remove row')} · ${lab}">${ic('x', 16)}</button>` : '<i></i>'}</div><div class="rsconf" id="rsk${pid}${i}" ${d.weight.trim() ? '' : 'hidden'}><span>${L('Wiarygodność ważenia', 'Достоверность взвешивания', 'Reliability of the weighing')}</span><div class="bl-seg three">${[3, 2, 1].map(c => `<button data-rs="conf" data-v="${pid}|${i}|${c}" aria-pressed="${d.conf === c}">${RS_CONF[c].n()}</button>`).join('')}</div></div>${rsNoteEdit(f, d, pid, i)}<div hidden></div>`; }).join('')}
+    return `<section class="wg-block rsblock"><b>${esc(rsPName(p))}</b><div class="rsline wg-label${f.nt ? ' nt' : ''}">${T.slice(0, f.nt ? 2 : 4).map(x => `<span>${x}</span>`).join('')}<i></i></div>${rows.map((d, i) => { const k = `data-owner="${pid}" data-index="${i}"`, lab = esc(rsPName(p) + ' · ' + (i + 1)), no = rsNoOf(p, rsMs(d.date));
+      return `<div class="rsline${f.nt ? ' nt' : ''}"><button data-rsdate="date" ${k} aria-label="${T[0]} · ${lab}">${esc(d.date.split('-').reverse().slice(0, 2).join('.'))}<small>${L('dz.', 'д.', 'd.')} ${no}</small></button><input inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" id="rst${pid}${i}" data-rsc="time" ${k} value="${esc(d.time)}" aria-label="${T[1]} · ${lab}">${f.nt ? '' : `<input inputmode="decimal" autocomplete="off" id="rsg${pid}${i}" data-rsc="given" ${k} value="${esc(d.given)}" aria-label="${T[2]} · ${lab}"><input inputmode="decimal" autocomplete="off" id="rsw${pid}${i}" data-rsc="weight" ${k} value="${esc(d.weight)}" placeholder="—" aria-label="${T[3]} · ${lab}">`}${rows.length > 1 ? `<button class="wg-remove" data-rs="rowdel" data-v="${pid}|${i}" aria-label="${L('Usuń wiersz', 'Убрать строку', 'Remove row')} · ${lab}">${ic('x', 16)}</button>` : '<i></i>'}</div><div class="rsconf" id="rsk${pid}${i}" ${d.weight.trim() ? '' : 'hidden'}><span>${L('Wiarygodność ważenia', 'Достоверность взвешивания', 'Reliability of the weighing')}</span><div class="bl-seg three">${[3, 2, 1].map(c => `<button data-rs="conf" data-v="${pid}|${i}|${c}" aria-pressed="${d.conf === c}">${RS_CONF[c].n()}</button>`).join('')}</div></div>${rsNoteEdit(f, d, pid, i)}<div hidden></div>`; }).join('')}
     ${f.edit || f.nt ? '' : `<button class="wg-more" data-rs="rowadd" data-v="${pid}">${ic('plus', 16)}${L('Dodaj wiersz', 'Добавить строку', 'Add row')}</button>`}</section>`; }).join('');
-  return `<div class="scrim" data-rs="close"></div><div class="bl-sheet full g-obs rssheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic(f.nt ? 'cam' : f.weigh ? 'rsScale' : 'bowl', 20)}${f.weigh ? L('Ważenie', 'Взвешивание', 'Weighing') : f.nt ? L('Komentarz i zdjęcia', 'Комментарий и фото', 'Comment and photos') : L('Karmienie i masa', 'Кормление и вес', 'Feeding and weight')}${f.slot ? ' · ' + f.slot : ''}</h3><button class="bl-x" data-rs="close" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody" data-noframe>
-  ${F.length && !f.nt && !f.weigh ? `<section class="arrcard">${fld(L('Karma', 'Корм', 'Food'), F.length > 1 ? `<div class="bl-chips rschips">${F.map(x => `<button class="bl-chip phrase" data-rs="efood" data-v="${x.id}" aria-pressed="${x.id === f.food}">${esc(x.name)}</button>`).join('')}</div>` : `<b>${esc(F[0].name)}</b>`)}${cur && rsMix(cur) ? `<p class="tip">${esc(rsMix(cur))}</p>` : ''}</section>` : ''}
+  return `<div class="scrim" data-rs="close"></div><div class="bl-sheet full g-obs rssheet" role="dialog"><div class="grip"></div><div class="head"><h3>${ic(f.nt ? 'cam' : 'bowl', 20)}${f.nt ? L('Komentarz i zdjęcia', 'Комментарий и фото', 'Comment and photos') : L('Karmienie i masa', 'Кормление и вес', 'Feeding and weight')}${f.slot ? ' · ' + f.slot : ''}</h3><button class="bl-x" data-rs="close" aria-label="${L('Zamknij', 'Закрыть', 'Close')}">${ic('x', 18)}</button></div><div class="shbody"><div class="formbody" data-noframe>
+  ${F.length && !f.nt ? `<section class="arrcard">${fld(L('Karma', 'Корм', 'Food'), F.length > 1 ? `<div class="bl-chips rschips">${F.map(x => `<button class="bl-chip phrase" data-rs="efood" data-v="${x.id}" aria-pressed="${x.id === f.food}">${esc(x.name)}</button>`).join('')}</div>` : `<b>${esc(F[0].name)}</b>`)}${cur && rsMix(cur) ? `<p class="tip">${esc(rsMix(cur))}</p>` : ''}</section>` : ''}
   ${who}
   <section class="arrcard wgcard">${blocks}${f.nt ? '' : `<small class="tip">${L('Masę można wpisać tylko wtedy, gdy była ważona. Samo ważenie bez karmienia też można zapisać.', 'Вес пиши, только если взвешивали. Можно записать и одно взвешивание без кормления.', 'Fill in the weight only when weighed. A weighing without feeding can be saved too.')}</small><small class="tip">${L('Wysoka: rano, na czczo. Niska: w ciągu dnia, po karmieniu. Im wyższa, tym mocniej ważenie liczy się w średniej gatunku.', 'Высокая — утром натощак, низкая — днём после кормления. Чем выше, тем сильнее взвешивание влияет на среднее по виду.', 'High: in the morning, before food. Low: in the day, after feeding. The higher it is, the more the weighing counts in the species average.')}</small>`}</section>
   ${f.err ? `<p class="err" id="ferr" role="alert">${esc(f.err)}</p>` : ''}</div>
@@ -435,11 +355,11 @@ function rsEntryRows(f) {
       if (!Number.isFinite(+at) || +at > Date.now() + 60000) throw Error(lab + L('data z przyszłości', 'дата в будущем', 'the date is in the future'));
       if (d.date < p.day1) throw Error(lab + L('przed pierwszym dniem badania', 'раньше первого дня исследования', 'before the first day of the study'));
       if (Number.isNaN(q) || q > 100000) throw Error(lab + L('sprawdź ilość karmy', 'проверь количество корма', 'check the amount of food'));
-      if ((f.weigh && w == null) || Number.isNaN(w) || w === 0 || w > 1000000) throw Error(lab + L('sprawdź masę', 'проверь вес', 'check the weight'));
+      if (Number.isNaN(w) || w === 0 || w > 1000000) throw Error(lab + L('sprawdź masę', 'проверь вес', 'check the weight'));
       const k = pid + d.date + time; if (seen.has(k)) throw Error(lab + L('powtórzona godzina', 'время повторяется', 'repeated time')); seen.add(k);
       out.push({participant_id: pid, food_id: q == null ? null : f.food, at: at.toISOString(), given: q, weight_g: w, weight_conf: w == null ? null : d.conf, slot: q == null ? null : d.slot || null, note: note || (q == null && w == null ? '' : null), files: d.files, study_id: s.id, department: s.department});
     } }
-  if (!out.length) throw Error(f.weigh ? L('Wpisz masę', 'Впиши вес', 'Enter the weight') : f.nt ? L('Wpisz komentarz albo dodaj zdjęcie', 'Впиши комментарий или добавь фото', 'Write a comment or add a photo') : L('Wpisz karmę albo masę', 'Впиши корм или вес', 'Enter the food or the weight'));
+  if (!out.length) throw Error(f.nt ? L('Wpisz komentarz albo dodaj zdjęcie', 'Впиши комментарий или добавь фото', 'Write a comment or add a photo') : L('Wpisz karmę albo masę', 'Впиши корм или вес', 'Enter the food or the weight'));
   return out;
 }
 async function rsSaveEntry() {
@@ -492,8 +412,8 @@ async function rsClose() {
 }
 if (typeof PC_DET !== 'undefined') PC_DET.push('rscard');
 addEventListener('DOMContentLoaded', () => { // NAVK, go and currentScreen come from main.js; pc.js has wrapped currentScreen already
-  NAVK.push('rsId', 'rsView', 'rsAni');
-  const _go = go; go = function (o) { if (o && o.scr) { o = {rsView: '', ...o}; st.rsf = st.rse = null; st.rsPh = ''; if (o.scr !== st.scr || (o.rsId && o.rsId !== st.rsId)) { st.rsPick = null; st.rsOpen = null; } } return _go(o); };
+  NAVK.push('rsId');
+  const _go = go; go = function (o) { if (o && o.scr) { st.rsf = st.rse = null; st.rsPh = ''; if (o.scr !== st.scr || (o.rsId && o.rsId !== st.rsId)) { st.rsPick = null; st.rsOpen = null; } } return _go(o); };
   const _scr = currentScreen; currentScreen = function () {
     if (rsOn && !PC_NAV.some(x => x[0] === 'studies')) PC_NAV.splice(PC_NAV.length - 1, 0, ['studies', 'flask', () => L('Badania', 'Исследо­вания', 'Research')]);
     return _scr() + rsFormSheet() + rsEntrySheet() + rsViewer();
@@ -514,13 +434,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('focusout', e => { const t = e.target, d = t.dataset || {}; if (d.rsc !== 'time' || !st.rse || !st.rse.rows[d.owner]) return; const v = rsTime(t.value), x = st.rse.rows[d.owner][d.index]; if (v && x) t.value = x.time = v; });
 document.addEventListener('change', e => {
-  const t = e.target;
-  if (t.matches('.rs-part')) {
-    const p = rsPart(t.value); if (!p || p.study_id !== st.rsId) return;
-    st.rsAni = p.animal_id; st.rsPick = st.rsOpen = null;
-    history.replaceState({v2: 1, nav: navOf()}, ''); return render();
-  }
-  if (t.dataset && t.dataset.rsefile != null && st.rse) { const [p, i] = t.dataset.rsefile.split('|'); for (const file of t.files) st.rse.rows[p][i].files.push({file, url: URL.createObjectURL(file)}); return render(); }
+  const t = e.target; if (t.dataset && t.dataset.rsefile != null && st.rse) { const [p, i] = t.dataset.rsefile.split('|'); for (const file of t.files) st.rse.rows[p][i].files.push({file, url: URL.createObjectURL(file)}); return render(); }
   if (!t.dataset || t.dataset.rsfile == null || !st.rsf) return;
   for (const file of t.files) st.rsf.foods[t.dataset.rsfile].files.push({file, url: URL.createObjectURL(file)}); render();
 });
@@ -532,7 +446,6 @@ document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-rs]'); if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const c = b.dataset.rs, v = b.dataset.v, f = st.rsf, n = st.rse, s = rsBy(st.rsId);
-  if (c === 'page' && s) return go({rsView: v});
   if (c === 'open') { st.rsAni = null; return go({scr: 'rscard', rsId: v}); }
   if (c === 'openA') { const [id, a] = v.split('|'); st.rsAni = a; return go({scr: 'rscard', rsId: id}); }
   if (c === 'fold') { store.set(rsFoldKey(), rsFoldOpen() ? '0' : '1'); return render(); }
@@ -549,12 +462,7 @@ document.addEventListener('click', async e => {
   if (!canWrite()) return;
   if (c === 'new') { rsOpenForm(); return render(); }
   if (c === 'form' || c === 'food') { rsOpenForm(v, c === 'food'); render(); if (c === 'food') { const i = document.getElementById('rsfn' + (st.rsf.foods.length - 1)); if (i) { i.scrollIntoView({block: 'center'}); i.focus({preventScroll: true}); } } return; }
-  if (c === 'add' || c === 'weigh') {
-    const study = c === 'weigh' ? s : rsBy(v);
-    if (!study || study.status === 'done') return;
-    const p = rsCur(study); rsOpenEntry(study.id, p && p.id);
-    st.rse.weigh = c === 'weigh'; return render();
-  }
+  if (c === 'add') { const p = rsCur(rsBy(v)); rsOpenEntry(v, p && p.id); return render(); }
   if (c === 'note' || c === 'food') store.set(rsShutKey(c === 'note' ? 'notes' : 'food'), '1'); // what is being added will be seen
   if (c === 'note') { const p = rsPart(v); if (p) rsOpenEntry(p.study_id, p.id, null, null, 1); render(); const i = document.getElementById('rsn' + v + '0'); if (i) i.focus({preventScroll: true}); return; }
   if (c === 'addA') { const [id, p] = v.split('|'); rsOpenEntry(id, p); return render(); }

@@ -14,7 +14,6 @@ with sync_playwright() as pw:
       __mock.db.study_foods.push({id: uuid(), study_id: S, ...own, name: 'Mix', dry_g: 10, water_ml: 30, note: '', sort: 0});
       for (const a of A) __mock.db.study_animals.push({id: uuid(), study_id: S, ...own, animal_id: a.id, animal_name: a.name, day1: ymd(Date.now() - 5 * DAY), day1_no: 1});
       for (const t of ['studies', 'study_foods', 'study_animals', 'study_entries', 'study_plans']) await LOAD[t](); go({scr: 'rscard', rsId: S}); }"""); p.wait_for_timeout(300)
-    click(p, '[data-rs=page][data-v=overview]')
     sid = p.evaluate("D.rs[0].id"); assert 'Ustaw godziny' in p.inner_text('.cardscr')
     rsp(p, 'new'); rsp(p, 'save'); assert p.inner_text('#ferr')
     # a tap on an hour adds it, a second tap takes it away; minutes — in the time's own field; one more time in the same hour
@@ -45,7 +44,6 @@ with sync_playwright() as pw:
     assert S(0) == ['07:00+', '10:30', '12:00+', '14:00', '18:00'], S(0)
     # the push link; editing and removing; a finished study is silent
     p.evaluate("id => ntfOpen('rs', id)", sid); p.wait_for_timeout(200); assert p.evaluate("st.scr") == 'rscard' and p.evaluate("id => ntfLink('./?n=rs:' + id)[0]", sid) == 'rs'
-    click(p, '[data-rs=page][data-v=overview]')
     rsp(p, 'edit', p.evaluate("D.rsp.find(x => x.day_to).id")); rsp(p, 'del'); click(p, '.cfbox [data-cf=yes]', t=500); assert len(p.evaluate("__mock.db.study_plans")) == 1
     # a portion for each feeding; a running plan keeps its past days: it ends yesterday, the changed one goes on from today
     clock(8, 0, 2); p.evaluate("render()"); rsp(p, 'edit', p.evaluate("D.rsp[0].id")); rsp(p, 'each', '1'); assert p.input_value('#rspa1') == '8,5'
