@@ -38,3 +38,27 @@ console.table(res);
 const need = {author: {sees: 1, changes: '-', deletes: '-', done: true}, guest: {sees: 1, changes: 0, deletes: 0, done: true}, admin: {sees: 0, changes: 0, deletes: 0, done: false}, tester: {sees: 0, changes: 0, deletes: 0, done: false}};
 if (JSON.stringify(res) !== JSON.stringify(need)) { console.error('Private notes: access is not as expected'); process.exit(1); }
 console.log('OK, private notes are closed to everyone else');
+
+// New species groups: validate the migration against the previous definition, then
+// exercise both new values via the real AI API in this disposable database.
+await db.exec("set test.uid = ''");
+const fn = async sig => (await db.query("select pg_get_functiondef($1::regprocedure) as definition", [sig])).rows[0].definition;
+const prevGroups = (await fn('app._ai_species(jsonb)')).replace("not in ('bird','mammal','reptile','amphibian','fish','invertebrate')", "not in ('bird','mammal','reptile','invertebrate')").replace('group: bird, mammal, reptile, amphibian, fish or invertebrate', 'group: bird, mammal, reptile or invertebrate');
+const prevGaps = (await fn('app.ai_ls(text)')).replace("case coalesce(s.info->>'group','bird') when 'bird' then 'incub_days' when 'mammal' then 'gest_days' end", "case when coalesce(s.info->>'group','bird') = 'bird' then 'incub_days' else 'gest_days' end");
+await db.exec(prevGroups);
+await db.exec(prevGaps);
+const groupsMigration = readFileSync(new URL('../supabase/migrations/20261230_amphibian_fish_groups.sql', import.meta.url), 'utf8');
+await db.exec(groupsMigration);
+await db.exec(groupsMigration); // safe to run again
+const inputs = [{latin:'Test Amphibian',group:'amphibian'}, {latin:'Test Fish',group:'fish'}];
+const groups = (await db.query('select app.ai_species($1::jsonb) as result', [JSON.stringify(inputs)])).rows[0].result;
+if (groups.saved !== true || groups.added.length !== 2 || groups.errors.length !== 0) throw Error(JSON.stringify(groups));
+const invalid = (await db.query('select app.ai_species($1::jsonb) as result', [JSON.stringify({latin:'Test Invalid',group:'unknown'})])).rows[0].result;
+if (invalid.saved !== false || invalid.errors.length !== 1) throw Error(JSON.stringify(invalid));
+const stored = (await db.query("select latin, info->>'group' as grp from public.species where latin like 'Test %' order by latin")).rows;
+if (JSON.stringify(stored) !== JSON.stringify([{latin:'Test Amphibian',grp:'amphibian'}, {latin:'Test Fish',grp:'fish'}])) throw Error(JSON.stringify(stored));
+const gaps = (await db.query("select app.ai_ls('gaps') as result")).rows[0].result;
+for (const line of gaps.split('\n').filter(l => l.startsWith('Test '))) {
+  if (/gest_days|fledge_days/.test(line)) throw Error(line);
+}
+console.log('OK, amphibian and fish API accepts and persists new groups; invalid group rejected');

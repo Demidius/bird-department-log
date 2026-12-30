@@ -33,7 +33,7 @@
 // 13) Phone bottom bar: the open tab also gets a soft dark patch with blurred edges and a thin frame behind it (besides the green icon).
 // 14) Computer, Species: the tile list takes about 60 % of the width and the species card about 40 % (4 smaller columns);
 //     narrower screens (1000–1399px, e.g. a landscape tablet) — 3 columns, list and card half and half.
-// 15) Species list: filter by animal group (birds, mammals, reptiles, invertebrates; only groups that exist, with counts)
+// 15) Species list: filter by animal group (birds, mammals, reptiles, amphibians, fish, invertebrates; only groups that exist, with counts)
 //     and a switch tiles / list (rows with a round photo, as the animals list); the view is kept on the device (store v2spview).
 // 16) Computer / tablet calendar: the month grid is no taller than about square days (a portrait tablet stretched the cells).
 // 17) Portrait tablet: one panel at a time — the list on the whole screen, a chosen record / animal / species card opens on the whole screen (back returns to the list); the calendar keeps the month on top and the day under it.
@@ -449,7 +449,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>@media (min-width: 1000px)
   + '@media (min-width: 1000px) and (max-width: 1399px) and (min-height: 500px){.pc-list.pc-spw{flex:1 1 0}.pc-det.pc-spd{flex:1 1 0}.pc-spw .stack:has(> [data-sp]){grid-template-columns:repeat(3,minmax(0,1fr))}}</style>');
 
 /* 15) species list: group filter and tiles / list */
-const SPG = () => [['bird', L('Ptaki', 'Птицы', 'Birds')], ['mammal', L('Ssaki', 'Млекопитающие', 'Mammals')], ['reptile', L('Gady', 'Пресмыкающиеся', 'Reptiles')], ['invertebrate', L('Bezkręgowce', 'Беспозвоночные', 'Invertebrates')]];
+const SPG = () => [['bird', L('Ptaki', 'Птицы', 'Birds')], ['mammal', L('Ssaki', 'Млекопитающие', 'Mammals')], ['reptile', L('Gady', 'Пресмыкающиеся', 'Reptiles')], ['amphibian', L('Płazy', 'Земноводные', 'Amphibians')], ['fish', L('Ryby', 'Рыбы', 'Fish')], ['invertebrate', L('Bezkręgowce', 'Беспозвоночные', 'Invertebrates')]];
 const spView = () => store.get('v2spview') === 'list' ? 'list' : 'tiles';
 const _listScreenSp = listScreen;
 listScreen = function (kind) {

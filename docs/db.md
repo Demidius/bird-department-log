@@ -19,7 +19,7 @@
 - Переводимые поля (`TRK`): `size life order family range habitat diet_wild behaviour breeding diet_zoo husbandry health sex`.
   Формат: `{"ru","pl","en","src":"pl","auto":[…],"fix":[…]}` — `src` язык-источник, `auto` машинные переводы, `fix` машинные, исправленные человеком (не перезаписывать). Простая строка = старый формат, русский текст.
 - Автоперевода в приложении нет (был в старой версии); поля `auto` / `fix` остались в данных.
-- Прочее: `incub_days`, `fledge_days` (от выклева до выхода из гнезда), `gest_days` (беременность), `incub_range` (строка), `iucn`, `cites`, `group` (`bird`|`mammal`), `syn`, `photo` `{src,thumb,page,credit}`, `main` (id главного фото или `wiki`), `locked`.
+- Прочее: `incub_days`, `fledge_days` (от выклева до выхода из гнезда), `gest_days` (беременность), `incub_range` (строка), `iucn`, `cites`, `group` (`bird`|`mammal`|`reptile`|`amphibian`|`fish`|`invertebrate`), `syn`, `photo` `{src,thumb,page,credit}`, `main` (id главного фото или `wiki`), `locked`.
 - `mature_years` — половая зрелость, лет (число): граница «молодой → взрослый» в стадиях возраста (ux3.js).
 - Сроки дают «предположительные события» в календаре (считаются на лету, в базу не пишутся).
 
