@@ -87,3 +87,9 @@
 
 ## 17.12.2026 - Tangara mexicana
 - Tangarka żółtobrzucha. [University of the West Indies](https://sta.uwi.edu/fst/lifesciences/sites/default/files/lifesciences/documents/ogatt/Tangara_mexicana%20-%20Turquoise%20Tanager.pdf) указывает 12–14 дней насиживания. Срок вылета, возраст половой зрелости и продолжительность жизни не подтверждены. Фото lwolfartist (CC BY 2.0). Остальные источники в карточке.
+
+## Gady i płazy — uzupełnienie 30.12.2026
+- Morelia viridis — Pyton zielony, zielony piton nadrzewny; LC (IUCN 2018), CITES II. Modern species limits: [Reptile Database](https://reptile-database.reptarium.cz/Morelia/viridis); incubation 45–56 days from zoo information. Medical field intentionally left empty; no sufficiently reliable species-specific source found.
+- Phyllobates vittatus — Liściołaz paskowany; VU, CITES II. Incubation 9–18 days ([Zoo Kraków](https://zoo-krakow.pl/zwierze/lisciolaz-paskowany/) and [Zoo Zürich](https://zoo.ch/naturschutz/lexikon/gestreifter-blattsteiger)).
+- Dendrobates tinctorius — Drzewołaz malarski; LC, CITES II. Egg hatching approx. 14–28 days, not the longer larval development; [natural history](https://pmc.ncbi.nlm.nih.gov/articles/PMC6753930/), [tadpole transport](https://pmc.ncbi.nlm.nih.gov/articles/PMC6647546/). Both dart frog cards distinguish general dendrobatid husbandry guidance from species-specific measurements.
+- Existing three empty species cards filled in Polish, Russian and English via app.ai_species, using verified zoo, scientific and taxonomic sources and credited Commons photos; no existing fields overwritten.

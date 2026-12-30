@@ -7,7 +7,7 @@ const isMammal = s => spInfo(s).group === 'mammal';
 const speciesGroup = s => spInfo(s).group || 'bird';
 const isBird = s => speciesGroup(s) === 'bird';
 const groupIcon = s => s && !isBird(s) ? 'paw' : 'bird';
-const speciesGroupLabel = s => ({bird: L('Ptak', 'Птица', 'Bird'), mammal: L('Ssak', 'Млекопитающее', 'Mammal'), reptile: L('Gad', 'Пресмыкающееся', 'Reptile'), invertebrate: L('Bezkręgowiec', 'Беспозвоночное', 'Invertebrate')})[speciesGroup(s)] || L('Zwierzę', 'Животное', 'Animal');
+const speciesGroupLabel = s => ({bird: L('Ptak', 'Птица', 'Bird'), mammal: L('Ssak', 'Млекопитающее', 'Mammal'), reptile: L('Gad', 'Пресмыкающееся', 'Reptile'), amphibian: L('Płaz', 'Земноводное', 'Amphibian'), fish: L('Ryba', 'Рыба', 'Fish'), invertebrate: L('Bezkręgowiec', 'Беспозвоночное', 'Invertebrate')})[speciesGroup(s)] || L('Zwierzę', 'Животное', 'Animal');
 
 // translatable info text {ru,pl,en,...} or old plain string (= Russian)
 const infoTx = (s, k, l = lang) => { const v = spInfo(s)[k]; if (v == null) return ''; if (typeof v !== 'object') return String(v); return v[l] || v.pl || v.ru || v.en || ''; };

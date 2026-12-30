@@ -300,7 +300,7 @@ begin
           if coalesce(v #>> '{}', '') <> all(array['LC','NT','VU','EN','CR','EW','DD']) then raise exception 'iucn: LC NT VU EN CR EW DD'; end if;
           patch := patch || jsonb_build_object(k, v);
         elsif k = 'group' then
-          if coalesce(v #>> '{}', '') not in ('bird','mammal','reptile','invertebrate') then raise exception 'group: bird, mammal, reptile or invertebrate'; end if;
+          if coalesce(v #>> '{}', '') not in ('bird','mammal','reptile','amphibian','fish','invertebrate') then raise exception 'group: bird, mammal, reptile, amphibian, fish or invertebrate'; end if;
           patch := patch || jsonb_build_object(k, v);
         elsif k = 'mature_years' then
           if jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 0.1 and 100 then raise exception 'mature_years: number of years 0.1–100'; end if;
@@ -448,7 +448,7 @@ AS $function$
                             from public.collection c left join public.species s on s.id = c.species_id where c.department <> 'test')
     when 'gaps' then (select string_agg(q.latin || ' — ' || q.miss, E'\n' order by q.latin) from (select s.latin, array_to_string(array(
                         select k from unnest(array['name_pl','name_en','name_ru','photo','iucn','order','family','size','range','habitat','diet_wild','behaviour','breeding','diet_zoo','husbandry','health','sex',
-                                                   case when coalesce(s.info->>'group','bird') = 'bird' then 'incub_days' else 'gest_days' end,
+                                                   case coalesce(s.info->>'group','bird') when 'bird' then 'incub_days' when 'mammal' then 'gest_days' end,
                                                    case when coalesce(s.info->>'group','bird') = 'bird' then 'fledge_days' end]) k
                         where k is not null and case k when 'name_pl' then s.name_pl = '' when 'name_en' then s.name_en = '' when 'name_ru' then s.name_ru = ''
                                                        else app._ai_empty(s.info->k) end), ' ') miss
